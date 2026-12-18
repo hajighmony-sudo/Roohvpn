@@ -75,9 +75,12 @@ object AetherCoreManager {
             AetherPsiphon.ONLY -> add("--psiphon-only")
         }
 
-        profile.ipVersion.takeIf { it != AetherIpVersion.AUTO }?.let {
-            addAll(listOf("--ip", if (it == AetherIpVersion.V4) "v4" else "v6"))
+        val ipMode = when (profile.ipVersion) {
+            AetherIpVersion.AUTO -> "both"
+            AetherIpVersion.V4 -> "v4"
+            AetherIpVersion.V6 -> "v6"
         }
+        addAll(listOf("--ip", ipMode))
         profile.endpoint?.trim()?.takeIf { it.isNotEmpty() }?.let { endpoint ->
             when (profile.protocol) {
                 AetherProtocol.GOOL -> {
@@ -106,9 +109,8 @@ object AetherCoreManager {
         if (profile.fragment) add("--fragment")
         if (profile.ech) addAll(listOf("--ech", "auto"))
 
-        if (scan) {
-            addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
-        }
+        // The native CLI asks interactively for a scan mode unless one is always supplied.
+        addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
         if (profile.protocol == AetherProtocol.GOOL) {
             profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
                 addAll(listOf("--gool-peer", it))
