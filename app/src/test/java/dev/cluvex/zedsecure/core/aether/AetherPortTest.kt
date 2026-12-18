@@ -89,16 +89,15 @@ class AetherPortTest {
 
     @Test
     fun identityParserDoesNotReadPrivateKeyAsIdentity() {
-        val parsed = AetherIdentityManager.parseIdentity(
-            """
-            private_key = """
-            hidden-private-value
-            """
-            device_id = "device-123"
-            ipv4 = "172.16.0.2"
-            ipv6 = "2606:4700:110:8a4c::2"
-            """.trimIndent(),
-        )
+        val identityText = listOf(
+            "private_key = \"\"\"",
+            "hidden-private-value",
+            "\"\"\"",
+            "device_id = \"device-123\"",
+            "ipv4 = \"172.16.0.2\"",
+            "ipv6 = \"2606:4700:110:8a4c::2\"",
+        ).joinToString("\n")
+        val parsed = AetherIdentityManager.parseIdentity(identityText)
         assertEquals("device-123", parsed?.deviceId)
         assertEquals("172.16.0.2", parsed?.ipv4)
         assertEquals("2606:4700:110:8a4c::2", parsed?.ipv6)
