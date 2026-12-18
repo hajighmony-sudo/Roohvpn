@@ -149,6 +149,58 @@ class AetherPortTest {
     }
 
     @Test
+    fun advancedAetherSettingsReachTheNativeCli() {
+        val args = AetherCoreManager.buildArguments(
+            AetherProfile(
+                protocol = AetherProtocol.MASQUE,
+                transport = AetherTransport.HTTP2,
+                tor = AetherTor.INSIDE,
+                psiphon = AetherPsiphon.INSIDE,
+                fragment = true,
+                fragmentSize = "8-16",
+                fragmentDelay = "2-10",
+                ech = true,
+                echDns = "https://resolver.example/dns-query",
+                echDomain = "cloudflare-ech.com",
+                dns = "1.1.1.1,8.8.8.8",
+                opener = "stun",
+                tlsFingerprint = "firefox",
+                torBridges = "own",
+                torBridgeLines = "obfs4 192.0.2.1:443 cert=sample",
+                psiphonMode = "cdn",
+                psiphonTactics = "off",
+                psiphonCdnIps = "192.0.2.2",
+                psiphonCdnSni = "front.example",
+                psiphonCdnSets = "cloudflare,fastly",
+                psiphonRegion = "DE",
+            ),
+        )
+        assertTrue(args.containsAll(listOf(
+            "--dns", "1.1.1.1,8.8.8.8",
+            "--opener", "stun",
+            "--tls-groups", "X25519MLKEM768:X25519:P-256:P-384:P-521",
+            "--fragment-size", "8-16",
+            "--fragment-delay", "2-10",
+            "--ech-dns", "https://resolver.example/dns-query",
+            "--ech-domain", "cloudflare-ech.com",
+            "--tor-bridge", "obfs4 192.0.2.1:443 cert=sample",
+            "--psiphon-mode", "cdn",
+            "--psiphon-tactics", "0",
+            "--psiphon-cdn-sni", "front.example",
+            "--psiphon-cdn-sets", "cloudflare,fastly",
+            "--psiphon-region", "DE",
+        )))
+    }
+
+    @Test
+    fun tlsFingerprintPresetEmitsCoreOptions() {
+        val chrome = AetherTlsFingerprint.arguments("chrome")
+        assertTrue(chrome.containsAll(listOf("--tls-ciphers", "--tls-groups", "--tls-sigalgs", "--tls-trust-anchors")))
+        val firefox = AetherTlsFingerprint.arguments("firefox")
+        assertTrue(firefox.containsAll(listOf("--tls13-ciphers", "--tls-key-shares", "--tls-cert-compression")))
+    }
+
+    @Test
     fun shareLinksKeepTwoHopAndMasqueSniSettings() {
         val original = AetherProfile(
             protocol = AetherProtocol.WG_OVER_MASQUE,
@@ -157,6 +209,23 @@ class AetherPortTest {
             masqueSni = "www.cloudflare.com",
             tor = AetherTor.INSIDE,
             psiphon = AetherPsiphon.REVERSE,
+            opener = "stun",
+            tlsFingerprint = "firefox",
+            nat64 = "NL",
+            dns = "1.1.1.1,8.8.8.8",
+            echDns = "https://resolver.example/dns-query",
+            echDomain = "cloudflare-ech.com",
+            fragmentSize = "8-16",
+            fragmentDelay = "2-10",
+            torBridges = "own",
+            torBridgeLines = "obfs4 192.0.2.1:443 cert=sample",
+            torRelays = "only",
+            psiphonMode = "cdn",
+            psiphonTactics = "off",
+            psiphonCdnIps = "192.0.2.2",
+            psiphonCdnSni = "front.example",
+            psiphonCdnSets = "cloudflare,fastly",
+            psiphonRegion = "DE",
         )
         val parsed = AetherLinkParser.parse(AetherLinkParser.toShareLink(original))
         assertEquals(original.protocol, parsed?.protocol)
@@ -165,5 +234,22 @@ class AetherPortTest {
         assertEquals(original.masqueSni, parsed?.masqueSni)
         assertEquals(original.tor, parsed?.tor)
         assertEquals(original.psiphon, parsed?.psiphon)
+        assertEquals(original.opener, parsed?.opener)
+        assertEquals(original.tlsFingerprint, parsed?.tlsFingerprint)
+        assertEquals(original.nat64, parsed?.nat64)
+        assertEquals(original.dns, parsed?.dns)
+        assertEquals(original.echDns, parsed?.echDns)
+        assertEquals(original.echDomain, parsed?.echDomain)
+        assertEquals(original.fragmentSize, parsed?.fragmentSize)
+        assertEquals(original.fragmentDelay, parsed?.fragmentDelay)
+        assertEquals(original.torBridges, parsed?.torBridges)
+        assertEquals(original.torBridgeLines, parsed?.torBridgeLines)
+        assertEquals(original.torRelays, parsed?.torRelays)
+        assertEquals(original.psiphonMode, parsed?.psiphonMode)
+        assertEquals(original.psiphonTactics, parsed?.psiphonTactics)
+        assertEquals(original.psiphonCdnIps, parsed?.psiphonCdnIps)
+        assertEquals(original.psiphonCdnSni, parsed?.psiphonCdnSni)
+        assertEquals(original.psiphonCdnSets, parsed?.psiphonCdnSets)
+        assertEquals(original.psiphonRegion, parsed?.psiphonRegion)
     }
 }
