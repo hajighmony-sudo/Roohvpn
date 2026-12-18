@@ -40,7 +40,7 @@ These paths do not call the app's standalone `PsiphonController` or `TorControll
 
 ## Verification
 
-The unit tests live in `app/src/test/java/dev/cluvex/zedsecure/core/aether/AetherPortTest.kt`. Both Android build workflows run `./gradlew --no-daemon :app:testDebugUnitTest` before packaging.
+The unit tests live in `app/src/test/java/dev/cluvex/zedsecure/core/aether/AetherPortTest.kt`. They cover native scanner output, CLI mode separation, listener routing, identity parsing, ABI availability, IPv6 endpoint validation, profile/link round trips, deep-link import, and advanced Tor/Psiphon/MASQUE options. Both Android release workflows run `./gradlew --no-daemon :app:testDebugUnitTest` before packaging; `.github/workflows/aether-android-ci.yml` also runs the test task on pushes to this branch.
 
 The app integration now treats Aether as a first-class managed profile:
 
@@ -48,7 +48,8 @@ The app integration now treats Aether as a first-class managed profile:
 - The Aether editor is available from the standard, Glass and Noir server-add flows, and existing Aether profiles can be edited in place.
 - `aether://` links are generated, parsed, pasted/imported, previewed, shared and registered as an Android VIEW deep link.
 - `StartPlanner` dispatches Aether profiles to `KIND_AETHER`; `ZedVpnService` owns the AetherController lifecycle and attaches its SOCKS listener to the Android TUN.
-- The Core settings page exposes Aether runtime state, active ABI, listener port, diagnostics and copyable Aether-only logs.
+- The Core settings page exposes the Aether process lifecycle, Android VPN connection state, active engine, ABI, SOCKS listener, recent Aether-only logs and a one-tap diagnostic report. The service remains the single owner of start/stop so the native process cannot be stopped independently of its Android TUN.
+- The profile editor validates IPv4/hostname and bracketed IPv6 endpoints, port ranges, custom Tor bridge requirements, and unsupported reverse/only carrier combinations before saving.
 
 The explicit Aether binary ABI matrix is `arm64-v8a`, `armeabi-v7a` and `x86_64`. The app still ships its existing `x86` variant, but that ABI does not ship Aether binaries; starting an Aether profile there is rejected with a clear unsupported-ABI message rather than silently falling back to another engine.
 
