@@ -3,6 +3,7 @@ package dev.cluvex.zedsecure.core.aether
 import android.content.Context
 import android.os.Build
 import dev.cluvex.zedsecure.core.AppLog as Log
+import dev.cluvex.zedsecure.core.VpnManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -225,10 +226,13 @@ object AetherCoreManager {
         onExit: (Int?) -> Unit = {},
     ): Boolean {
         if (running.get()) stop()
+        val abi = activeAbi(context)
+        VpnManager.updateAetherRuntime("starting", abi, profile.listenPort, "Preparing Aether runtime")
         val process = try {
             spawn(context, buildArguments(profile), session = true)
         } catch (e: Exception) {
             Log.e(TAG, "could not start Aether", e)
+            VpnManager.updateAetherRuntime("failed", abi, profile.listenPort, e.message ?: "Aether process could not start")
             return false
         }
 
@@ -252,6 +256,12 @@ object AetherCoreManager {
                 val exitCode = runCatching { process.waitFor() }.getOrNull()
                 if (processRef.compareAndSet(process, null)) {
                     running.set(false)
+                    VpnManager.updateAetherRuntime(
+                        state = if (exitCode == 0) "stopped" else "failed",
+                        abi = abi,
+                        listenPort = profile.listenPort,
+                        detail = if (exitCode == 0) "Aether process exited" else "Aether process exited with code ${exitCode ?: "unknown"}",
+                    )
                     onExit(exitCode)
                 }
             }
@@ -262,6 +272,7 @@ object AetherCoreManager {
             while (running.get() && processIsAlive(process) && System.nanoTime() < deadline) {
                 val carrierReady = profile.psiphon == AetherPsiphon.OFF || psiphonReady.get()
                 if (carrierReady && socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
+                    VpnManager.updateAetherRuntime("running", abi, profile.listenPort, "Aether SOCKS5 listener is ready")
                     onReady()
                     return@thread
                 }
@@ -269,10 +280,11 @@ object AetherCoreManager {
             }
             if (running.get() && processIsAlive(process) && !readyDelivered.get()) {
                 Log.e(TAG, "Aether did not open its SOCKS5 listener before the startup deadline")
+                VpnManager.updateAetherRuntime("failed", abi, profile.listenPort, "SOCKS5 listener startup timed out")
                 stopProcess(process)
             }
         }
-        Log.i(TAG, "Aether process started; SOCKS readiness is being checked")
+        Log.i(TAG, "Aether process started for $abi; SOCKS readiness is being checked")
         return true
     }
 
@@ -289,6 +301,7 @@ object AetherCoreManager {
             outputThread = null
             readyThread = null
         }
+        VpnManager.updateAetherRuntime("stopped", detail = "Aether stopped")
         Log.i(TAG, "Aether process stopped")
     }
 
@@ -483,6 +496,18 @@ object AetherCoreManager {
             runCatching { process.destroyForcibly() }
         }
         if (!processIsAlive(process)) runCatching { process.waitFor() }
+    }
+
+    private fun activeAbi(context: Context): String {
+        val nativeDir = context.applicationInfo.nativeLibraryDir.orEmpty()
+        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+        return when {
+            nativeDir.contains("arm64", ignoreCase = true) -> "arm64-v8a"
+            nativeDir.contains("arm", ignoreCase = true) -> "armeabi-v7a"
+            nativeDir.contains("x86_64", ignoreCase = true) -> "x86_64"
+            nativeDir.contains("x86", ignoreCase = true) -> "x86"
+            else -> abi
+        }
     }
 
     private fun helper(context: Context, name: String): File =
