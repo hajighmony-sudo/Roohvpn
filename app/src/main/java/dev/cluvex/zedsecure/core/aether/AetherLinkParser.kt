@@ -76,6 +76,24 @@ object AetherLinkParser {
         val ech = params["ech"]?.equals("true", true) == true || params["ech"] == "1"
         val innerEndpoint = params["inner-endpoint"] ?: params["inner"]
         val masqueSni = params["masque-sni"] ?: params["sni"]
+        val opener = params["opener"] ?: "auto"
+        val tlsFingerprint = params["fingerprint"] ?: "chrome"
+        val nat64 = params["nat64"]
+        val dns = params["dns"]
+        val fragmentSize = params["fragment-size"]
+        val fragmentDelay = params["fragment-delay"]
+        val echDns = params["ech-dns"]
+        val echDomain = params["ech-domain"]
+        val torBridges = params["tor-bridges"] ?: "auto"
+        val torBridgeLines = params["tor-bridge-lines"]
+        val torRelays = params["tor-relays"] ?: "auto"
+        val psiphonMode = params["psiphon-mode"] ?: "auto"
+        val psiphonTactics = params["psiphon-tactics"] ?: "auto"
+        val psiphonCdnIps = params["psiphon-cdn-ips"]
+        val psiphonCdnSni = params["psiphon-cdn-sni"]
+        val psiphonCdnSets = params["psiphon-cdn-sets"]
+        val psiphonRegion = params["psiphon-region"]
+        val psiphonBundledList = params["psiphon-bundled-list"]?.let { it != "0" && !it.equals("false", true) } ?: true
 
         // Endpoint can also come from query
         if (endpoint.isNullOrBlank()) {
@@ -99,6 +117,24 @@ object AetherLinkParser {
             ech = ech,
             innerEndpoint = innerEndpoint,
             masqueSni = masqueSni,
+            opener = opener,
+            tlsFingerprint = tlsFingerprint,
+            nat64 = nat64,
+            dns = dns,
+            fragmentSize = fragmentSize,
+            fragmentDelay = fragmentDelay,
+            echDns = echDns,
+            echDomain = echDomain,
+            torBridges = torBridges,
+            torBridgeLines = torBridgeLines,
+            torRelays = torRelays,
+            psiphonMode = psiphonMode,
+            psiphonTactics = psiphonTactics,
+            psiphonCdnIps = psiphonCdnIps,
+            psiphonCdnSni = psiphonCdnSni,
+            psiphonCdnSets = psiphonCdnSets,
+            psiphonRegion = psiphonRegion,
+            psiphonBundledList = psiphonBundledList,
         )
     }
 
@@ -129,6 +165,28 @@ object AetherLinkParser {
         }
         if (profile.fragment) params += "fragment=1"
         if (profile.ech) params += "ech=1"
+        profile.opener.takeIf { it != "auto" }?.let { params += "opener=${encode(it)}" }
+        profile.tlsFingerprint.takeIf { it != "chrome" }?.let { params += "fingerprint=${encode(it)}" }
+        profile.nat64?.takeIf { it.isNotBlank() }?.let { params += "nat64=${encode(it)}" }
+        profile.dns?.takeIf { it.isNotBlank() }?.let { params += "dns=${encode(it)}" }
+        profile.fragmentSize?.takeIf { it.isNotBlank() }?.let { params += "fragment-size=${encode(it)}" }
+        profile.fragmentDelay?.takeIf { it.isNotBlank() }?.let { params += "fragment-delay=${encode(it)}" }
+        profile.echDns?.takeIf { it.isNotBlank() }?.let { params += "ech-dns=${encode(it)}" }
+        profile.echDomain?.takeIf { it.isNotBlank() }?.let { params += "ech-domain=${encode(it)}" }
+        if (profile.tor != AetherTor.OFF) {
+            profile.torBridges.takeIf { it != "auto" }?.let { params += "tor-bridges=${encode(it)}" }
+            profile.torBridgeLines?.takeIf { it.isNotBlank() }?.let { params += "tor-bridge-lines=${encode(it)}" }
+            profile.torRelays.takeIf { it != "auto" }?.let { params += "tor-relays=${encode(it)}" }
+        }
+        if (profile.psiphon != AetherPsiphon.OFF || profile.handshakeVia != null) {
+            profile.psiphonMode.takeIf { it != "auto" }?.let { params += "psiphon-mode=${encode(it)}" }
+            profile.psiphonTactics.takeIf { it != "auto" }?.let { params += "psiphon-tactics=${encode(it)}" }
+            profile.psiphonCdnIps?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-ips=${encode(it)}" }
+            profile.psiphonCdnSni?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sni=${encode(it)}" }
+            profile.psiphonCdnSets?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sets=${encode(it)}" }
+            profile.psiphonRegion?.takeIf { it.isNotBlank() }?.let { params += "psiphon-region=${encode(it)}" }
+            if (!profile.psiphonBundledList) params += "psiphon-bundled-list=0"
+        }
 
         profile.endpoint?.takeIf { it.isNotBlank() }?.let {
             params += "endpoint=${encode(it)}"
