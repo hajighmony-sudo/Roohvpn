@@ -374,4 +374,28 @@ class AetherPortTest {
         assertEquals(12022, AetherCoreManager.torListenerPort(profile))
     }
 
+
+    @Test
+    fun readinessTimeoutCoversEachInternalCarrierBootstrap() {
+        assertEquals(
+            120_000L,
+            AetherCoreManager.readinessTimeoutMs(AetherProfile()),
+        )
+        assertEquals(
+            210_000L,
+            AetherCoreManager.readinessTimeoutMs(AetherProfile(psiphon = AetherPsiphon.INSIDE)),
+        )
+        assertEquals(
+            480_000L,
+            AetherCoreManager.readinessTimeoutMs(AetherProfile(tor = AetherTor.INSIDE)),
+        )
+        assertEquals(
+            480_000L,
+            AetherCoreManager.readinessTimeoutMs(
+                AetherProfile(tor = AetherTor.INSIDE, psiphon = AetherPsiphon.INSIDE),
+            ),
+        )
+    }
+
+
 }

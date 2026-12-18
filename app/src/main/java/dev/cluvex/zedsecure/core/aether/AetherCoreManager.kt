@@ -38,8 +38,11 @@ object AetherCoreManager {
     private const val PSIPHON_BINARY = "libpsiphon-tunnel-core.so"
     private const val LYREBIRD_BINARY = "liblyrebird.so"
     private const val DEFAULT_READY_TIMEOUT_MS = 120_000L
-    private const val TOR_READY_TIMEOUT_MS = 360_000L
-    private const val DUAL_CARRIER_READY_TIMEOUT_MS = 240_000L
+    // The pinned Aether Psiphon worker may take 180s to finish its own bootstrap.
+    private const val PSIPHON_READY_TIMEOUT_MS = 210_000L
+    // Tor can spend up to 75s probing directly and up to 360s on bridge bootstrap.
+    private const val TOR_READY_TIMEOUT_MS = 480_000L
+    private const val DUAL_CARRIER_READY_TIMEOUT_MS = 480_000L
     private const val STOP_TIMEOUT_MS = 2_000L
 
     val SUPPORTED_ANDROID_ABIS: Set<String> = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -341,9 +344,10 @@ object AetherCoreManager {
         return psiphonOk && torOk
     }
 
-    private fun readinessTimeoutMs(profile: AetherProfile): Long = when {
+    internal fun readinessTimeoutMs(profile: AetherProfile): Long = when {
         profile.psiphon != AetherPsiphon.OFF && profile.tor != AetherTor.OFF -> DUAL_CARRIER_READY_TIMEOUT_MS
         profile.tor != AetherTor.OFF -> TOR_READY_TIMEOUT_MS
+        profile.psiphon != AetherPsiphon.OFF -> PSIPHON_READY_TIMEOUT_MS
         else -> DEFAULT_READY_TIMEOUT_MS
     }
 

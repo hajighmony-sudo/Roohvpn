@@ -688,4 +688,89 @@ class AetherSmartAdvisorTest {
         )
     }
 
+
+    @Test
+    fun dualCarrierIsNotDowngradedByOneSmallBandwidthEstimateChange() {
+        val critical = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 180,
+        )
+        val current = AetherSmartAdvisor.profileFor(critical)
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON_TOR, AetherSmartAdvisor.carrierOf(current))
+
+        // Download has crossed the dual-entry boundary, but upload is still critically weak.
+        val marginal = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 1_100,
+            upstreamKbps = 300,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(marginal)
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, AetherSmartAdvisor.carrierOf(proposed))
+
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = marginal,
+        )
+        assertEquals(current, stable)
+    }
+
+    @Test
+    fun dualCarrierCanDowngradeAfterBothDirectionsRecoverWithMargin() {
+        val critical = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 180,
+        )
+        val current = AetherSmartAdvisor.profileFor(critical)
+        val recovered = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 1_500,
+            upstreamKbps = 400,
+            hasInternet = true,
+            internetValidated = true,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(recovered)
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, AetherSmartAdvisor.carrierOf(proposed))
+
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = recovered,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, AetherSmartAdvisor.carrierOf(stable))
+    }
+
+    @Test
+    fun dualCarrierCanAdaptImmediatelyAfterLeavingMeteredCellular() {
+        val critical = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 180,
+        )
+        val current = AetherSmartAdvisor.profileFor(critical)
+        val wifi = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 20_000,
+            upstreamKbps = 8_000,
+            hasInternet = true,
+            internetValidated = true,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(wifi)
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = wifi,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, AetherSmartAdvisor.carrierOf(stable))
+    }
+
+
 }

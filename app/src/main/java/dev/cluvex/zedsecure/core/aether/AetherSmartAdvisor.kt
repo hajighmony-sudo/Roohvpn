@@ -449,6 +449,25 @@ object AetherSmartAdvisor {
     ): AetherProfile {
         val currentCarrier = carrierOf(current)
         val proposedCarrier = carrierOf(proposed)
+
+        // The dual-worker route is deliberately more stable than the single-worker routes.
+        // Android bandwidth values are estimates and can oscillate around the entry thresholds.
+        // Do not tear down one internal worker on a small fluctuation while the physical
+        // connection is still metered cellular and either direction remains critically weak.
+        if (currentCarrier == CarrierPath.PSIPHON_TOR) {
+            if (proposedCarrier == CarrierPath.PSIPHON_TOR) return proposed
+
+            val leftMeteredCellular = assessment.access != Access.CELLULAR ||
+                (!assessment.metered && !assessment.roaming)
+            val criticalLinkRecovered = assessment.hasInternet &&
+                assessment.internetValidated &&
+                !assessment.captivePortal &&
+                assessment.downstreamKbps >= 1_500 &&
+                assessment.upstreamKbps >= 400
+
+            return if (leftMeteredCellular || criticalLinkRecovered) proposed else current
+        }
+
         if (currentCarrier == CarrierPath.PURE || proposedCarrier != CarrierPath.PURE) {
             return proposed
         }
