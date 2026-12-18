@@ -77,6 +77,7 @@ object AetherLinkParser {
         val fragment = params["fragment"]?.equals("true", true) == true || params["fragment"] == "1"
         val ech = params["ech"]?.equals("true", true) == true || params["ech"] == "1"
         val innerEndpoint = params["inner-endpoint"] ?: params["inner"]
+        val masqueSni = params["masque-sni"] ?: params["sni"]
 
         // Endpoint can also come from query
         if (endpoint.isNullOrBlank()) {
@@ -101,6 +102,7 @@ object AetherLinkParser {
             fragment = fragment,
             ech = ech,
             innerEndpoint = innerEndpoint,
+            masqueSni = masqueSni,
         )
     }
 
@@ -140,6 +142,9 @@ object AetherLinkParser {
 
         profile.endpoint?.takeIf { it.isNotBlank() }?.let {
             params += "endpoint=${encode(it)}"
+        }
+        profile.masqueSni?.takeIf { it.isNotBlank() }?.let {
+            params += "masque-sni=${encode(it)}"
         }
         profile.innerEndpoint?.takeIf { it.isNotBlank() }?.let {
             params += "inner-endpoint=${encode(it)}"
