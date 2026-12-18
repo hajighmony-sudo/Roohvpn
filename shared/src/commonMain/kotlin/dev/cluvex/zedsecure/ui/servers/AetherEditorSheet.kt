@@ -65,9 +65,8 @@ fun AetherEditorSheet(
 ) {
     val initial = initialLink.orEmpty()
     val info = remember(initial) { AetherShareLink.inspect(initial) }
-    fun parameter(key: String, fallback: String = "") = remember(initial, key, fallback) {
+    fun parameter(key: String, fallback: String = ""): String =
         AetherShareLink.parameter(initial, key) ?: fallback
-    }
 
     var name by remember(initial, initialName) {
         mutableStateOf(initialName.ifBlank { info?.name ?: "Aether" })
