@@ -189,6 +189,10 @@ object AetherCoreManager {
                 }
                 try { Thread.sleep(200) } catch (_: InterruptedException) { return@thread }
             }
+            if (running.get() && processIsAlive(process) && !readyDelivered.get()) {
+                Log.e(TAG, "Aether did not open its SOCKS5 listener before the startup deadline")
+                stopProcess(process)
+            }
         }
         Log.i(TAG, "Aether process started; SOCKS readiness is being checked")
         return true
@@ -319,7 +323,7 @@ object AetherCoreManager {
                 put("AETHER_PSIPHON_BIN", it.absolutePath)
             }
             helper(context, LYREBIRD_BINARY).takeIf { it.isFile && it.canExecute() }?.let { transport ->
-                val supported = listOf("obfs4", "snowflake", "webtunnel", "meek_lite", "obfs3", "scramblesuit")
+                val supported = listOf("obfs4", "snowflake", "webtunnel", "meek_lite")
                 put("AETHER_TOR_PT", supported.joinToString(";") { name -> "$name=${transport.absolutePath}" })
             }
 
