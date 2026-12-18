@@ -72,10 +72,14 @@ first time with right-click, then Open.
 ## Building
 
 ```sh
-./tools/get-cores.sh android     # or linux, linux-arm64, windows, windows-arm64, macos-arm64, macos-x86_64
+./tools/get-cores.sh android     # downloads the other engines and builds Aether + its Psiphon/Tor helpers
 ./gradlew :app:assembleRelease   # four APKs, one per ABI
 ./gradlew :desktop:packageDeb    # or packageRpm, packageMsi, packageDmg
 ```
+
+The Android Aether build also needs a stable Rust toolchain, Go, CMake, libclang and the Android NDK.
+The Aether, Psiphon and Lyrebird executables are built for arm64-v8a, armeabi-v7a and x86_64;
+the x86 APK does not include Aether.
 
 Every engine is built in [ZedSecure-Cores](https://github.com/CluvexStudio/ZedSecure-Cores), one
 workflow per engine, from the forks and exact commits in its `pins.txt`. [`tools/cores.txt`](tools/cores.txt)
