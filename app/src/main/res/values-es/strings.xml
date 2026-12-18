@@ -623,7 +623,7 @@
     <string name="snispoof_no_ack">El servidor edge nunca confirmó el paquete falso, así que se reiniciaron todas las conexiones. Esta red o esta IP limpia no permite la suplantación. Prueba otra IP limpia.</string>
     <string name="qr_scan_hint">Apunta la cámara a un código QR</string>
     <string name="qr_scan_chunk_progress">Parte %1$d de %2$d. Mantén la cámara quieta para leer el resto.</string>
-    <string name="tile_label">RØØH VPN VPN</string>
+    <string name="tile_label">RØØH VPN</string>
     <string name="switch_server_timeout">No se pudo cambiar de servidor. La conexión anterior no se detuvo.</string>
     <string name="engine_failed_with_reason">%1$s: %2$s</string>
     <string name="engine_failed_ssh">No se pudo conectar por SSH</string>

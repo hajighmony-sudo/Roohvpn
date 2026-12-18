@@ -845,14 +845,6 @@
     <string name="personalize_hex">Hex</string>
     <string name="vault_experimental_badge">Experimental</string>
     <string name="vault_experimental_note">La Bóveda es nueva. Su formato de archivo aún puede cambiar.</string>
-    <string name="support_title">Apoyar el proyecto</string>
-    <string name="support_subtitle">Ayuda a financiar el desarrollo continuo</string>
-    <string name="support_intro">Formas de ayudar a financiar el proyecto:</string>
-    <string name="support_usdt">USDT (TRC20)</string>
-    <string name="support_ton">TON (Gram)</string>
-    <string name="support_tron">TRON (TRX)</string>
-    <string name="support_usdt_note">El USDT está en la red TRON, así que las direcciones de USDT (TRC20) y TRON son la misma billetera.</string>
-    <string name="support_copied">Dirección copiada</string>
     <string name="action_copy">Copiar</string>
     <string name="servers_add_more">Más…</string>
     <string name="title_speedtest">Prueba de velocidad</string>
@@ -1376,8 +1368,6 @@
     <string name="monitor_thermal_severe">El sistema indica una limitación térmica grave</string>
     <string name="crypto_accel_title">Cifrado por hardware</string>
     <string name="crypto_accel_note">Qué instrucciones criptográficas del teléfono usa el núcleo. Sin ellas, el mismo túnel consume muchas veces más CPU, que es lo que suele haber detrás de un teléfono caliente.</string>
-    <string name="tour_set_support_title">Apoyo y enlaces</string>
-    <string name="tour_set_support_body">Formas de ayudar a financiar el proyecto. Nada de esta página cambia cómo funciona la app.</string>
     <string name="tour_set_look_title">Interfaz y modo</string>
     <string name="tour_set_look_body">El tema, el color de acento, el idioma y la disposición de las listas están en Interfaz. Modo cambia entre una VPN completa y solo un proxy local. Este recorrido también se puede repetir desde aquí.</string>
     <string name="tour_set_routing_title">Enrutamiento</string>

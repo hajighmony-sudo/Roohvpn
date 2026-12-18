@@ -141,7 +141,7 @@
     <string name="snispoof_no_ack">Пограничный сервер не подтвердил поддельный пакет, и все соединения сбрасывались. Эта сеть или этот clean IP не подходят. Попробуйте другой clean IP.</string>
     <string name="qr_scan_hint">Наведите камеру на QR-код</string>
     <string name="qr_scan_chunk_progress">Часть %1$d из %2$d. Держите камеру ровно.</string>
-    <string name="tile_label">RØØH VPN VPN</string>
+    <string name="tile_label">RØØH VPN</string>
     <string name="switch_server_timeout">Не удалось сменить сервер: предыдущее подключение не остановилось.</string>
     <string name="engine_failed_with_reason">%1$s: %2$s</string>
     <string name="engine_failed_ssh">Не удалось подключиться по SSH</string>
