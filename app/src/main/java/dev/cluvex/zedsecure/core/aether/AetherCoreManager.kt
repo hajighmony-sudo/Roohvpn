@@ -79,8 +79,16 @@ object AetherCoreManager {
         }
         profile.endpoint?.trim()?.takeIf { it.isNotEmpty() }?.let { endpoint ->
             when (profile.protocol) {
-                AetherProtocol.GOOL -> addAll(listOf("--wiw-outer", endpoint))
-                AetherProtocol.MIM -> addAll(listOf("--mim-outer", endpoint))
+                AetherProtocol.GOOL -> {
+                    val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
+                    if (inner == null) addAll(listOf("--wiw-outer", endpoint))
+                    else addAll(listOf("--wiw-peers", "$endpoint,$inner"))
+                }
+                AetherProtocol.MIM -> {
+                    val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
+                    if (inner == null) addAll(listOf("--mim-outer", endpoint))
+                    else addAll(listOf("--mim-peers", "$endpoint,$inner"))
+                }
                 else -> addAll(listOf("--peer", endpoint))
             }
         }
@@ -216,7 +224,7 @@ object AetherCoreManager {
                     }
                 }
             } catch (_: CancellationException) {
-                throw
+                throw _
             } catch (_: Exception) {
                 // Process termination closes the stream; the owner handles its exit code.
             } finally {
@@ -291,6 +299,7 @@ object AetherCoreManager {
         val binary = findBinary(context) ?: error("$BINARY_NAME is not installed for this Android ABI")
         val nativeDir = File(context.applicationInfo.nativeLibraryDir ?: error("nativeLibraryDir unavailable"))
         val workDir = AetherIdentityManager.workDir(context).apply { mkdirs() }
+        AetherIdentityManager.settle(context)
         val effectiveKeys = (keysDir ?: workDir).apply { mkdirs() }
         val builder = ProcessBuilder(listOf(binary.absolutePath) + arguments)
             .directory(workDir)
