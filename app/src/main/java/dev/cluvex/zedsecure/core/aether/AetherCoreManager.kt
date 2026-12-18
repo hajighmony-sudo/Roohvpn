@@ -83,6 +83,12 @@ object AetherCoreManager {
             AetherPsiphon.REVERSE -> 0
             AetherPsiphon.OFF, AetherPsiphon.ONLY -> null
         }
+        require(
+            !(tor == AetherTor.ONLY && psiphon != AetherPsiphon.OFF) &&
+                !(psiphon == AetherPsiphon.ONLY && tor != AetherTor.OFF),
+        ) {
+            "Aether Tor-only and Psiphon-only modes cannot be combined with another carrier mode."
+        }
         val protocol = profile.protocol
         require(
             !(tor == AetherTor.REVERSE && (protocol == AetherProtocol.WG || protocol == AetherProtocol.GOOL)) &&
@@ -390,6 +396,18 @@ object AetherCoreManager {
         val workDir = AetherIdentityManager.workDir(context).apply { mkdirs() }
         check(AetherIdentityManager.settle(context)) { "Aether identity rotation could not be completed" }
         val effectiveKeys = (keysDir ?: workDir).apply { mkdirs() }
+        val wantsPsiphon = arguments.any { it == "--psiphon" || it == "--psiphon-reverse" || it == "--psiphon-only" }
+        val wantsTor = arguments.any { it == "--tor" || it == "--tor-reverse" || it == "--tor-only" }
+        if (wantsPsiphon) {
+            check(helper(context, PSIPHON_BINARY).let { it.isFile && it.canExecute() }) {
+                "$PSIPHON_BINARY is required for Aether's internal Psiphon mode"
+            }
+        }
+        if (wantsTor) {
+            check(helper(context, LYREBIRD_BINARY).let { it.isFile && it.canExecute() }) {
+                "$LYREBIRD_BINARY is required for Aether's Tor pluggable transports"
+            }
+        }
         val builder = ProcessBuilder(listOf(binary.absolutePath) + arguments)
             .directory(workDir)
             .redirectErrorStream(true)
