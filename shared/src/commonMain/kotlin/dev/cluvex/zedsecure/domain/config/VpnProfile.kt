@@ -34,6 +34,10 @@ sealed interface ProfileSource {
     data object Tor : ProfileSource
 
     @Serializable
+    @SerialName("aether")
+    data class Aether(val link: String) : ProfileSource
+
+    @Serializable
     @SerialName("ssh")
     data class Ssh(val settings: SshProfile) : ProfileSource
 
@@ -107,6 +111,8 @@ data class VpnProfile(
 
     val isTor: Boolean get() = source is ProfileSource.Tor
 
+    val isAether: Boolean get() = source is ProfileSource.Aether
+
     val isSsh: Boolean get() = source is ProfileSource.Ssh
 
     val isSniSpoof: Boolean get() = source is ProfileSource.SniSpoof
@@ -156,7 +162,7 @@ data class VpnProfile(
     fun sniSpoofSettings(): SniSpoofProfile? = (source as? ProfileSource.SniSpoof)?.settings
 
     val isManagedTunnel: Boolean
-        get() = isPsiphon || isDnsTunnel || isMasterDns || isTor || isSsh || isSniSpoof ||
+        get() = isPsiphon || isDnsTunnel || isMasterDns || isTor || isAether || isSsh || isSniSpoof ||
             isOpenConnect || isSystemIkev2 || isCrossChain || isSingBoxConfig
 
     val isDnsBasedTunnel: Boolean get() = isDnsTunnel || isMasterDns
@@ -275,6 +281,7 @@ data class VpnProfile(
             if (src.settings.onSingBox) runnable().toXrayConfigJson(options, forSpeedtest)
             else throw IllegalStateException("IKEv2 profiles do not build Xray config")
         is ProfileSource.Tor -> throw IllegalStateException("Tor profiles do not build Xray config")
+        is ProfileSource.Aether -> throw IllegalStateException("Aether profiles do not build Xray config")
         is ProfileSource.Ssh -> throw IllegalStateException("SSH profiles do not build Xray config")
 
         is ProfileSource.ProxyChain ->
@@ -458,6 +465,20 @@ data class VpnProfile(
             )
         }
 
+        fun fromAether(link: String, id: String, addedAt: Long, name: String? = null): VpnProfile {
+            val info = AetherShareLink.inspect(link) ?: throw IllegalArgumentException("Invalid aether:// link")
+            return VpnProfile(
+                id = id,
+                name = name?.takeIf { it.isNotBlank() } ?: info.name,
+                protocol = "AETHER-${info.protocol.uppercase()}",
+                address = info.address,
+                port = info.port,
+                transportLabel = "Aether · ${info.protocol.uppercase()}",
+                source = ProfileSource.Aether(link.trim()),
+                addedAt = addedAt,
+            )
+        }
+
         fun fromTor(id: String, addedAt: Long, name: String): VpnProfile = VpnProfile(
             id = id,
             name = name.ifBlank { "Tor" },
@@ -546,6 +567,7 @@ data class VpnProfile(
             is ProfileSource.SingBox, is ProfileSource.SingBoxConfig -> ENGINE_SINGBOX
             is ProfileSource.Link -> if (SingBoxLinks.handles(src.link)) ENGINE_SINGBOX else ENGINE_XRAY
             is ProfileSource.Tor -> "Tor"
+            is ProfileSource.Aether -> "Aether"
             is ProfileSource.Psiphon -> "Psiphon"
             is ProfileSource.DnsTunnel -> if (src.settings.isVaydns) "VayDNS" else "DNSTT"
             is ProfileSource.MasterDns -> "MasterDNS"
@@ -569,6 +591,7 @@ data class VpnProfile(
         fun sourceOfPayload(payload: String): ProfileSource? {
             val text = payload.trim()
             if (text.isEmpty()) return null
+            if (AetherShareLink.isAetherLink(text)) return ProfileSource.Aether(text)
             if (ZedLink.isZedLink(text)) {
                 return ZedLink.parse(text)?.source?.takeIf { ZedLink.handles(it) && it !is ProfileSource.ProxyChain && it !is ProfileSource.CrossChain }
             }
@@ -627,6 +650,9 @@ data class VpnProfile(
             subscriptionId: String = "",
             name: String? = null,
         ): VpnProfile {
+            if (AetherShareLink.isAetherLink(link)) {
+                return fromAether(link, id, addedAt, name).copy(isLocked = locked, subscriptionId = subscriptionId)
+            }
             if (SingBoxLinks.handles(link)) {
                 val parsed = SingBoxLinks.parse(link)
                 val server = SingBoxJson.servers(parsed.fragment).firstOrNull()
