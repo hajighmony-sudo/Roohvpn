@@ -111,7 +111,7 @@ enum class AetherIpVersion(val value: String) {
 
     companion object {
         fun fromString(s: String?): AetherIpVersion =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: AUTO
+            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: V4
     }
 }
 
