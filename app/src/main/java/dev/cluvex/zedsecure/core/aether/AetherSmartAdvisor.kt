@@ -3,7 +3,6 @@ package dev.cluvex.zedsecure.core.aether
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 
 /**
  * Privacy-preserving local network advisor for the Aether Smart server entry.
@@ -43,12 +42,9 @@ object AetherSmartAdvisor {
 
         // Start from conservative, broadly compatible defaults. The real scan remains responsible
         // for choosing a working peer; reported bandwidth alone cannot establish reachability.
-        val protocol = when {
-            access == Access.CELLULAR && (metered || down < 5_000) -> AetherProtocol.MASQUE
-            access == Access.OFFLINE -> AetherProtocol.WG
-            else -> AetherProtocol.WG
-        }
-        val transport = if (protocol.overMasque) AetherTransport.HTTP3 else AetherTransport.HTTP3
+        val recommendation = recommend(access, metered, down)
+        val protocol = recommendation.first
+        val transport = recommendation.second
         val reason = when {
             access == Access.CELLULAR && metered ->
                 "شبکه موبایل و احتمال محدودیت مصرف؛ MASQUE برای مرحله اسکن پیشنهاد می‌شود."
@@ -62,6 +58,17 @@ object AetherSmartAdvisor {
                 "نوع شبکه مشخص نیست؛ تنظیمات پیش‌فرض Aether استفاده می‌شود."
         }
         return Assessment(access, metered, down, up, protocol, transport, reason)
+    }
+
+    internal fun recommend(
+        access: Access,
+        metered: Boolean,
+        downstreamKbps: Int,
+    ): Pair<AetherProtocol, AetherTransport> {
+        val protocol = if (
+            access == Access.CELLULAR && (metered || downstreamKbps in 1 until 5_000)
+        ) AetherProtocol.MASQUE else AetherProtocol.WG
+        return protocol to AetherTransport.HTTP3
     }
 
     private fun offline() = Assessment(
