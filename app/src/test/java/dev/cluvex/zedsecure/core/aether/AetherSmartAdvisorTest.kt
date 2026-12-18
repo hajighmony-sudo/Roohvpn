@@ -42,6 +42,57 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
+    fun fastMeteredCellularKeepsTheLightPureCarrier() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 20_000,
+            upstreamKbps = 8_000,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
+        assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
+        assertFalse(assessment.enableFragment)
+    }
+
+    @Test
+    fun weakUpstreamOnMeteredCellularSelectsPsiphon() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 12_000,
+            upstreamKbps = 700,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, assessment.recommendedCarrier)
+        assertTrue(assessment.enableFragment)
+    }
+
+    @Test
+    fun missingPsiphonFallsBackToTorThenPureAether() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 800,
+            upstreamKbps = 200,
+        )
+        val tor = AetherSmartAdvisor.resolveAvailableCarrier(
+            assessment,
+            psiphonAvailable = false,
+            torAvailable = true,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.TOR, tor.recommendedCarrier)
+        assertEquals(AetherTor.INSIDE, AetherSmartAdvisor.profileFor(tor).tor)
+        assertEquals(AetherPsiphon.OFF, AetherSmartAdvisor.profileFor(tor).psiphon)
+
+        val pure = AetherSmartAdvisor.resolveAvailableCarrier(
+            assessment,
+            psiphonAvailable = false,
+            torAvailable = false,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, pure.recommendedCarrier)
+        assertEquals(AetherProtocol.WG, pure.recommendedProtocol)
+    }
+
+    @Test
     fun unknownAndOfflineNetworksUseSafeDefault() {
         for (access in listOf(
             AetherSmartAdvisor.Access.OTHER,

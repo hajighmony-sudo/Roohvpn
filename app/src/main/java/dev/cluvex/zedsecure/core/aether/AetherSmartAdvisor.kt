@@ -52,33 +52,43 @@ object AetherSmartAdvisor {
      */
     fun createProfile(context: Context, listenPort: Int = 10819): AetherProfile {
         val assessment = assess(context)
-        val compatible = if (
-            assessment.recommendedCarrier == CarrierPath.PSIPHON &&
-            !AetherCoreManager.isPsiphonSupported(context)
-        ) {
-            if (AetherCoreManager.isTorTransportSupported(context)) {
-                assessment.copy(
-                    recommendedProtocol = AetherProtocol.MASQUE,
-                    recommendedTransport = AetherTransport.HTTP2,
-                    recommendedCarrier = CarrierPath.TOR,
-                    reason = "Psiphon is unavailable on this build; Aether Smart selected the bundled Tor transport.",
-                )
-            } else {
-                assessment.copy(
-                    recommendedProtocol = AetherProtocol.WG,
-                    recommendedTransport = AetherTransport.HTTP3,
-                    recommendedScanMode = AetherScanMode.BALANCED,
-                    recommendedCarrier = CarrierPath.PURE,
-                    preferIranianSni = false,
-                    enableFragment = false,
-                    obfuscation = null,
-                    reason = "Psiphon and Tor transports are unavailable; Aether Smart selected the standalone WireGuard path.",
-                )
-            }
-        } else {
-            assessment
-        }
+        val compatible = resolveAvailableCarrier(
+            assessment = assessment,
+            psiphonAvailable = AetherCoreManager.isPsiphonSupported(context),
+            torAvailable = AetherCoreManager.isTorTransportSupported(context),
+        )
         return profileFor(compatible, listenPort)
+    }
+
+    /**
+     * Resolve the requested carrier against the binaries actually packaged in this build.
+     * Psiphon is preferred for restricted/slow mobile links; Tor is a real fallback, not a
+     * second process that is started alongside Psiphon. Pure Aether is the final safe option.
+     */
+    internal fun resolveAvailableCarrier(
+        assessment: Assessment,
+        psiphonAvailable: Boolean,
+        torAvailable: Boolean,
+    ): Assessment {
+        if (assessment.recommendedCarrier != CarrierPath.PSIPHON || psiphonAvailable) return assessment
+        return when {
+            torAvailable -> assessment.copy(
+                recommendedProtocol = AetherProtocol.MASQUE,
+                recommendedTransport = AetherTransport.HTTP2,
+                recommendedCarrier = CarrierPath.TOR,
+                reason = "Psiphon is unavailable on this build; Aether Smart selected the bundled Tor transport.",
+            )
+            else -> assessment.copy(
+                recommendedProtocol = AetherProtocol.WG,
+                recommendedTransport = AetherTransport.HTTP3,
+                recommendedScanMode = AetherScanMode.BALANCED,
+                recommendedCarrier = CarrierPath.PURE,
+                preferIranianSni = false,
+                enableFragment = false,
+                obfuscation = null,
+                reason = "Psiphon and Tor transports are unavailable; Aether Smart selected the standalone WireGuard path.",
+            )
+        }
     }
 
     internal fun profileFor(assessment: Assessment, listenPort: Int = 10819): AetherProfile {
@@ -87,7 +97,7 @@ object AetherSmartAdvisor {
             access = assessment.access,
             metered = assessment.metered,
             preferIranian = assessment.preferIranianSni,
-            forceIranian = assessment.access == Access.CELLULAR || assessment.metered,
+            forceIranian = assessment.access == Access.CELLULAR && assessment.preferIranianSni,
         )
 
         val (tor, psiphon) = when (assessment.recommendedCarrier) {
@@ -174,11 +184,17 @@ object AetherSmartAdvisor {
         downstreamKbps: Int,
         upstreamKbps: Int = 0,
     ): Assessment {
-        val lowBandwidth = downstreamKbps in 1 until 5_000
-        val veryLowBandwidth = downstreamKbps in 1 until 1_500
+        // Android exposes estimated link bandwidth, not a guaranteed speed test.
+        // Use both directions; zero means "unknown", not "slow".
+        val lowDownstream = downstreamKbps in 1 until 5_000
+        val veryLowDownstream = downstreamKbps in 1 until 1_500
+        val lowUpstream = upstreamKbps in 1 until 1_500
+        val veryLowUpstream = upstreamKbps in 1 until 400
+        val lowBandwidth = lowDownstream || lowUpstream
+        val veryLowBandwidth = veryLowDownstream || veryLowUpstream
         val cellular = access == Access.CELLULAR
-        val restrictedLooking = cellular && (metered || lowBandwidth)
-        val heavilyRestricted = cellular && metered && (lowBandwidth || veryLowBandwidth)
+        val restrictedLooking = cellular && metered
+        val heavilyRestricted = cellular && metered && veryLowBandwidth
 
         val protocol: AetherProtocol
         val transport: AetherTransport
@@ -202,17 +218,33 @@ object AetherSmartAdvisor {
             }
             restrictedLooking -> {
                 protocol = AetherProtocol.MASQUE
-                transport = AetherTransport.HTTP3
-                scanMode = AetherScanMode.BALANCED
-                carrier = if (metered || lowBandwidth) CarrierPath.PSIPHON else CarrierPath.PURE
+                transport = if (lowBandwidth) AetherTransport.HTTP2 else AetherTransport.HTTP3
+                scanMode = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
+                // Keep fast mobile data on the light pure path; add Psiphon only when
+                // the estimated link is constrained in either direction.
+                carrier = if (lowBandwidth) CarrierPath.PSIPHON else CarrierPath.PURE
                 preferIranian = true
                 fragment = lowBandwidth
-                noize = if (lowBandwidth) "medium" else "light"
-                reason = if (carrier == CarrierPath.PSIPHON) {
-                    "شبکه موبایل یا متره؛ اتر + سایفون و اولویت SNI ایرانی پیشنهاد می‌شود."
-                } else {
-                    "شبکه موبایل؛ MASQUE با SNI ایرانی و اسکن متعادل پیشنهاد می‌شود."
+                noize = when {
+                    veryLowBandwidth -> "aggressive"
+                    lowBandwidth -> "medium"
+                    else -> "light"
                 }
+                reason = if (carrier == CarrierPath.PSIPHON) {
+                    "شبکه موبایل مصرفی با پهنای‌باند محدود؛ اتر + سایفون پیشنهاد می‌شود."
+                } else {
+                    "شبکه موبایل مصرفی با پهنای‌باند مناسب؛ مسیر سبک Aether انتخاب شد."
+                }
+            }
+            lowBandwidth -> {
+                protocol = AetherProtocol.MASQUE
+                transport = AetherTransport.HTTP2
+                scanMode = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
+                carrier = CarrierPath.PURE
+                preferIranian = false
+                fragment = true
+                noize = if (veryLowBandwidth) "aggressive" else "medium"
+                reason = "پهنای‌باند تخمینی پایین است؛ مسیر MASQUE با اسکن دقیق‌تر انتخاب شد."
             }
             access == Access.WIFI || access == Access.ETHERNET -> {
                 protocol = AetherProtocol.WG
