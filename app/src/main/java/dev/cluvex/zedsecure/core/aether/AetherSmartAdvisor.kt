@@ -389,7 +389,14 @@ object AetherSmartAdvisor {
             CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
             CarrierPath.PSIPHON_TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR, CarrierPath.PURE)
         }
-        return (listOf(preferred) + secondary)
+        // Never retry a failed single carrier by hiding it inside the dual-carrier profile.
+        val preferredCandidates = when {
+            failed == CarrierPath.PSIPHON && preferred == CarrierPath.PSIPHON_TOR -> emptyList()
+            failed == CarrierPath.TOR && preferred == CarrierPath.PSIPHON_TOR -> emptyList()
+            failed == CarrierPath.PSIPHON_TOR && preferred == CarrierPath.PSIPHON_TOR -> emptyList()
+            else -> listOf(preferred)
+        }
+        return (preferredCandidates + secondary)
             .distinct()
             .filterNot { it == failed }
     }
