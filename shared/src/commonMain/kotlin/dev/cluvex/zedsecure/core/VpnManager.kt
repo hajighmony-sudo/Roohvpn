@@ -6,6 +6,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class AetherRuntimeStatus(
+    val state: String = "stopped",
+    val abi: String = "",
+    val listenPort: Int? = null,
+    val detail: String = "",
+)
+
 object VpnManager {
     data class Status(
         val state: ConnectionState = ConnectionState.Idle,
@@ -22,6 +29,18 @@ object VpnManager {
 
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
+
+    private val _aetherRuntime = MutableStateFlow(AetherRuntimeStatus())
+    val aetherRuntime: StateFlow<AetherRuntimeStatus> = _aetherRuntime.asStateFlow()
+
+    fun updateAetherRuntime(
+        state: String,
+        abi: String = _aetherRuntime.value.abi,
+        listenPort: Int? = _aetherRuntime.value.listenPort,
+        detail: String = "",
+    ) {
+        _aetherRuntime.value = AetherRuntimeStatus(state, abi, listenPort, detail)
+    }
 
     @Volatile
     var activeSocksPort: Int? = null
