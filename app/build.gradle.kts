@@ -20,7 +20,9 @@ android {
     namespace = "dev.cluvex.zedsecure"
 
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 0
+        }
     }
 
     defaultConfig {
