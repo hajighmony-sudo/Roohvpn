@@ -123,6 +123,7 @@ class StartPlanner(context: Context) {
 
     fun engineKindOf(profile: VpnProfile): String = when {
         profile.isCrossChain -> VpnManager.KIND_CROSS_CHAIN
+        profile.isAether -> VpnManager.KIND_AETHER
         profile.psiphonSettings() != null -> VpnManager.KIND_PSIPHON
         profile.dnsTunnelSettings() != null -> VpnManager.KIND_DNS_TUNNEL
         profile.masterDnsSettings() != null -> VpnManager.KIND_MASTERDNS
@@ -154,6 +155,7 @@ class StartPlanner(context: Context) {
             }.toString()
         }
         if (profile.isTor) return "tor"
+        (profile.source as? ProfileSource.Aether)?.let { return it.link }
         (profile.source as? dev.cluvex.zedsecure.domain.config.ProfileSource.SingBoxConfig)?.let { src ->
 
             val s = settingsRepository.settings.value
