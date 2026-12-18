@@ -42,4 +42,14 @@ These paths do not call the app's standalone `PsiphonController` or `TorControll
 
 The unit tests live in `app/src/test/java/dev/cluvex/zedsecure/core/aether/AetherPortTest.kt`. Both Android build workflows run `./gradlew --no-daemon :app:testDebugUnitTest` before packaging.
 
-The workflows are manually dispatched. A successful APK/AAB build and a physical-device run are not claimed by this port change alone. The Android VPN service/profile dispatch and user-facing editor are a separate integration layer beyond these five runtime components.
+The app integration now treats Aether as a first-class managed profile:
+
+- `ProfileSource.Aether` is persisted independently and never routed through Xray or the app's standalone Psiphon/Tor controllers.
+- The Aether editor is available from the standard, Glass and Noir server-add flows, and existing Aether profiles can be edited in place.
+- `aether://` links are generated, parsed, pasted/imported, previewed, shared and registered as an Android VIEW deep link.
+- `StartPlanner` dispatches Aether profiles to `KIND_AETHER`; `ZedVpnService` owns the AetherController lifecycle and attaches its SOCKS listener to the Android TUN.
+- The Core settings page exposes Aether runtime state, active ABI, listener port, diagnostics and copyable Aether-only logs.
+
+The explicit Aether binary ABI matrix is `arm64-v8a`, `armeabi-v7a` and `x86_64`. The app still ships its existing `x86` variant, but that ABI does not ship Aether binaries; starting an Aether profile there is rejected with a clear unsupported-ABI message rather than silently falling back to another engine.
+
+An automatic `aether-android-ci` workflow runs ` :app:testDebugUnitTest` on pushes to this branch. A successful APK/AAB release build and a physical-device connectivity run still require separate verification. The CI status is not treated as a substitute for testing the TUN bridge and internal Arti/Psiphon processes on real Android devices.
