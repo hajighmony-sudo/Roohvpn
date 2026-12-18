@@ -297,6 +297,87 @@ class AetherSmartAdvisorTest {
 
 
     @Test
+    fun currentInternalCarrierIsKeptUntilTheNetworkClearlyRecovers() {
+        val constrained = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 800,
+            upstreamKbps = 250,
+        )
+        val current = AetherSmartAdvisor.profileFor(constrained)
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, AetherSmartAdvisor.carrierOf(current))
+
+        val borderlineRecovery = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 6_000,
+            upstreamKbps = 1_800,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(borderlineRecovery)
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, AetherSmartAdvisor.carrierOf(proposed))
+
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = borderlineRecovery,
+        )
+        assertEquals(current, stable)
+    }
+
+    @Test
+    fun currentInternalCarrierCanBeReleasedAfterAValidatedHealthyRecovery() {
+        val constrained = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 800,
+            upstreamKbps = 250,
+        )
+        val current = AetherSmartAdvisor.profileFor(constrained)
+        val recovered = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 80_000,
+            upstreamKbps = 20_000,
+            hasInternet = true,
+            internetValidated = true,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(recovered)
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = recovered,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, AetherSmartAdvisor.carrierOf(stable))
+        assertEquals(AetherProtocol.WG, stable.protocol)
+    }
+
+    @Test
+    fun unvalidatedInternetDoesNotCountAsCarrierRecovery() {
+        val constrained = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 800,
+            upstreamKbps = 250,
+        )
+        val current = AetherSmartAdvisor.profileFor(constrained)
+        val unvalidated = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 80_000,
+            upstreamKbps = 20_000,
+            hasInternet = true,
+            internetValidated = false,
+        )
+        val proposed = AetherSmartAdvisor.profileFor(unvalidated)
+        val stable = AetherSmartAdvisor.stabilizeForCurrentProfile(
+            current = current,
+            proposed = proposed,
+            assessment = unvalidated,
+        )
+        assertEquals(current, stable)
+    }
+
+    @Test
     fun smartBlocksOnlyOfflineAndCaptivePortalNetworks() {
         val offline = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.OFFLINE,

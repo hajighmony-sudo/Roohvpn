@@ -403,6 +403,33 @@ object AetherSmartAdvisor {
             current.fragmentDelay != next.fragmentDelay ||
             current.obfuscation != next.obfuscation
 
+    /**
+     * Hysteresis for live network adaptation.
+     *
+     * Entering a more resilient internal carrier is immediate when the network policy asks for it.
+     * Leaving Psiphon/Tor requires a clear recovery margin so small Android bandwidth-estimate
+     * fluctuations do not repeatedly restart the Aether process.
+     */
+    fun stabilizeForCurrentProfile(
+        current: AetherProfile,
+        proposed: AetherProfile,
+        assessment: Assessment,
+    ): AetherProfile {
+        val currentCarrier = carrierOf(current)
+        val proposedCarrier = carrierOf(proposed)
+        if (currentCarrier == CarrierPath.PURE || proposedCarrier != CarrierPath.PURE) {
+            return proposed
+        }
+
+        val networkRecovered = assessment.hasInternet &&
+            assessment.internetValidated &&
+            !assessment.captivePortal &&
+            assessment.downstreamKbps >= 8_000 &&
+            assessment.upstreamKbps >= 2_500
+
+        return if (networkRecovered) proposed else current
+    }
+
     fun describe(profile: AetherProfile, assessment: Assessment): String {
         val network = when (assessment.access) {
             Access.WIFI -> "Wi-Fi"

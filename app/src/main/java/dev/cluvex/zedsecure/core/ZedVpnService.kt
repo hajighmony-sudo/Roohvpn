@@ -1045,10 +1045,15 @@ class ZedVpnService : VpnService() {
             }
             val controller = aether ?: return@launch
             if (!controller.isRunning) return@launch
-            val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
+            val recommended = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
                 context = this@ZedVpnService,
                 assessment = assessment,
                 listenPort = current.listenPort,
+            )
+            val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.stabilizeForCurrentProfile(
+                current = current,
+                proposed = recommended,
+                assessment = assessment,
             )
             if (!dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.requiresReconfigure(current, next)) {
                 // Keep diagnostics truthful even when the network does not require a new route.
