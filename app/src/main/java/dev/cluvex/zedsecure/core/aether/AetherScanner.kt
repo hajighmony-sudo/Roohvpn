@@ -66,9 +66,10 @@ object AetherScanner {
             AetherProtocol.MIM -> hops(mimHops, line)
             AetherProtocol.WG_OVER_MASQUE -> {
                 val match = goolOverMasqueReady.find(line) ?: return null
+                // The inner WireGuard peer belongs to the profile; scanning selects only the
+                // outer MASQUE gateway, and route selection keeps the configured inner peer.
                 val outer = AetherEndpoint.parse(match.groupValues[1]) ?: return null
-                val inner = AetherEndpoint.parse(match.groupValues[2])
-                AetherScanResult(outer, inner)
+                AetherScanResult(outer)
             }
         }
     }
