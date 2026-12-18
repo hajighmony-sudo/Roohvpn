@@ -111,8 +111,8 @@ internal object AetherSocksUdpRelay {
                     relay.receive(packet)
                 } catch (_: SocketTimeoutException) {
                     continue
-                } catch (_: SocketException) {
-                    if (active.get()) throw
+                } catch (e: SocketException) {
+                    if (active.get()) throw e
                     break
                 }
 
