@@ -1,14 +1,12 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
-import android.net.VpnService
 import dev.cluvex.zedsecure.core.AppLog as Log
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * High-level controller for an Aether session, matching the style of
- * PsiphonController / TorController so it can later be registered as an engine
- * without touching existing code.
+ * Controller for the independent Aether process. It does not delegate to the app's separate
+ * PsiphonController or TorController.
  */
 class AetherController(
     private val context: Context,
@@ -18,41 +16,57 @@ class AetherController(
     private val onStopped: (String?) -> Unit = {},
 ) {
     private val active = AtomicBoolean(false)
+    private val started = AtomicBoolean(false)
+    private val stopping = AtomicBoolean(false)
 
-    val isRunning: Boolean get() = active.get()
+    val isRunning: Boolean get() = started.get()
+    val isReady: Boolean get() = active.get()
 
     @Synchronized
     fun start(): Boolean {
-        if (active.get()) stop()
-
-        val started = AetherCoreManager.start(
+        if (started.get()) stop()
+        stopping.set(false)
+        val launched = AetherCoreManager.start(
             context = context,
             profile = profile,
             onOutput = { line -> Log.i(TAG, line) },
             onReady = {
-                active.set(true)
-                onSocksPort(profile.listenPort)
-                onEstablished()
+                if (!stopping.get()) {
+                    active.set(true)
+                    onSocksPort(profile.listenPort)
+                    onEstablished()
+                }
             },
             onExit = { code ->
-                if (active.compareAndSet(true, false)) {
-                    onStopped(if (code != null && code != 0) "aether exited with $code" else null)
+                val wasStarted = started.getAndSet(false)
+                active.set(false)
+                if (wasStarted && !stopping.get()) {
+                    onStopped(
+                        when {
+                            code == null -> "Aether process ended unexpectedly"
+                            code != 0 -> "Aether exited with $code"
+                            else -> "Aether stopped before the session completed"
+                        },
+                    )
                 }
             },
         )
-
-        if (!started) {
+        started.set(launched)
+        if (!launched) {
             active.set(false)
-            onStopped("failed to start aether core")
+            onStopped("failed to start Aether core")
         }
-        return started
+        return launched
     }
 
     @Synchronized
     fun stop() {
-        if (!active.getAndSet(false)) return
+        stopping.set(true)
+        val wasStarted = started.getAndSet(false)
+        val wasActive = active.getAndSet(false)
         AetherCoreManager.stop()
-        onStopped(null)
+        if (wasStarted || wasActive) onStopped(null)
+        stopping.set(false)
     }
 
     private companion object {
