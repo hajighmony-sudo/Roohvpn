@@ -1,17 +1,40 @@
 package dev.cluvex.zedsecure.core.aether
 
-/** Protocol modes supported by the Aether core. */
-enum class AetherProtocol(val value: String) {
+/**
+ * WARP protocol selected by an Aether profile.
+ *
+ * GOOL is the older WireGuard-in-WireGuard mode. WG_OVER_MASQUE is the newer
+ * WireGuard-inside-MASQUE mode; both map to the native CLI's "gool" protocol,
+ * but only classic GOOL receives --gool-classic.
+ */
+enum class AetherProtocol(
+    val value: String,
+    val coreValue: String = value,
+) {
     WG("wg"),
     MASQUE("masque"),
     GOOL("gool"),
-    MIM("mim");
+    MIM("mim"),
+    WG_OVER_MASQUE("wg-over-masque", "gool");
 
-    val overMasque: Boolean get() = this == MASQUE || this == GOOL || this == MIM
+    val overMasque: Boolean
+        get() = this == MASQUE || this == MIM || this == WG_OVER_MASQUE
+
+    val twoHops: Boolean
+        get() = this == GOOL || this == MIM || this == WG_OVER_MASQUE
+
+    val distinctHops: Boolean
+        get() = this == GOOL || this == MIM
 
     companion object {
-        fun fromString(s: String?): AetherProtocol =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: WG
+        fun fromString(s: String?): AetherProtocol {
+            val value = s?.trim()?.lowercase()
+            return when (value) {
+                "wireguard", "warp" -> WG
+                "wireguard-over-masque", "wg-over-masque" -> WG_OVER_MASQUE
+                else -> entries.find { it.value == value } ?: WG
+            }
+        }
     }
 }
 
@@ -39,7 +62,7 @@ enum class AetherTor(val value: String) {
     }
 }
 
-/** How Psiphon is combined with the Aether tunnel. */
+/** How Aether's own Psiphon child client is combined with the Aether tunnel. */
 enum class AetherPsiphon(val value: String) {
     OFF("off"),
     INSIDE("inside"),
@@ -52,14 +75,23 @@ enum class AetherPsiphon(val value: String) {
     }
 }
 
-/** Scan mode for endpoint discovery. */
+/** Aether's native endpoint scan modes. FAST/FULL retain compatibility with early Aether links. */
 enum class AetherScanMode(val value: String) {
-    FAST("fast"),
-    FULL("full");
+    FAST("turbo"),
+    BALANCED("balanced"),
+    FULL("thorough"),
+    VERIFIED("verified"),
+    IRONCLAD("ironclad");
 
     companion object {
-        fun fromString(s: String?): AetherScanMode =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: FAST
+        fun fromString(s: String?): AetherScanMode = when (s?.trim()?.lowercase()) {
+            "fast", "turbo" -> FAST
+            "full", "thorough" -> FULL
+            "verified" -> VERIFIED
+            "ironclad" -> IRONCLAD
+            "balanced" -> BALANCED
+            else -> BALANCED
+        }
     }
 }
 
@@ -75,11 +107,14 @@ enum class AetherIpVersion(val value: String) {
     }
 }
 
-/** WARP identity sets understood by Aether's --register command. */
+/** The identity set Aether's --register command creates. */
 enum class AetherKeyKind(val nativeValue: String) {
     ALL("all"),
     WIREGUARD("wg"),
     MASQUE("masque"),
-    GOOL("gool"),
+    /** Classic WireGuard-in-WireGuard; registers two WireGuard identities. */
+    GOOL("gool-classic"),
     MIM("mim"),
+    /** WireGuard carried inside MASQUE; registers MASQUE plus its inner WireGuard identity. */
+    WG_OVER_MASQUE("gool"),
 }
