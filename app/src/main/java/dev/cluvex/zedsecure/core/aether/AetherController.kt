@@ -2,6 +2,7 @@ package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
 import dev.cluvex.zedsecure.core.AppLog as Log
+import dev.cluvex.zedsecure.core.LogBus
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -30,7 +31,10 @@ class AetherController(
         val launched = AetherCoreManager.start(
             context = context,
             profile = profile,
-            onOutput = { line -> Log.i(TAG, line) },
+            onOutput = { line ->
+                Log.i(TAG, line)
+                LogBus.append("I/AetherCore: $line")
+            },
             onReady = {
                 if (!stopping.get()) {
                     active.set(true)
