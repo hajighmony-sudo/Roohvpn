@@ -859,15 +859,15 @@ class ZedVpnService : VpnService() {
             context = this,
             profile = profile,
             onSocksPort = { readyPort.set(it) },
-            onEstablished = {
+            onEstablished = establishedCallback@{
                 if (established.compareAndSet(false, true)) {
                     val port = readyPort.get()
                     LogBus.append("I/Aether: core ready; attaching SOCKS listener 127.0.0.1:$port to Android TUN")
-                    if (!bridge(descriptor, port, tunMtu, pipeline = true)) return@AetherController
+                    if (!bridge(descriptor, port, tunMtu, pipeline = true)) return@establishedCallback
                     if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
                         VpnManager.onError("Aether SOCKS listener is up but the tunnel did not pass the connectivity check")
                         stopEverything()
-                        return@AetherController
+                        return@establishedCallback
                     }
                     VpnManager.activeSocksPort = port
                     finishConnected()
