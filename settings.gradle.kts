@@ -26,7 +26,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ZedSecure"
+rootProject.name = "ROOHVPN"
 include(":app")
 include(":shared")
 include(":desktop")
