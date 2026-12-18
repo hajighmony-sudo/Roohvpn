@@ -74,7 +74,12 @@ class StartPlanner(context: Context) {
             configJson = configJson,
             remark = if (profile.isAutoSelect) autoSelectRemark(profile) else profile.name,
             kind = kind,
-            socksPort = settings.effectiveLocalProxyPort,
+            socksPort = if (profile.isAether) {
+                val link = (profile.source as? ProfileSource.Aether)?.link
+                AetherLinkParser.parse(link.orEmpty())?.listenPort ?: settings.effectiveLocalProxyPort
+            } else {
+                settings.effectiveLocalProxyPort
+            },
             proxyOnly = proxyOnly,
             engine = profile.engineLabel,
         )
