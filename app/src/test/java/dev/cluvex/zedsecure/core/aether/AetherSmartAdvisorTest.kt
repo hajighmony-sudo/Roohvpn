@@ -670,4 +670,22 @@ class AetherSmartAdvisorTest {
         )
     }
 
+    @Test
+    fun failedSingleCarrierIsNeverRetriedInsideCombinedFallback() {
+        assertEquals(
+            listOf(AetherSmartAdvisor.CarrierPath.TOR, AetherSmartAdvisor.CarrierPath.PURE),
+            AetherSmartAdvisor.fallbackOrder(
+                AetherSmartAdvisor.CarrierPath.PSIPHON,
+                AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
+            ),
+        )
+        assertEquals(
+            listOf(AetherSmartAdvisor.CarrierPath.PSIPHON, AetherSmartAdvisor.CarrierPath.PURE),
+            AetherSmartAdvisor.fallbackOrder(
+                AetherSmartAdvisor.CarrierPath.TOR,
+                AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
+            ),
+        )
+    }
+
 }
