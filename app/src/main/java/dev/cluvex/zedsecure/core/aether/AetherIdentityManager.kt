@@ -88,8 +88,9 @@ object AetherIdentityManager {
 
     suspend fun renewAll(
         context: Context,
+        profile: AetherProfile? = null,
         onOutput: (String) -> Unit = {},
-    ): AetherIdentityRegistration? = renew(context, AetherKeyKind.ALL, onOutput)
+    ): AetherIdentityRegistration? = renew(context, AetherKeyKind.ALL, profile, onOutput)
 
     /**
      * Register only the requested WARP identity set. Existing keys stay in service until
@@ -98,6 +99,7 @@ object AetherIdentityManager {
     suspend fun renew(
         context: Context,
         kind: AetherKeyKind,
+        profile: AetherProfile? = null,
         onOutput: (String) -> Unit = {},
     ): AetherIdentityRegistration? = lock.withLock {
         val work = workDir(context)
@@ -111,10 +113,22 @@ object AetherIdentityManager {
         }
         if (!prepared) return@withLock null
 
+        val registrationArguments = buildList {
+            addAll(listOf("--register", kind.nativeValue))
+            // Aether supports key registration through its own reverse Tor/Psiphon carriers.
+            // Unlike starting a WARP tunnel, these HTTPS registration calls are valid for every
+            // WARP protocol, including plain WireGuard and classic GOOL.
+            if (profile?.tor == AetherTor.REVERSE) add("--tor-reverse")
+            if (profile?.psiphon == AetherPsiphon.REVERSE) add("--psiphon-reverse")
+            addAll(listOf("--log-level", "info"))
+        }
+        val throughCarrier = profile?.let {
+            it.tor == AetherTor.REVERSE || it.psiphon == AetherPsiphon.REVERSE
+        } == true
         val registered = AetherCoreManager.runUntil(
             context = context,
-            arguments = listOf("--register", kind.nativeValue, "--log-level", "info"),
-            timeoutMs = 4 * 60_000L,
+            arguments = registrationArguments,
+            timeoutMs = if (throughCarrier) 10 * 60_000L else 4 * 60_000L,
             keysDir = renewal,
             onOutput = onOutput,
             match = { line -> if (registeredLine.containsMatchIn(line)) true else null },
