@@ -1,65 +1,42 @@
-# Aether Core - Stage 1 (Complete)
+# Aether Stage 1 – Core Build Infrastructure
 
-This branch now includes the **full Aether core** from PattNG / patterniha/Aether as a first-class engine, without modifying any existing engines (Xray, sing-box, Psiphon, Tor, DNS tunnels, OpenConnect, IKEv2, SSH, etc.).
+This branch already contained the Aether submodule declaration and `compile-aether.sh`.
 
-## What was added in Stage 1
+Stage 1 is now completed with the companion build scripts required for **full Aether capabilities**:
 
-- `.gitmodules` → submodule `aether` pointing to `https://github.com/patterniha/Aether.git`
-- `compile-aether.sh` → exact build script used by PattNG (builds `libaether.so` for `armeabi-v7a`, `arm64-v8a`, `x86_64` with Tor feature enabled)
-- This documentation
+- `compile-aether.sh` – builds `libaether.so` (WARP / MASQUE / gool / mim + Tor feature)
+- `compile-psiphon.sh` – builds `libpsiphon-tunnel-core.so` (Psiphon client used by Aether)
+- `compile-pt.sh` – builds `liblyrebird.so` (Tor pluggable transport: obfs4, snowflake, webtunnel, meek)
 
-## How to initialize and build the core
+## How to build the cores (local)
 
 ```bash
-# 1. Clone / pull the branch
-git checkout اتر-هوشمند
-git pull
-
-# 2. Initialize the Aether submodule
+# 1. Init the submodule
 git submodule update --init --recursive
 
-# 3. Set Android NDK
-export NDK_HOME=/path/to/android-ndk-r26b   # or newer
-
-# 4. Build
-chmod +x compile-aether.sh
+# 2. Build Aether core (needs Android NDK + Rust)
+export NDK_HOME=/path/to/android-ndk
 ./compile-aether.sh
+
+# 3. Build Psiphon client (needs Go)
+./compile-psiphon.sh
+
+# 4. Build Tor PT / lyrebird (needs Go)
+./compile-pt.sh
 ```
 
-After successful build you will have:
+Output directories:
+- `libs-aether/<abi>/libaether.so`
+- `libs-psiphon/<abi>/libpsiphon-tunnel-core.so`
+- `libs-pt/<abi>/liblyrebird.so`
 
-```
-libs-aether/
-  armeabi-v7a/libaether.so
-  arm64-v8a/libaether.so
-  x86_64/libaether.so
-```
+Supported ABIs: `armeabi-v7a`, `arm64-v8a`, `x86_64`
 
-## Place the libraries into the app
+## Next stages (not done yet)
 
-```bash
-mkdir -p app/src/main/jniLibs/{armeabi-v7a,arm64-v8a,x86_64}
-cp libs-aether/armeabi-v7a/libaether.so app/src/main/jniLibs/armeabi-v7a/
-cp libs-aether/arm64-v8a/libaether.so   app/src/main/jniLibs/arm64-v8a/
-cp libs-aether/x86_64/libaether.so      app/src/main/jniLibs/x86_64/
-```
+- Stage 2: AetherCoreManager + scanner + identity classes (Kotlin)
+- Stage 3: Aether profile type + aether:// link support
+- Stage 4: Aether editor UI
+- Stage 5: Engine registration inside the multi-core system (without touching existing engines)
 
-> Note: Full Aether features (Psiphon + Tor inside/around the tunnel) also need the Psiphon client and Tor pluggable transport (lyrebird) binaries placed next to `libaether.so`. These will be handled in later stages when the Java/Kotlin integration layer is added.
-
-## What comes next (Stage 2+)
-
-- Kotlin/Java management classes (`AetherCore`, `AetherCoreManager`, `AetherScanner`, `AetherIdentityManager`, ...)
-- Profile type + `aether://` link support
-- Full Aether Editor UI (protocol, scan endpoint, WARP key, Psiphon/Tor options, fragmentation, ECH, ...)
-- Integration as a new Engine in the multi-core system
-- Mention / tagging in server list (like PattNG)
-
-## Important
-
-- No existing engine, routing, UI, or core was modified in Stage 1.
-- Aether runs as its own process (child process + SOCKS hop), exactly as in PattNG and ArasClient.
-- The binary is large (~50+ MB per ABI) because it embeds the necessary components for WARP + MASQUE + Tor + Psiphon support.
-
----
-
-**Stage 1 status: COMPLETE**
+No existing ZedSecure engines, UI, routing or other features were modified in this commit.
