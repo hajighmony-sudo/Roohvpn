@@ -1,6 +1,7 @@
 package dev.cluvex.zedsecure.ui.components
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -49,6 +52,34 @@ fun FlagBadge(
     val flagBytes = bytes
     val platformContext = LocalPlatformContext.current
     when {
+        flagBytes != null && isIran -> Box(
+            modifier = modifier
+                .size(size)
+                .shadow(7.dp, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFB8BCC2),
+                            Color(0xFFF8F9FA),
+                            Color(0xFF8F969E),
+                            Color(0xFFFFFFFF),
+                        ),
+                    ),
+                )
+                .padding(2.dp)
+                .clip(CircleShape),
+        ) {
+            AsyncImage(
+                model = remember(flagBytes) {
+                    ImageRequest.Builder(platformContext).data(flagBytes).build()
+                },
+                contentDescription = code,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+        }
         flagBytes != null -> AsyncImage(
             model = remember(flagBytes) {
                 ImageRequest.Builder(platformContext).data(flagBytes).build()
@@ -57,15 +88,7 @@ fun FlagBadge(
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .size(width = badgeWidth, height = size)
-                .shadow(if (isIran) 3.dp else 0.dp, shape)
-                .clip(shape)
-                .then(
-                    if (isIran) Modifier.border(
-                        width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
-                        shape = shape,
-                    ) else Modifier,
-                ),
+                .clip(shape),
         )
         code != null -> CodeBadge(code, modifier, size, badgeWidth, shape)
         else -> CodeBadge("··", modifier, size, badgeWidth, shape)
