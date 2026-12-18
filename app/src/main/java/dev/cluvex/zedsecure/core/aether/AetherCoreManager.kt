@@ -90,6 +90,9 @@ object AetherCoreManager {
                 else -> addAll(listOf("--peer", endpoint))
             }
         }
+        profile.masqueSni?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            addAll(listOf("--masque-sni", it))
+        }
         profile.exitCountry?.trim()?.takeIf { it.isNotEmpty() }?.let {
             addAll(listOf("--exit-loc", it))
         }
