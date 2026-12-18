@@ -420,7 +420,8 @@ object AetherCoreManager {
             val psiphonDirName = if (session) "aether-psiphon" else "aether-psiphon-probe"
             val psiphonDir = File(context.filesDir, psiphonDirName).apply { mkdirs() }
             put("AETHER_PSIPHON_DIR", psiphonDir.absolutePath)
-            put("AETHER_TOR_DIR", File(workDir, "aether-tor").apply { mkdirs() }.absolutePath)
+            val torDirName = if (session) "aether-tor" else "aether-tor-probe"
+            put("AETHER_TOR_DIR", File(workDir, torDirName).apply { mkdirs() }.absolutePath)
 
             // The Linux-built Psiphon child has no Android resolver file. Give it explicit recursive
             // resolvers for its own bootstrap traffic; traffic inside Aether is resolved by the core.
