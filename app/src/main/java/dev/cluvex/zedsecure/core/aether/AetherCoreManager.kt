@@ -326,7 +326,7 @@ object AetherCoreManager {
         match: (String) -> T?,
     ): T? = probeLock.withLock {
         coroutineScope {
-        val process = withContext(Dispatchers.IO) { spawn(context, arguments, keysDir, session = false) }
+        val process = spawnCancellable(context, arguments, keysDir, session = false)
         val lines = Channel<String>(Channel.BUFFERED)
         val reader = launch(Dispatchers.IO) {
             try {
@@ -378,9 +378,11 @@ object AetherCoreManager {
     ): T? = probeLock.withLock {
         coroutineScope {
         val port = withContext(Dispatchers.IO) { allocateListenPort() }
-        val process = withContext(Dispatchers.IO) {
-            spawn(context, buildArguments(profile, listenPort = port), session = false)
-        }
+        val process = spawnCancellable(
+            context,
+            buildArguments(profile, listenPort = port),
+            session = false,
+        )
         val psiphonReadyForTest = AtomicBoolean(false)
         val reader = launch(Dispatchers.IO) {
             try {
@@ -415,6 +417,33 @@ object AetherCoreManager {
             }
             reader.cancelAndJoin()
         }
+        }
+    }
+
+    /**
+     * A coroutine can be cancelled after ProcessBuilder has started but before withContext
+     * returns its Process. Keep the handle outside the dispatcher block so that path also
+     * terminates the child and releases its protected-underlay lease.
+     */
+    private suspend fun spawnCancellable(
+        context: Context,
+        arguments: List<String>,
+        keysDir: File? = null,
+        session: Boolean,
+    ): Process {
+        val spawned = AtomicReference<Process?>()
+        return try {
+            withContext(Dispatchers.IO) {
+                spawn(context, arguments, keysDir, session).also(spawned::set)
+            }
+        } catch (e: CancellationException) {
+            spawned.get()?.let { process ->
+                withContext(NonCancellable + Dispatchers.IO) {
+                    stopProcess(process)
+                    releaseUnderlay(process)
+                }
+            }
+            throw e
         }
     }
 
