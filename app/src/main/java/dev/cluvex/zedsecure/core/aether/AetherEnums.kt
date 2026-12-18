@@ -110,8 +110,12 @@ enum class AetherIpVersion(val value: String) {
     V6("v6");
 
     companion object {
-        fun fromString(s: String?): AetherIpVersion =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: V4
+        fun fromString(s: String?): AetherIpVersion = when (s?.trim()?.lowercase()) {
+            "auto", "both" -> AUTO
+            "v6", "ipv6", "6" -> V6
+            "v4", "ipv4", "4", null, "" -> V4
+            else -> V4
+        }
     }
 }
 
