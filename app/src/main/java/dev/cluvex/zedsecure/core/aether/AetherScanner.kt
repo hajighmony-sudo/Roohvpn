@@ -36,6 +36,7 @@ object AetherScanner {
             context = context,
             arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = scanPort),
             timeoutMs = SCAN_TIMEOUT_MS,
+            torBridgeLines = profile.torBridgeLines.takeIf { profile.torBridges == "own" },
             onOutput = onOutput,
             match = { line ->
                 masqueSniMove.find(line)?.let { movedSni = it.groupValues[1] }
