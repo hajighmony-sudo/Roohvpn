@@ -193,7 +193,7 @@ object LinuxDesktop {
 
     private const val NATIVE_TRAY_BRIDGE = "com.kdroid.composetray.lib.linux.LinuxNativeBridge"
 
-    const val WINDOW_CLASS = "zedsecure-ZedSecure"
+    const val WINDOW_CLASS = "rooh-vpn-RØØH VPN"
 
     fun claimWindowClass() {
         runCatching {
@@ -228,7 +228,7 @@ object LinuxDesktop {
     fun notify(title: String, body: String) {
         thread(name = "desktop-notify", isDaemon = true) {
             exec(
-                "notify-send", "--app-name=ZedSecure", "--icon=network-vpn",
+                "notify-send", "--app-name=RØØH VPN", "--icon=network-vpn",
                 "--hint=string:desktop-entry:$WINDOW_CLASS", title, body, timeoutSec = 5,
             )
         }
