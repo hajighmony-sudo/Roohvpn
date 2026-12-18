@@ -182,7 +182,6 @@ class AetherPortTest {
             "--fragment-delay", "2-10",
             "--ech-dns", "https://resolver.example/dns-query",
             "--ech-domain", "cloudflare-ech.com",
-            "--tor-bridge", "obfs4 192.0.2.1:443 cert=sample",
             "--psiphon-mode", "cdn",
             "--psiphon-tactics", "0",
             "--psiphon-cdn-sni", "front.example",
@@ -263,4 +262,73 @@ class AetherPortTest {
         assertEquals(original.psiphonCdnSets, parsed?.psiphonCdnSets)
         assertEquals(original.psiphonRegion, parsed?.psiphonRegion)
     }
+    
+    @Test
+    fun endpointParserAcceptsIpv6AndRejectsInvalidPorts() {
+        assertEquals(
+            AetherEndpoint("2001:db8::1", 443),
+            AetherEndpoint.parse("[2001:db8::1]:443"),
+        )
+        assertNull(AetherEndpoint.parse("example.com:70000"))
+        assertNull(AetherEndpoint.parse("2001:db8::1:443"))
+        assertNull(AetherEndpoint.parse("example.com:0"))
+    }
+
+    @Test
+    fun reverseCarrierAndOnlyModesAreValidatedBeforeLaunch() {
+        val unsupported = runCatching {
+            AetherCoreManager.buildArguments(
+                AetherProfile(protocol = AetherProtocol.GOOL, psiphon = AetherPsiphon.REVERSE),
+            )
+        }.exceptionOrNull()
+        assertNotNull(unsupported)
+
+        val conflictingOnlyModes = runCatching {
+            AetherCoreManager.buildArguments(
+                AetherProfile(protocol = AetherProtocol.MASQUE, tor = AetherTor.ONLY, psiphon = AetherPsiphon.ONLY),
+            )
+        }.exceptionOrNull()
+        assertNotNull(conflictingOnlyModes)
+
+        val validReverse = AetherCoreManager.buildArguments(
+            AetherProfile(protocol = AetherProtocol.WG_OVER_MASQUE, tor = AetherTor.REVERSE),
+        )
+        assertTrue(validReverse.contains("--tor-reverse"))
+    }
+
+    @Test
+    fun aetherShareLinkCodecPreservesIpv6EndpointAndEncodedBridgeLines() {
+        val link = dev.cluvex.zedsecure.domain.config.AetherShareLink.build(
+            name = "IPv6 & test",
+            protocol = "masque",
+            transport = "h3",
+            tor = "inside",
+            psiphon = "off",
+            scan = "balanced",
+            ip = "v6",
+            endpoint = "[2001:db8::1]:443",
+            innerEndpoint = "",
+            listenPort = "10819",
+            exitCountry = "",
+            handshakeVia = "",
+            obfuscation = "",
+            masqueSni = "",
+            fragment = false,
+            ech = false,
+            torBridges = "own",
+            torBridgeLines = "obfs4 192.0.2.1:443 cert=sample\n# ignored",
+        )
+        val info = dev.cluvex.zedsecure.domain.config.AetherShareLink.inspect(link)
+        assertEquals("IPv6 & test", info?.name)
+        assertEquals("[2001:db8::1]:443", info?.endpoint)
+        assertEquals("own", dev.cluvex.zedsecure.domain.config.AetherShareLink.parameter(link, "tor-bridges"))
+        assertEquals(
+            "obfs4 192.0.2.1:443 cert=sample\n# ignored",
+            dev.cluvex.zedsecure.domain.config.AetherShareLink.parameter(link, "tor-bridge-lines"),
+        )
+        val parsed = AetherLinkParser.parse(link)
+        assertEquals(AetherEndpoint("2001:db8::1", 443), AetherEndpoint.parse(parsed?.endpoint))
+        assertEquals("IPv6 & test", parsed?.remark)
+    }
+
 }
