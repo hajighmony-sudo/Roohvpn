@@ -124,9 +124,10 @@ class ConfigRepository(private val store: KeyValueStore) {
             throw IllegalArgumentException("no usable ssh:// config found")
         }
 
-        if (AetherShareLink.isAetherLink(trimmed)) {
-            addAether(trimmed)
-            return@runCatching 1
+        val aetherLines = trimmed.lineSequence().map(String::trim).filter(AetherShareLink::isAetherLink).toList()
+        if (aetherLines.isNotEmpty()) {
+            aetherLines.forEach { addAether(it) }
+            return@runCatching aetherLines.size
         }
 
         if (ZedLink.isZedLink(trimmed)) return@runCatching importZedLink(trimmed)
