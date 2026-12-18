@@ -248,11 +248,8 @@ object AetherSmartAdvisor {
         capabilities: NetworkCapabilities?,
     ): List<AetherProfile> {
         val base = assess(capabilities)
-        val order = when (carrierOf(failed)) {
-            CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR)
-            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PURE)
-            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
-        }
+        val failedCarrier = carrierOf(failed)
+        val order = fallbackOrder(failedCarrier, base.recommendedCarrier)
         val psiphonAvailable = AetherCoreManager.isPsiphonSupported(context)
         val torAvailable = AetherCoreManager.isTorSupported(context)
         return order.mapNotNull { carrier ->
@@ -265,6 +262,20 @@ object AetherSmartAdvisor {
             profileFor(withCarrier(base, carrier, "Aether Smart fallback selected " + carrier.name), failed.listenPort)
         }.filter { requiresReconfigure(failed, it) }
             .distinctBy(::carrierOf)
+    }
+
+    internal fun fallbackOrder(
+        failed: CarrierPath,
+        preferred: CarrierPath,
+    ): List<CarrierPath> {
+        val secondary = when (failed) {
+            CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR)
+            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PURE)
+            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
+        }
+        return (listOf(preferred) + secondary)
+            .distinct()
+            .filterNot { it == failed }
     }
 
     fun carrierOf(profile: AetherProfile): CarrierPath = when {

@@ -253,6 +253,30 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
+    fun fallbackOrderHonorsCurrentNetworkRecommendationFirst() {
+        assertEquals(
+            listOf(
+                AetherSmartAdvisor.CarrierPath.TOR,
+                AetherSmartAdvisor.CarrierPath.PSIPHON,
+            ),
+            AetherSmartAdvisor.fallbackOrder(
+                AetherSmartAdvisor.CarrierPath.PURE,
+                AetherSmartAdvisor.CarrierPath.TOR,
+            ),
+        )
+        assertEquals(
+            listOf(
+                AetherSmartAdvisor.CarrierPath.PURE,
+                AetherSmartAdvisor.CarrierPath.TOR,
+            ),
+            AetherSmartAdvisor.fallbackOrder(
+                AetherSmartAdvisor.CarrierPath.PSIPHON,
+                AetherSmartAdvisor.CarrierPath.PURE,
+            ),
+        )
+    }
+
+    @Test
     fun strategyComparisonIgnoresOnlyNonStrategyBandwidthChanges() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.WIFI,
