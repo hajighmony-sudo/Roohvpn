@@ -214,8 +214,15 @@ object AetherCoreManager {
                 when (profile.torBridges) {
                     "first" -> add("--tor-bridges")
                     "never" -> add("--no-tor-bridges")
-                    "own" -> require(!profile.torBridgeLines.isNullOrBlank()) {
-                        "Tor custom bridge mode requires at least one bridge line."
+                    "own" -> {
+                        val bridges = profile.torBridgeLines.orEmpty().lineSequence()
+                            .map(String::trim)
+                            .filter { it.isNotEmpty() && !it.startsWith("#") }
+                            .toList()
+                        require(bridges.isNotEmpty()) {
+                            "Tor custom bridge mode requires at least one bridge line."
+                        }
+                        bridges.forEach { addAll(listOf("--tor-bridge", it)) }
                     }
                     else -> Unit
                 }
@@ -550,7 +557,17 @@ object AetherCoreManager {
         // The child Aether process does not inherit VpnService.protect() automatically.
         // Route its network sockets through the app's protected Xray direct-underlay listener.
         val upstreamPort = AetherUnderlayManager.acquire(context)
-        val effectiveArguments = arguments + listOf("--upstream", "socks5://127.0.0.1:$upstreamPort")
+        val customBridgeArguments = if (arguments.contains("--tor-bridge")) {
+            emptyList()
+        } else {
+            torBridgeLines.orEmpty().lineSequence()
+                .map(String::trim)
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .flatMap { sequenceOf("--tor-bridge", it) }
+                .toList()
+        }
+        val effectiveArguments = arguments + customBridgeArguments +
+            listOf("--upstream", "socks5://127.0.0.1:$upstreamPort")
         try {
         val builder = ProcessBuilder(listOf(binary.absolutePath) + effectiveArguments)
             .directory(workDir)
@@ -566,12 +583,6 @@ object AetherCoreManager {
             put("AETHER_NATIVE_LIB_DIR", nativeDir.absolutePath)
 
             remove("AETHER_TOR_BRIDGE_FILE")
-            torBridgeLines?.trim()?.takeIf { it.isNotEmpty() }?.let { bridgeText ->
-                val bridgeFile = File(workDir, "aether-tor-bridges.txt")
-                bridgeFile.writeText(bridgeText.lineSequence().map(String::trim)
-                    .filter { it.isNotEmpty() && !it.startsWith("#") }.joinToString("\n"))
-                put("AETHER_TOR_BRIDGE_FILE", bridgeFile.absolutePath)
-            }
 
             helper(context, PSIPHON_BINARY).takeIf { it.isFile && it.canExecute() }?.let {
                 put("AETHER_PSIPHON_BIN", it.absolutePath)
