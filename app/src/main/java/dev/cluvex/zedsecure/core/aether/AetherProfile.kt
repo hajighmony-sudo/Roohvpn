@@ -23,4 +23,6 @@ data class AetherProfile(
     val ech: Boolean = false,
     /** Optional inner hop for GOOL (WARP-in-WARP) or MIM (MASQUE-in-MASQUE). */
     val innerEndpoint: String? = null,
+    /** MASQUE SNI selected by a previous successful scan, if any. */
+    val masqueSni: String? = null,
 )
