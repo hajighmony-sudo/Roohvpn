@@ -141,14 +141,13 @@ class ConfigRepository(private val store: KeyValueStore) {
                 }
             }
             val otherLines = textLines.filterNot(AetherShareLink::isAetherLink)
-            val previousDuplicateCount = lastImportDuplicates
             val otherAdded = if (otherLines.isEmpty()) 0 else {
                 importText(otherLines.joinToString("\\n"), subscriptionId).getOrElse {
                     if (aetherAdded == 0) throw it else 0
                 }
             }
             lastImportDuplicates += aetherDuplicates
-            if (otherLines.isEmpty()) lastImportDuplicates = previousDuplicateCount + aetherDuplicates
+            if (otherLines.isEmpty()) lastImportDuplicates = aetherDuplicates
             return@runCatching aetherAdded + otherAdded
         }
 
