@@ -330,10 +330,15 @@ object AetherCoreManager {
         val process = withContext(Dispatchers.IO) {
             spawn(context, buildArguments(profile, listenPort = port))
         }
+        val psiphonReadyForTest = AtomicBoolean(false)
         val reader = launch(Dispatchers.IO) {
             try {
                 BufferedReader(InputStreamReader(process.inputStream)).use { input ->
-                    while (true) onOutput(input.readLine() ?: break)
+                    while (true) {
+                        val line = input.readLine() ?: break
+                        if (line.contains("psiphon is ready", ignoreCase = true)) psiphonReadyForTest.set(true)
+                        onOutput(line)
+                    }
                 }
             } catch (_: Exception) {
                 // Process exit closes the stream.
@@ -341,8 +346,16 @@ object AetherCoreManager {
         }
         try {
             withTimeoutOrNull(timeoutMs) {
-                while (processIsAlive(process) && !socksPortIsReady(port)) delay(200)
-                if (processIsAlive(process) && socksPortIsReady(port)) block(port) else null
+                while (
+                    processIsAlive(process) &&
+                    (!socksPortIsReady(port) ||
+                        (profile.psiphon != AetherPsiphon.OFF && !psiphonReadyForTest.get()))
+                ) delay(200)
+                if (
+                    processIsAlive(process) &&
+                    socksPortIsReady(port) &&
+                    (profile.psiphon == AetherPsiphon.OFF || psiphonReadyForTest.get())
+                ) block(port) else null
             }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
