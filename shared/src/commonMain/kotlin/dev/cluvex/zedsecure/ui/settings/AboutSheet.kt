@@ -38,7 +38,6 @@ import dev.cluvex.zedsecure.ui.glass.GlassType
 import dev.cluvex.zedsecure.ui.glass.GlassZMark
 import dev.cluvex.zedsecure.ui.glass.glassCell
 import dev.cluvex.zedsecure.ui.glass.glassHighlight
-import dev.cluvex.zedsecure.ui.platform.LocalPlatform
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
