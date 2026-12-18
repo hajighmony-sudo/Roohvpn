@@ -85,7 +85,7 @@ import dev.cluvex.zedsecure.platform.secureRandomToken
 import dev.cluvex.zedsecure.ui.platform.appVerticalScroll
 
 enum class SettingsPage {
-    Root, Ui, Vpn, Core, Routing, PerApp, Mux, Fragment, Observatory, Advanced, Mode, Assets, SingBox,
+    Root, Ui, Vpn, Core, Aether, Routing, PerApp, Mux, Fragment, Observatory, Advanced, Mode, Assets, SingBox,
     DnsProtocols, Tor, TorBridges, Ssh, Support, SpeedTest, Map, Privacy, Monitor, Ai, AiChat, NavBar, DnsScanner, About,
     NoirStyle,
 }
@@ -255,7 +255,8 @@ fun SettingsScreen(
             SettingsPage.NavBar -> NavBarSettingsPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.NoirStyle -> dev.cluvex.zedsecure.ui.noir.NoirCustomizePage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.Vpn -> VpnPage(settings, contentPadding, modifier, onUpdate, mtuHint)
-            SettingsPage.Core -> CorePage(settings, contentPadding, modifier, onUpdate)
+            SettingsPage.Core -> CorePage(settings, contentPadding, modifier, onUpdate) { page = SettingsPage.Aether }
+            SettingsPage.Aether -> AetherRuntimePage(contentPadding, modifier)
             SettingsPage.Mux -> MuxPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.SingBox -> SingBoxPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.Fragment -> FragmentPage(settings, contentPadding, modifier, onUpdate)
@@ -2214,6 +2215,7 @@ private fun CorePage(
     contentPadding: PaddingValues,
     modifier: Modifier,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenAether: () -> Unit,
 ) {
     val localProxy = s.effectiveLocalProxy
     SettingsPageScaffold(
@@ -2257,6 +2259,15 @@ private fun CorePage(
                 summary = stringResource(Res.string.summary_pref_use_system_ca),
                 checked = s.useSystemCa,
                 onCheckedChange = { v -> onUpdate { it.copy(useSystemCa = v) } },
+            )
+        }
+
+        SettingsGroup {
+            SettingsMenuRow(
+                title = "Aether runtime",
+                summary = "Core status, Android ABI and dedicated logs",
+                art = SettingsArts.Core,
+                onClick = onOpenAether,
             )
         }
 
@@ -2407,6 +2418,68 @@ private fun CorePage(
                 placeholder = stringResource(Res.string.summary_pref_dns_hosts),
                 onValueChanged = { v -> onUpdate { it.copy(dnsHosts = v) } },
             )
+        }
+    }
+}
+
+@Composable
+private fun AetherRuntimePage(
+    contentPadding: PaddingValues,
+    modifier: Modifier,
+) {
+    val runtime by dev.cluvex.zedsecure.core.VpnManager.aetherRuntime.collectAsStateWithLifecycle()
+    val entries by dev.cluvex.zedsecure.core.LogBus.entries.collectAsStateWithLifecycle()
+    val platform = LocalPlatform.current
+    val recent = remember(entries) {
+        entries.filter { it.source == dev.cluvex.zedsecure.core.LogSource.Aether }.takeLast(120)
+    }
+    val logText = remember(recent) { recent.joinToString("\n") { dev.cluvex.zedsecure.core.LogBus.render(it) } }
+    SettingsPageScaffold(
+        title = "Aether runtime",
+        art = SettingsArts.Core,
+        subtitle = "وضعیت هسته مستقل Aether و گزارش‌های همان هسته",
+        contentPadding = contentPadding,
+        modifier = modifier,
+    ) {
+        SettingsGroup {
+            SettingsInfoRow(title = "State", body = runtime.state)
+            SettingsInfoRow(title = "Android ABI", body = runtime.abi.ifBlank { "—" })
+            SettingsInfoRow(title = "SOCKS listener", body = runtime.listenPort?.toString() ?: "—")
+            if (runtime.detail.isNotBlank()) SettingsInfoRow(title = "Details", body = runtime.detail)
+        }
+        SettingsGroup(title = "Aether logs") {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Recent output · ${recent.size}")
+                androidx.compose.material3.TextButton(
+                    enabled = logText.isNotBlank(),
+                    onClick = { platform.copyToClipboard(logText) },
+                ) { Text("Copy logs") }
+            }
+            if (recent.isEmpty()) {
+                Text("No Aether log entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().appVerticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    recent.forEach { entry ->
+                        Text(
+                            dev.cluvex.zedsecure.core.LogBus.render(entry),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            color = when (entry.level) {
+                                'E', 'F' -> MaterialTheme.colorScheme.error
+                                'W' -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }
