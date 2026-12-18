@@ -2,107 +2,123 @@ package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
 import dev.cluvex.zedsecure.core.AppLog as Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
- * Owns a single Aether core process (libaether.so).
- * Isolated from other engines. Stage 2 only provides process lifecycle;
- * full engine registration and UI come later.
+ * Owns only the Rust Aether process. The app's standalone PsiphonController and TorController
+ * are intentionally not used here: Aether starts its own Psiphon client and its own Arti Tor.
  */
 object AetherCoreManager {
-
     private const val TAG = "AetherCore"
     private const val BINARY_NAME = "libaether.so"
     private const val PSIPHON_BINARY = "libpsiphon-tunnel-core.so"
     private const val LYREBIRD_BINARY = "liblyrebird.so"
+    private const val DEFAULT_READY_TIMEOUT_MS = 120_000L
+    private const val STOP_TIMEOUT_MS = 2_000L
 
     private val running = AtomicBoolean(false)
     private val processRef = AtomicReference<Process?>(null)
-    private var outputThread: Thread? = null
+    private val readyDelivered = AtomicBoolean(false)
+    @Volatile private var outputThread: Thread? = null
+    @Volatile private var readyThread: Thread? = null
 
     val isRunning: Boolean get() = running.get()
 
+    fun isSupported(context: Context): Boolean = findBinary(context)?.canExecute() == true
+    fun isPsiphonSupported(context: Context): Boolean = helper(context, PSIPHON_BINARY).canExecute()
+    fun isTorTransportSupported(context: Context): Boolean = helper(context, LYREBIRD_BINARY).canExecute()
+
     /**
-     * Build the argument list for the Aether core from a profile.
-     * This mirrors the essential flags used by PattNG / Aether upstream.
+     * Build arguments accepted by the pinned Aether CLI. Keys are read from Aether's TOML
+     * identity files; they are never passed as command-line arguments or written to logs.
      */
-    fun buildArguments(profile: AetherProfile, scan: Boolean = false): List<String> {
-        val args = mutableListOf<String>()
-
-        when (profile.protocol) {
-            AetherProtocol.WG -> args += listOf("--protocol", "wg")
-            AetherProtocol.MASQUE -> args += listOf("--protocol", "masque")
-            AetherProtocol.GOOL -> args += listOf("--protocol", "gool")
-            AetherProtocol.MIM -> args += listOf("--protocol", "mim")
-        }
-
+    fun buildArguments(
+        profile: AetherProfile,
+        scan: Boolean = false,
+        listenPort: Int = profile.listenPort,
+    ): List<String> = buildList {
+        addAll(listOf("--protocol", profile.protocol.value))
         if (profile.protocol.overMasque) {
-            when (profile.transport) {
-                AetherTransport.HTTP2 -> args += "--h2"
-                AetherTransport.HTTP3 -> args += "--h3"
-            }
+            add(if (profile.transport == AetherTransport.HTTP2) "--h2" else "--h3")
         }
 
         when (profile.tor) {
-            AetherTor.INSIDE -> args += "--tor"
-            AetherTor.REVERSE -> args += listOf("--tor", "--tor-reverse")
-            AetherTor.ONLY -> args += listOf("--tor-only")
-            AetherTor.OFF -> {}
+            AetherTor.OFF -> Unit
+            AetherTor.INSIDE -> add("--tor")
+            AetherTor.REVERSE -> add("--tor-reverse")
+            AetherTor.ONLY -> add("--tor-only")
+        }
+        when (profile.psiphon) {
+            AetherPsiphon.OFF -> Unit
+            AetherPsiphon.INSIDE -> add("--psiphon")
+            AetherPsiphon.REVERSE -> add("--psiphon-reverse")
+            AetherPsiphon.ONLY -> add("--psiphon-only")
         }
 
-        when (profile.psiphon) {
-            AetherPsiphon.INSIDE -> args += "--psiphon"
-            AetherPsiphon.REVERSE -> args += listOf("--psiphon", "--psiphon-reverse")
-            AetherPsiphon.ONLY -> args += listOf("--psiphon-only")
-            AetherPsiphon.OFF -> {}
+        profile.ipVersion.takeIf { it != AetherIpVersion.AUTO }?.let {
+            addAll(listOf("--ip", if (it == AetherIpVersion.V4) "v4" else "v6"))
         }
+        profile.endpoint?.trim()?.takeIf { it.isNotEmpty() }?.let { endpoint ->
+            when (profile.protocol) {
+                AetherProtocol.GOOL -> addAll(listOf("--wiw-outer", endpoint))
+                AetherProtocol.MIM -> addAll(listOf("--mim-outer", endpoint))
+                else -> addAll(listOf("--peer", endpoint))
+            }
+        }
+        profile.exitCountry?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            addAll(listOf("--exit-loc", it))
+        }
+        profile.handshakeVia?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            addAll(listOf("--handshake-via", it))
+        }
+        profile.obfuscation?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            addAll(listOf("--noize", it))
+        }
+        if (profile.fragment) add("--fragment")
+        if (profile.ech) addAll(listOf("--ech", "auto"))
 
         if (scan) {
-            args += "--scan"
-            if (profile.scanMode == AetherScanMode.FULL) args += "--scan-full"
+            addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
         }
-
-        profile.endpoint?.takeIf { it.isNotBlank() }?.let {
-            args += listOf("--endpoint", it)
-        }
-
-        profile.privateKey?.takeIf { it.isNotBlank() }?.let {
-            args += listOf("--private-key", it)
-        }
-
-        if (profile.listenPort > 0) {
-            args += listOf("--bind", "127.0.0.1:${profile.listenPort}")
-        }
-
-        profile.exitCountry?.takeIf { it.isNotBlank() }?.let {
-            args += listOf("--exit", it)
-        }
-
-        if (profile.fragment) args += "--fragment"
-        if (profile.ech) args += "--ech"
-
-        args += listOf("--log-level", "info")
-        return args
+        addAll(listOf("--bind", "127.0.0.1:$listenPort", "--log-level", "info"))
     }
 
-    /**
-     * Locate libaether.so inside the app native library directory.
-     */
     fun findBinary(context: Context): File? {
         val dir = context.applicationInfo.nativeLibraryDir ?: return null
-        val file = File(dir, BINARY_NAME)
-        return file.takeIf { it.exists() && it.canExecute() }
+        return File(dir, BINARY_NAME).takeIf { it.isFile && it.canExecute() }
     }
 
-    /**
-     * Start the Aether core with the given profile.
-     * Returns true if the process was started successfully.
-     */
+    fun socksPortIsReady(port: Int, timeoutMs: Int = 500): Boolean = try {
+        Socket().use { socket ->
+            socket.soTimeout = timeoutMs
+            socket.connect(InetSocketAddress("127.0.0.1", port), timeoutMs)
+            socket.getOutputStream().write(byteArrayOf(0x05, 0x01, 0x00))
+            socket.getOutputStream().flush()
+            socket.getInputStream().read() == 0x05 && socket.getInputStream().read() == 0x00
+        }
+    } catch (_: Exception) {
+        false
+    }
+
     @Synchronized
     fun start(
         context: Context,
@@ -111,86 +127,203 @@ object AetherCoreManager {
         onReady: () -> Unit = {},
         onExit: (Int?) -> Unit = {},
     ): Boolean {
-        if (running.get()) {
-            Log.w(TAG, "already running, stop first")
-            stop()
-        }
-
-        val binary = findBinary(context)
-        if (binary == null) {
-            Log.e(TAG, "$BINARY_NAME not found in nativeLibraryDir")
+        if (running.get()) stop()
+        val process = try {
+            spawn(context, buildArguments(profile))
+        } catch (e: Exception) {
+            Log.e(TAG, "could not start Aether", e)
             onExit(null)
             return false
         }
 
-        val args = buildArguments(profile)
-        val command = listOf(binary.absolutePath) + args
+        processRef.set(process)
+        running.set(true)
+        readyDelivered.set(false)
 
-        return try {
-            val pb = ProcessBuilder(command)
-            pb.redirectErrorStream(true)
-            pb.environment()["AETHER_PSIPHON_BIN"] = File(context.applicationInfo.nativeLibraryDir, PSIPHON_BINARY).absolutePath
-            pb.environment()["AETHER_TOR_PT"] = File(context.applicationInfo.nativeLibraryDir, LYREBIRD_BINARY).absolutePath
-            // Android certificate directories for Go-based helpers
-            pb.environment()["SSL_CERT_DIR"] = "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
-
-            val process = pb.start()
-            processRef.set(process)
-            running.set(true)
-
-            outputThread = thread(name = "aether-output", isDaemon = true) {
-                try {
-                    BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                        var line: String?
-                        while (reader.readLine().also { line = it } != null) {
-                            val text = line ?: continue
-                            onOutput(text)
-                            if (text.contains("ready", ignoreCase = true) ||
-                                text.contains("listening", ignoreCase = true) ||
-                                text.contains("psiphon is ready", ignoreCase = true)
-                            ) {
-                                onReady()
-                            }
-                        }
+        outputThread = thread(name = "aether-output", isDaemon = true) {
+            try {
+                BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        onOutput(line)
                     }
-                } catch (_: Exception) {
-                } finally {
-                    val code = try { process.waitFor() } catch (_: Exception) { null }
+                }
+            } catch (e: Exception) {
+                if (running.get()) Log.w(TAG, "Aether output stream ended: ${e.message}")
+            } finally {
+                val exitCode = runCatching { process.waitFor() }.getOrNull()
+                if (processRef.compareAndSet(process, null)) {
                     running.set(false)
-                    processRef.set(null)
-                    onExit(code)
+                    onExit(exitCode)
                 }
             }
-
-            Log.i(TAG, "started with args: ${args.joinToString(" ")}")
-            true
-        } catch (e: Exception) {
-            running.set(false)
-            processRef.set(null)
-            Log.e(TAG, "start failed", e)
-            onExit(null)
-            false
         }
+
+        readyThread = thread(name = "aether-ready", isDaemon = true) {
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEFAULT_READY_TIMEOUT_MS)
+            while (running.get() && process.isAlive && System.nanoTime() < deadline) {
+                if (socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
+                    onReady()
+                    return@thread
+                }
+                try { Thread.sleep(200) } catch (_: InterruptedException) { return@thread }
+            }
+        }
+        Log.i(TAG, "Aether process started; SOCKS readiness is being checked")
+        return true
     }
 
-    /**
-     * Stop the running Aether core process.
-     */
     @Synchronized
     fun stop() {
         val process = processRef.getAndSet(null) ?: return
         running.set(false)
+        readyThread?.interrupt()
         try {
             process.destroy()
-            // Give it a moment, then force
-            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-            }
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
+            while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
+            if (process.isAlive) process.destroyForcibly()
         } catch (e: Exception) {
-            Log.w(TAG, "stop error", e)
+            Log.w(TAG, "Aether stop encountered an error", e)
             runCatching { process.destroyForcibly() }
+        } finally {
+            outputThread = null
+            readyThread = null
         }
-        outputThread = null
-        Log.i(TAG, "stopped")
+        Log.i(TAG, "Aether process stopped")
     }
+
+    /**
+     * Run a short-lived Aether command such as --register or --scan. The process is always
+     * terminated on timeout, match, or coroutine cancellation.
+     */
+    suspend fun <T : Any> runUntil(
+        context: Context,
+        arguments: List<String>,
+        timeoutMs: Long,
+        keysDir: File? = null,
+        onOutput: (String) -> Unit = {},
+        match: (String) -> T?,
+    ): T? = coroutineScope {
+        val process = withContext(Dispatchers.IO) { spawn(context, arguments, keysDir) }
+        val lines = Channel<String>(Channel.BUFFERED)
+        val reader = launch(Dispatchers.IO) {
+            try {
+                BufferedReader(InputStreamReader(process.inputStream)).use { input ->
+                    while (true) {
+                        val line = input.readLine() ?: break
+                        lines.send(line)
+                    }
+                }
+            } catch (_: CancellationException) {
+                throw
+            } catch (_: Exception) {
+                // Process termination closes the stream; the owner handles its exit code.
+            } finally {
+                lines.close()
+            }
+        }
+
+        try {
+            withTimeoutOrNull(timeoutMs.coerceAtLeast(1L)) {
+                for (line in lines) {
+                    onOutput(line)
+                    val value = match(line)
+                    if (value != null) return@withTimeoutOrNull value
+                }
+                null
+            }
+        } finally {
+            process.destroy()
+            withContext(NonCancellable + Dispatchers.IO) {
+                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
+                while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
+                if (process.isAlive) process.destroyForcibly()
+                runCatching { process.waitFor() }
+            }
+            reader.cancelAndJoin()
+            lines.cancel()
+        }
+    }
+
+    /**
+     * Run a temporary core on an unused loopback port and measure/use its SOCKS proxy. It is
+     * separate from the long-lived session process and always tears down its process afterwards.
+     */
+    suspend fun <T : Any> withTemporaryCore(
+        context: Context,
+        profile: AetherProfile,
+        timeoutMs: Long = DEFAULT_READY_TIMEOUT_MS,
+        onOutput: (String) -> Unit = {},
+        block: suspend (Int) -> T?,
+    ): T? = coroutineScope {
+        val port = withContext(Dispatchers.IO) { ServerSocket(0).use { it.localPort } }
+        val process = withContext(Dispatchers.IO) {
+            spawn(context, buildArguments(profile, listenPort = port))
+        }
+        val reader = launch(Dispatchers.IO) {
+            try {
+                BufferedReader(InputStreamReader(process.inputStream)).use { input ->
+                    while (true) onOutput(input.readLine() ?: break)
+                }
+            } catch (_: Exception) {
+                // Process exit closes the stream.
+            }
+        }
+        try {
+            withTimeoutOrNull(timeoutMs) {
+                while (process.isAlive && !socksPortIsReady(port)) delay(200)
+                if (process.isAlive && socksPortIsReady(port)) block(port) else null
+            }
+        } finally {
+            process.destroy()
+            withContext(NonCancellable + Dispatchers.IO) {
+                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
+                while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
+                if (process.isAlive) process.destroyForcibly()
+                runCatching { process.waitFor() }
+            }
+            reader.cancelAndJoin()
+        }
+    }
+
+    private fun spawn(context: Context, arguments: List<String>, keysDir: File? = null): Process {
+        val binary = findBinary(context) ?: error("$BINARY_NAME is not installed for this Android ABI")
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir ?: error("nativeLibraryDir unavailable"))
+        val workDir = AetherIdentityManager.workDir(context).apply { mkdirs() }
+        val effectiveKeys = (keysDir ?: workDir).apply { mkdirs() }
+        val builder = ProcessBuilder(listOf(binary.absolutePath) + arguments)
+            .directory(workDir)
+            .redirectErrorStream(true)
+
+        builder.environment().apply {
+            put("HOME", workDir.absolutePath)
+            put("TMPDIR", context.cacheDir.absolutePath)
+            put("AETHER_CONFIG", File(effectiveKeys, AetherIdentityManager.BASE_FILE).absolutePath)
+            put("AETHER_WG_CONFIG", File(effectiveKeys, AetherIdentityManager.WIREGUARD_FILE).absolutePath)
+            put("AETHER_MASQUE_CONFIG", File(effectiveKeys, AetherIdentityManager.MASQUE_FILE).absolutePath)
+            put("AETHER_NATIVE_LIB_DIR", nativeDir.absolutePath)
+
+            helper(context, PSIPHON_BINARY).takeIf { it.isFile && it.canExecute() }?.let {
+                put("AETHER_PSIPHON_BIN", it.absolutePath)
+            }
+            helper(context, LYREBIRD_BINARY).takeIf { it.isFile && it.canExecute() }?.let { transport ->
+                val supported = listOf("obfs4", "snowflake", "webtunnel", "meek_lite", "obfs3", "scramblesuit")
+                put("AETHER_TOR_PT", supported.joinToString(";") { name -> "$name=${transport.absolutePath}" })
+            }
+
+            val certDirs = listOf(
+                "/apex/com.android.conscrypt/cacerts",
+                "/system/etc/security/cacerts",
+            ).filter { File(it).isDirectory }
+            if (certDirs.isNotEmpty()) put("SSL_CERT_DIR", certDirs.joinToString(":"))
+
+            put("AETHER_PSIPHON_DIR", File(context.filesDir, "aether-psiphon").apply { mkdirs() }.absolutePath)
+            put("AETHER_TOR_DIR", File(workDir, "aether-tor").apply { mkdirs() }.absolutePath)
+        }
+        return builder.start()
+    }
+
+    private fun helper(context: Context, name: String): File =
+        File(context.applicationInfo.nativeLibraryDir ?: "", name)
 }
