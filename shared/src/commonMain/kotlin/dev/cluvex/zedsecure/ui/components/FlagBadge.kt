@@ -45,6 +45,7 @@ fun FlagBadge(
 
     val isIran = code == "IR"
     val shape = if (isIran) CircleShape else RoundedCornerShape(6.dp)
+    val badgeWidth = if (isIran) size else size * 1.4f
     val flagBytes = bytes
     val platformContext = LocalPlatformContext.current
     when {
@@ -55,7 +56,7 @@ fun FlagBadge(
             contentDescription = code,
             contentScale = ContentScale.Crop,
             modifier = modifier
-                .size(width = if (isIran) size else size * 1.4f, height = size)
+                .size(width = badgeWidth, height = size)
                 .shadow(if (isIran) 3.dp else 0.dp, shape)
                 .clip(shape)
                 .then(
@@ -66,8 +67,8 @@ fun FlagBadge(
                     ) else Modifier,
                 ),
         )
-        code != null -> CodeBadge(code, modifier, size, shape)
-        else -> CodeBadge("··", modifier, size, shape)
+        code != null -> CodeBadge(code, modifier, size, badgeWidth, shape)
+        else -> CodeBadge("··", modifier, size, badgeWidth, shape)
     }
 }
 
@@ -76,12 +77,13 @@ private fun CodeBadge(
     text: String,
     modifier: Modifier,
     size: Dp,
+    badgeWidth: Dp,
     shape: androidx.compose.ui.graphics.Shape,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shape = shape,
-        modifier = modifier.size(width = size * 1.4f, height = size),
+        modifier = modifier.size(width = badgeWidth, height = size),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
