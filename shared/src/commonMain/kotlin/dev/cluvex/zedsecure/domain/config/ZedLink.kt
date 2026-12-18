@@ -58,6 +58,7 @@ object ZedLink {
         is ProfileSource.CrossChain,
         -> true
 
+        is ProfileSource.Aether,
         is ProfileSource.Link,
         is ProfileSource.RawJson,
         is ProfileSource.SniSpoof,
