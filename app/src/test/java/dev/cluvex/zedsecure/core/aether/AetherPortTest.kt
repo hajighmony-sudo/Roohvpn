@@ -105,6 +105,50 @@ class AetherPortTest {
     }
 
     @Test
+    fun aetherShareLinksCreateFirstClassProfiles() {
+        val link = dev.cluvex.zedsecure.domain.config.AetherShareLink.build(
+            name = "Test Aether",
+            protocol = "wg-over-masque",
+            transport = "h2",
+            tor = "inside",
+            psiphon = "off",
+            scan = "balanced",
+            ip = "v4",
+            endpoint = "162.159.193.9:443",
+            innerEndpoint = "162.159.192.9:2408",
+            listenPort = "12019",
+            exitCountry = "DE",
+            handshakeVia = "",
+            obfuscation = "",
+            masqueSni = "www.cloudflare.com",
+            fragment = true,
+            ech = true,
+        )
+        val profile = dev.cluvex.zedsecure.domain.config.VpnProfile.fromAnyLink(
+            link = link,
+            id = "aether-test",
+            addedAt = 1L,
+        )
+        assertTrue(profile.isAether)
+        assertTrue(profile.isManagedTunnel)
+        assertEquals("Aether", profile.engineLabel)
+        assertEquals(link, profile.rawPayload())
+        assertEquals("DE", profile.countryCode)
+        val parsed = AetherLinkParser.parse(profile.rawPayload().orEmpty())
+        assertEquals(AetherProtocol.WG_OVER_MASQUE, parsed?.protocol)
+        assertEquals(12019, parsed?.listenPort)
+        assertEquals("162.159.192.9:2408", parsed?.innerEndpoint)
+    }
+
+    @Test
+    fun androidAetherAbiMatrixIsExplicit() {
+        assertTrue(AetherCoreManager.isAbiSupported("arm64-v8a"))
+        assertTrue(AetherCoreManager.isAbiSupported("armeabi-v7a"))
+        assertTrue(AetherCoreManager.isAbiSupported("x86_64"))
+        assertFalse(AetherCoreManager.isAbiSupported("x86"))
+    }
+
+    @Test
     fun shareLinksKeepTwoHopAndMasqueSniSettings() {
         val original = AetherProfile(
             protocol = AetherProtocol.WG_OVER_MASQUE,
