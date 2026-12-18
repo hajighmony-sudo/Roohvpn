@@ -26,6 +26,7 @@ class AetherController(
     fun start(): Boolean {
         if (started.get()) stop()
         stopping.set(false)
+        started.set(true)
         val launched = AetherCoreManager.start(
             context = context,
             profile = profile,
@@ -51,8 +52,8 @@ class AetherController(
                 }
             },
         )
-        started.set(launched)
         if (!launched) {
+            started.set(false)
             active.set(false)
             onStopped("failed to start Aether core")
         }
