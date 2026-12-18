@@ -18,6 +18,15 @@ object AetherShareLink {
             text.startsWith("aether:", ignoreCase = true)
     }
 
+    fun parameter(raw: String, key: String): String? {
+        val text = raw.trim()
+        if (!isAetherLink(text)) return null
+        val body = if (text.startsWith(SCHEME, ignoreCase = true)) text.substring(SCHEME.length)
+        else text.substringAfter(':').removePrefix("//")
+        val query = body.split("?", limit = 2).getOrNull(1).orEmpty()
+        return parseQuery(query)[key.lowercase()]
+    }
+
     fun inspect(raw: String): AetherLinkInfo? {
         val text = raw.trim()
         if (!isAetherLink(text)) return null
