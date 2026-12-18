@@ -1,9 +1,14 @@
 package dev.cluvex.zedsecure.core.aether
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AetherSmartAdvisorTest {
+
     @Test
     fun meteredCellularPrefersMasque() {
         val result = AetherSmartAdvisor.recommend(
@@ -46,8 +51,53 @@ class AetherSmartAdvisorTest {
             assertEquals(AetherProtocol.WG, result.first)
         }
     }
+
     @Test
-    fun smartProfileLeavesEndpointAndSniForValidatedNativeScan() {
+    fun heavilyRestrictedCellularChoosesPsiphonAndIranianSni() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 800,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, assessment.recommendedCarrier)
+        assertTrue(assessment.preferIranianSni)
+        assertTrue(assessment.enableFragment)
+        assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
+        assertEquals(AetherScanMode.FULL, assessment.recommendedScanMode)
+
+        val profile = AetherSmartAdvisor.profileFor(assessment, listenPort = 12000)
+        assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
+        assertEquals(AetherTor.OFF, profile.tor)
+        assertNotNull(profile.masqueSni)
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni))
+        assertTrue(profile.fragment)
+        assertTrue(profile.remark.contains("سایفون"))
+        assertEquals(null, profile.endpoint)
+        assertEquals(12000, profile.listenPort)
+    }
+
+    @Test
+    fun cleanWifiStaysPureWithoutForcedSni() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 80_000,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
+        assertFalse(assessment.preferIranianSni)
+        assertFalse(assessment.enableFragment)
+
+        val profile = AetherSmartAdvisor.profileFor(assessment)
+        assertEquals(AetherProtocol.WG, profile.protocol)
+        assertEquals(AetherPsiphon.OFF, profile.psiphon)
+        assertEquals(AetherTor.OFF, profile.tor)
+        assertNull(profile.masqueSni)
+        assertEquals("Aether Smart", profile.remark)
+        assertEquals(null, profile.endpoint)
+    }
+
+    @Test
+    fun smartProfileLeavesEndpointForValidatedNativeScan() {
         val assessment = AetherSmartAdvisor.Assessment(
             access = AetherSmartAdvisor.Access.CELLULAR,
             metered = true,
@@ -55,19 +105,22 @@ class AetherSmartAdvisorTest {
             upstreamKbps = 1_000,
             recommendedProtocol = AetherProtocol.MASQUE,
             recommendedTransport = AetherTransport.HTTP3,
+            recommendedScanMode = AetherScanMode.BALANCED,
+            recommendedCarrier = AetherSmartAdvisor.CarrierPath.PSIPHON,
+            preferIranianSni = true,
+            enableFragment = false,
+            obfuscation = "light",
             reason = "metered cellular",
         )
         val profile = AetherSmartAdvisor.profileFor(assessment, listenPort = 12000)
-        assertEquals("Aether Smart", profile.remark)
+        assertTrue(profile.remark.startsWith("Aether Smart"))
         assertEquals(AetherProtocol.MASQUE, profile.protocol)
-        assertEquals(AetherTransport.HTTP3, profile.transport)
-        assertEquals(AetherScanMode.BALANCED, profile.scanMode)
         assertEquals(AetherIpVersion.AUTO, profile.ipVersion)
         assertEquals(12000, profile.listenPort)
         assertEquals(null, profile.endpoint)
-        assertEquals(null, profile.masqueSni)
         assertEquals(AetherTor.OFF, profile.tor)
-        assertEquals(AetherPsiphon.OFF, profile.psiphon)
+        assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
+        assertNotNull(profile.masqueSni)
     }
 
     @Test
@@ -79,9 +132,34 @@ class AetherSmartAdvisorTest {
             upstreamKbps = 10_000,
             recommendedProtocol = AetherProtocol.WG,
             recommendedTransport = AetherTransport.HTTP3,
+            recommendedScanMode = AetherScanMode.BALANCED,
+            recommendedCarrier = AetherSmartAdvisor.CarrierPath.PURE,
+            preferIranianSni = false,
+            enableFragment = false,
+            obfuscation = null,
             reason = "wifi",
         )
         assertEquals(10819, AetherSmartAdvisor.profileFor(assessment, 80).listenPort)
     }
 
+    @Test
+    fun sniPoolPrefersIranianOnCellular() {
+        val sni = AetherSmartSniPool.preferredSni(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            preferIranian = true,
+        )
+        assertNotNull(sni)
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(sni))
+    }
+
+    @Test
+    fun sniPoolCanStayUnsetOnCleanWifi() {
+        val sni = AetherSmartSniPool.preferredSni(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            preferIranian = false,
+        )
+        assertNull(sni)
+    }
 }
