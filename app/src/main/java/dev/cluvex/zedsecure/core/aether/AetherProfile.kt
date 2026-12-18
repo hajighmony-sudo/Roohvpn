@@ -40,5 +40,4 @@ data class AetherProfile(
     val psiphonCdnSni: String? = null,
     val psiphonCdnSets: String? = null,
     val psiphonRegion: String? = null,
-    val psiphonBundledList: Boolean = true,
 )
