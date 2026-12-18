@@ -22,6 +22,7 @@ import java.io.InputStreamReader
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -49,6 +50,7 @@ object AetherCoreManager {
     private val psiphonReady = AtomicBoolean(false)
     /** Aether probes share a Psiphon datastore and must not run beside one another. */
     private val probeLock = Mutex()
+    private val underlayLeases = ConcurrentHashMap<Process, Boolean>()
     @Volatile private var outputThread: Thread? = null
     @Volatile private var readyThread: Thread? = null
 
@@ -258,6 +260,7 @@ object AetherCoreManager {
                 if (running.get()) Log.w(TAG, "Aether output stream ended: ${e.message}")
             } finally {
                 val exitCode = runCatching { process.waitFor() }.getOrNull()
+                releaseUnderlay(process)
                 if (processRef.compareAndSet(process, null)) {
                     running.set(false)
                     VpnManager.updateAetherRuntime(
@@ -302,6 +305,7 @@ object AetherCoreManager {
         } catch (e: Exception) {
             Log.w(TAG, "Aether stop encountered an error", e)
         } finally {
+            releaseUnderlay(process)
             outputThread = null
             readyThread = null
         }
@@ -353,6 +357,7 @@ object AetherCoreManager {
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 stopProcess(process)
+                releaseUnderlay(process)
             }
             reader.cancelAndJoin()
             lines.cancel()
@@ -406,6 +411,7 @@ object AetherCoreManager {
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 stopProcess(process)
+                releaseUnderlay(process)
             }
             reader.cancelAndJoin()
         }
@@ -435,7 +441,12 @@ object AetherCoreManager {
                 "$LYREBIRD_BINARY is required for Aether's Tor pluggable transports"
             }
         }
-        val builder = ProcessBuilder(listOf(binary.absolutePath) + arguments)
+        // The child Aether process does not inherit VpnService.protect() automatically.
+        // Route its network sockets through the app's protected Xray direct-underlay listener.
+        val upstreamPort = AetherUnderlayManager.acquire(context)
+        val effectiveArguments = arguments + listOf("--upstream", "socks5://127.0.0.1:$upstreamPort")
+        try {
+        val builder = ProcessBuilder(listOf(binary.absolutePath) + effectiveArguments)
             .directory(workDir)
             .redirectErrorStream(true)
 
@@ -478,9 +489,20 @@ object AetherCoreManager {
             }
             put("AETHER_PSIPHON_CONFIG", psiphonOverlay.absolutePath)
         }
-        return builder.start()
+        val process = builder.start()
+        underlayLeases[process] = true
+        return process
+        } catch (e: Exception) {
+            AetherUnderlayManager.release()
+            throw e
+        }
     }
 
+    private fun releaseUnderlay(process: Process) {
+        if (underlayLeases.remove(process) != null) {
+            AetherUnderlayManager.release()
+        }
+    }
 
     /** Process.isAlive/destroyForcibly were added after this app's minSdk (24). */
     private fun processIsAlive(process: Process): Boolean = try {
