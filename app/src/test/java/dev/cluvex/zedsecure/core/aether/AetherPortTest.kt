@@ -177,7 +177,6 @@ class AetherPortTest {
         )
         assertTrue(args.containsAll(listOf(
             "--dns", "1.1.1.1,8.8.8.8",
-            "--opener", "stun",
             "--tls-groups", "X25519MLKEM768:X25519:P-256:P-384:P-521",
             "--fragment-size", "8-16",
             "--fragment-delay", "2-10",
@@ -190,6 +189,18 @@ class AetherPortTest {
             "--psiphon-cdn-sets", "cloudflare,fastly",
             "--psiphon-region", "DE",
         )))
+        assertFalse(args.contains("--opener"))
+
+        val h3Args = AetherCoreManager.buildArguments(
+            AetherProfile(
+                protocol = AetherProtocol.MASQUE,
+                transport = AetherTransport.HTTP3,
+                opener = "stun",
+                tlsFingerprint = "firefox",
+            ),
+        )
+        assertTrue(h3Args.containsAll(listOf("--h3", "--opener", "stun")))
+        assertFalse(h3Args.contains("--fragment"))
     }
 
     @Test
