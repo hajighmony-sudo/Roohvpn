@@ -57,8 +57,12 @@ enum class AetherTor(val value: String) {
     ONLY("only");
 
     companion object {
-        fun fromString(s: String?): AetherTor =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: OFF
+        fun fromString(s: String?): AetherTor = when (s?.trim()?.lowercase()) {
+            "inside", "chain" -> INSIDE
+            "reverse" -> REVERSE
+            "only" -> ONLY
+            else -> OFF
+        }
     }
 }
 
@@ -70,8 +74,12 @@ enum class AetherPsiphon(val value: String) {
     ONLY("only");
 
     companion object {
-        fun fromString(s: String?): AetherPsiphon =
-            entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: OFF
+        fun fromString(s: String?): AetherPsiphon = when (s?.trim()?.lowercase()) {
+            "inside", "chain" -> INSIDE
+            "reverse" -> REVERSE
+            "only" -> ONLY
+            else -> OFF
+        }
     }
 }
 
