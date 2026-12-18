@@ -359,7 +359,7 @@
     <string name="about_section_engines_body_title">Available engines</string>
     <string name="about_section_engines_body">The app integrates engines and methods such as Xray, sing-box, Aether on Android, Psiphon, Tor, DNS tunnels, OpenConnect, IKEv2 and SSH. Each profile is handled by the compatible engine; supported protocols and availability vary by platform and build.</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_built_on">Built on the Xray and sing-box cores, with Psiphon, Tor, Snowflake, obfs4, Conjure, DNSTT, VayDNS, MasterDNS, AmneziaWG, OpenVPN, OpenConnect and IKEv2.</string>
+    <string name="about_built_on">Built on Xray and sing-box, with Aether on Android, Psiphon, Tor, DNS tunnels, OpenConnect, IKEv2 and SSH.</string>
     <string name="routing_title">Routing</string>
     <string name="routing_subtitle">Choose which traffic goes through the tunnel</string>
     <string name="routing_geo_missing_title">Geo files are missing</string>
