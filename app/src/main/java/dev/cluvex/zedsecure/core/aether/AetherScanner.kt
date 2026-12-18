@@ -1,6 +1,9 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.ServerSocket
 
 data class AetherScanResult(
     val endpoint: AetherEndpoint,
@@ -26,10 +29,12 @@ object AetherScanner {
     ): AetherScanResult? {
         var movedSni: String? = null
         var pending: AetherScanResult? = null
-        val exitRuled = !profile.exitCountry.isNullOrBlank()
+        val exitRuled = !profile.exitCountry.isNullOrBlank() || !profile.handshakeVia.isNullOrBlank()
+        // Reserve a real high port: reverse Tor/Psiphon scans bind extra listeners beside the core.
+        val scanPort = withContext(Dispatchers.IO) { ServerSocket(0).use { it.localPort } }
         return AetherCoreManager.runUntil(
             context = context,
-            arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = 0),
+            arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = scanPort),
             timeoutMs = SCAN_TIMEOUT_MS,
             onOutput = onOutput,
             match = { line ->
