@@ -24,6 +24,28 @@ object AetherSmartAdvisor {
         val reason: String,
     )
 
+    /**
+     * Create a no-manual-config starting profile from coarse Android network capabilities.
+     * Endpoint and SNI intentionally remain unset: the native Aether scanner must discover and
+     * validate a reachable gateway on the current network instead of guessing a hostname.
+     */
+    fun createProfile(context: Context, listenPort: Int = 10819): AetherProfile {
+        val assessment = assess(context)
+        return AetherProfile(
+            remark = "Aether Smart",
+            protocol = assessment.recommendedProtocol,
+            transport = assessment.recommendedTransport,
+            scanMode = AetherScanMode.BALANCED,
+            ipVersion = AetherIpVersion.AUTO,
+            endpoint = null,
+            innerEndpoint = null,
+            masqueSni = null,
+            listenPort = listenPort.coerceIn(1024, 65532),
+            tor = AetherTor.OFF,
+            psiphon = AetherPsiphon.OFF,
+        )
+    }
+
     fun assess(context: Context): Assessment {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = manager.activeNetwork
