@@ -18,6 +18,7 @@ object AetherScanner {
     private val wireguardEndpoint = Regex("""selected WireGuard endpoint (\S+)""")
     private val goolHops = Regex("""using cloudflare edge (\S+) \(outer\) and (\S+) \(inner\)""")
     private val mimHops = Regex("""masque-in-masque ready: (\S+) \(outer\) and (\S+) \(inner\)""")
+    private val goolOverMasqueReady = Regex("""gool ready: masque (\S+) carries wireguard (\S+)""")
     private val exitAccepted = Regex("""exit location \S+ accepted""")
     private val exitRejected = Regex("""exit location \S+ rejected""")
     private val masqueSniMove = Regex("""the scan reached gateways only with the server name ([^\s;]+); switching to it""")
