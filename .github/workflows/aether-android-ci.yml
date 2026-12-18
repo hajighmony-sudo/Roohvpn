@@ -16,7 +16,7 @@ concurrency:
 jobs:
   android-unit-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -25,15 +25,27 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager --install "platforms;android-37.0" "platform-tools"
+          sdkmanager --install "platforms;android-37.0" "platform-tools" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libclang-dev
 
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Fetch pinned Android cores and build Aether native dependencies
+        run: ./tools/get-cores.sh android
 
       - name: Compile Android variant and run unit tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
