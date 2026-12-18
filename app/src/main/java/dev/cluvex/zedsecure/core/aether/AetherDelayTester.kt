@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 object AetherDelayTester {
     const val UNTESTED = -1L
     const val DEFAULT_TEST_URL = "https://www.cloudflare.com/cdn-cgi/trace"
-    private const val TEST_BUDGET_MS = 12_000L
+    private const val STARTUP_TIMEOUT_MS = 120_000L
     private const val REQUEST_TIMEOUT_MS = 5_000
 
     /**
@@ -39,17 +39,15 @@ object AetherDelayTester {
             if (!renewed.complete) return UNTESTED
         }
 
-        val startedAt = System.nanoTime()
-        val remaining = TEST_BUDGET_MS
         return AetherCoreManager.withTemporaryCore(
             context = context,
             profile = selected,
-            timeoutMs = remaining,
+            timeoutMs = STARTUP_TIMEOUT_MS,
         ) { port ->
-            val left = TEST_BUDGET_MS - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
-            if (left <= 0) return@withTemporaryCore UNTESTED
+            // Measure data-plane latency only; endpoint discovery and process startup are not
+            // part of the network round trip being compared.
             withContext(Dispatchers.IO) {
-                requestThroughSocks(port, testUrl, minOf(REQUEST_TIMEOUT_MS.toLong(), left).toInt())
+                requestThroughSocks(port, testUrl, REQUEST_TIMEOUT_MS)
             }
         } ?: UNTESTED
     }
