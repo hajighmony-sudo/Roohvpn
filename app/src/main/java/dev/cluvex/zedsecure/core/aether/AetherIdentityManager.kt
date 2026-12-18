@@ -113,7 +113,7 @@ object AetherIdentityManager {
 
         val registered = AetherCoreManager.runUntil(
             context = context,
-            arguments = listOf("--register", kind.nativeValue, "--log-level", "info"),
+            arguments = listOf("--register", kind.nativeValue),
             timeoutMs = 4 * 60_000L,
             keysDir = renewal,
             onOutput = onOutput,
