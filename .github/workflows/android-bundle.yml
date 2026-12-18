@@ -36,6 +36,9 @@ jobs:
       - name: Take every engine from its own build
         run: ./tools/get-cores.sh android
 
+      - name: Run Aether integration unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
       - name: Unlock the Play upload key
         env:
           PLAY_KEYSTORE_BASE64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
