@@ -80,6 +80,12 @@ object AetherCoreManager {
             AetherPsiphon.OFF, AetherPsiphon.ONLY -> null
         }
         val protocol = profile.protocol
+        require(
+            !(tor == AetherTor.REVERSE && (protocol == AetherProtocol.WG || protocol == AetherProtocol.GOOL)) &&
+                !(psiphon == AetherPsiphon.REVERSE && (protocol == AetherProtocol.WG || protocol == AetherProtocol.GOOL)),
+        ) {
+            "Aether reverse Tor/Psiphon requires MASQUE, MIM or WireGuard-over-MASQUE; it does not support plain WireGuard or classic GOOL."
+        }
         val usesHttp2 = protocol.overMasque && (
             profile.transport == AetherTransport.HTTP2 ||
                 tor == AetherTor.REVERSE ||
