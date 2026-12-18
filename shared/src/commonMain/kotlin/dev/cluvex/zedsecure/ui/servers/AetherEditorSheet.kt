@@ -109,6 +109,12 @@ fun AetherEditorSheet(
     var psiphonRegion by remember(initial) { mutableStateOf(parameter("psiphon-region")) }
 
     val validPort = listenPort.toIntOrNull()?.let { it in 1024..65532 } == true
+    val endpointPattern = remember { Regex("""(?:\\[[0-9A-Fa-f:.%]+\\]|[A-Za-z0-9.-]+):[0-9]{1,5}""") }
+    val validEndpoint = endpoint.isBlank() || endpointPattern.matches(endpoint.trim())
+    val validInnerEndpoint = innerEndpoint.isBlank() || endpointPattern.matches(innerEndpoint.trim())
+    val validFragmentSize = fragmentSize.isBlank() || Regex("""[0-9]+(?:-[0-9]+)?""").matches(fragmentSize)
+    val validFragmentDelay = fragmentDelay.isBlank() || Regex("""[0-9]+(?:-[0-9]+)?""").matches(fragmentDelay)
+    val validTorBridges = tor != "off" && torBridges == "own" && torBridgeLines.isBlank()
     val needsInner = protocol == "gool" || protocol == "mim" || protocol == "wg-over-masque"
     val usesMasque = protocol in setOf("masque", "mim", "wg-over-masque")
 
@@ -314,7 +320,8 @@ fun AetherEditorSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(
-                enabled = name.isNotBlank() && validPort && (!needsInner || protocol == "wg-over-masque" || innerEndpoint.isBlank() || ':' in innerEndpoint),
+                enabled = name.isNotBlank() && validPort && validEndpoint && validInnerEndpoint &&
+                    validFragmentSize && validFragmentDelay && !validTorBridges,
                 onClick = {
                     val link = AetherShareLink.build(
                         name = name.trim(),
