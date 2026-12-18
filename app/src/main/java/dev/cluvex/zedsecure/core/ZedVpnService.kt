@@ -964,8 +964,12 @@ class ZedVpnService : VpnService() {
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
         val caps = underlyingNetwork?.let { cm?.getNetworkCapabilities(it) }
             ?: cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        if (caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-            LogBus.append("W/Aether Smart: no physical Internet underlay is available for a carrier fallback")
+        if (
+            caps == null ||
+            !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+        ) {
+            LogBus.append("W/Aether Smart: no usable physical Internet underlay is available for a carrier fallback")
             return false
         }
         val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(

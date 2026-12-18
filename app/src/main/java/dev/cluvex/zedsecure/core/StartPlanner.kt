@@ -68,7 +68,10 @@ class StartPlanner(context: Context) {
         // Assess the current underlying connection every time Smart is started.
         val smartAetherProfile = if (profile.isAetherSmart) {
             try {
-                AetherSmartAdvisor.createProfile(appContext)
+                AetherSmartAdvisor.createProfile(
+                    appContext,
+                    listenPort = AetherCoreManager.allocateListenPort(),
+                )
             } catch (e: Exception) {
                 return Plan.Failure(messageFor(e))
             }
