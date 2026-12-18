@@ -81,9 +81,6 @@ object AetherCoreManager {
             when (profile.protocol) {
                 AetherProtocol.GOOL -> {
                     addAll(listOf("--peer", endpoint))
-                    profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                        addAll(listOf("--gool-peer", it))
-                    }
                 }
                 AetherProtocol.MIM -> {
                     val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
@@ -107,6 +104,16 @@ object AetherCoreManager {
 
         if (scan) {
             addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
+        }
+        if (profile.protocol == AetherProtocol.GOOL) {
+            profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                addAll(listOf("--gool-peer", it))
+            }
+        }
+        if (profile.protocol == AetherProtocol.MIM && profile.endpoint.isNullOrBlank()) {
+            profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                addAll(listOf("--mim-inner", it))
+            }
         }
         addAll(listOf("--bind", "127.0.0.1:$listenPort"))
     }
