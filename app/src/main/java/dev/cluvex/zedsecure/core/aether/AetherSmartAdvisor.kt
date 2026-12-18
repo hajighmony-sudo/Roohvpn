@@ -316,7 +316,7 @@ object AetherSmartAdvisor {
      * Decision ladder:
      * - Captive portal/no Internet: do not pretend a tunnel can replace network sign-in.
      * - Metered constrained cellular: prefer Aether's internal Psiphon mode.
-     * - Metered constrained non-cellular or unvalidated non-captive network: prefer Aether's internal Tor mode.
+     * - Metered, very-low-bandwidth non-cellular network: prefer Aether's internal Tor mode.
      * - Other constrained links: use standalone Aether with MASQUE/HTTP2.
      * - Clean Wi-Fi/Ethernet: use standalone Aether with WireGuard/HTTP3.
      *
@@ -341,7 +341,8 @@ object AetherSmartAdvisor {
         val lowBandwidth = lowDown || lowUp
         val veryLowBandwidth = veryLowDown || veryLowUp
         val cellular = access == Access.CELLULAR
-        val preferIranian = cellular && metered
+        val meteredOrRoaming = metered || roaming
+        val preferIranian = cellular && meteredOrRoaming
         val protocol: AetherProtocol
         val transport: AetherTransport
         val scan: AetherScanMode
@@ -358,9 +359,9 @@ object AetherSmartAdvisor {
                 carrier = CarrierPath.PURE
                 fragment = false
                 noize = null
-                reason = "No validated Internet path is available; use the conservative Aether default until the network is ready."
+                reason = "No usable Internet path is available; use the conservative Aether default until the network is ready."
             }
-            cellular && metered && lowBandwidth -> {
+            cellular && meteredOrRoaming && lowBandwidth -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
@@ -376,7 +377,7 @@ object AetherSmartAdvisor {
                 carrier = CarrierPath.TOR
                 fragment = veryLowBandwidth
                 noize = if (veryLowBandwidth) "medium" else "light"
-                reason = "Metered non-cellular link is constrained or not validated; try Aether's internal Tor path."
+                reason = "Metered non-cellular link has very low estimated bandwidth; try Aether's internal Tor path."
             }
             lowBandwidth -> {
                 protocol = AetherProtocol.MASQUE
