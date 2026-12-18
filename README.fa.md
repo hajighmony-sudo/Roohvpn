@@ -36,6 +36,7 @@ RØØH VPN (با شناسهٔ نوشتاری ROOHVPN) یک کلاینت چند�
 |---|---|
 | Xray | VLESS با Reality و Vision و XHTTP، VMess، Trojan، Shadowsocks، Hysteria2، WireGuard، AmneziaWG |
 | sing-box | TUIC، Naive، AnyTLS، ShadowTLS، فایل‌های OpenVPN (`.ovpn`) و JSON خودِ sing-box |
+| **Aether / اتر** (اندروید) | هستهٔ مستقل WARP با WireGuard، ‏MASQUE (HTTP/3 یا HTTP/2)، ‏GOOL، ‏MIM و WireGuard-over-MASQUE؛ حالت‌های اختیاری Psiphon و Tor؛ اسکن endpoint و پروفایل‌های `aether://` |
 | سایفون | شبکهٔ خودِ سایفون؛ سرور شخصی لازم ندارد |
 | Tor | پل‌های obfs4 و Snowflake و Conjure |
 | تونل DNS | DNSTT، VayDNS و MasterDNS، روی UDP یا TCP یا DoT یا DoH |
@@ -43,7 +44,7 @@ RØØH VPN (با شناسهٔ نوشتاری ROOHVPN) یک کلاینت چند�
 | IKEv2 | کلاینت IPsec داخلی خودِ اندروید |
 | SSH | به‌تنهایی، یا از داخل هر کدام از بالایی‌ها |
 
-اندروید همه را دارد. لینوکس و ویندوز و مک، Xray و sing-box و تونل‌های DNS و SSH را دارند.
+**اندروید** علاوه بر موتورهای بالا، اتر را هم دارد. لینوکس، ویندوز و مک از Xray و sing-box و تونل‌های DNS و SSH پشتیبانی می‌کنند؛ اتر در حال حاضر مخصوص اندروید است.
 
 ## امکانات
 
@@ -68,8 +69,7 @@ RØØH VPN (با شناسهٔ نوشتاری ROOHVPN) یک کلاینت چند�
 
 ## دانلود
 
-**اندروید:** از [گوگل پلی](https://play.google.com/store/apps/details?id=com.zedsecure.vpn)، یا
-APK مخصوص دستگاهتان از [Releases](https://github.com/hajighmony-sudo/Roohvpn/releases/latest)
+**اندروید:** فایل APK مخصوص دستگاهتان را از [بخش انتشار نسخه‌ها](https://github.com/hajighmony-sudo/Roohvpn/releases/latest) دریافت کنید
 (`arm64-v8a` برای تقریباً همهٔ گوشی‌ها، `armeabi-v7a` برای گوشی‌های قدیمی‌تر، `x86` و `x86_64` برای تبلت‌های اینتلی،
 کروم‌بوک‌ها و شبیه‌سازها).
 
