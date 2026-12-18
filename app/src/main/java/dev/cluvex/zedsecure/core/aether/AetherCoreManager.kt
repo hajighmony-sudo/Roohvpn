@@ -140,7 +140,6 @@ object AetherCoreManager {
             spawn(context, buildArguments(profile))
         } catch (e: Exception) {
             Log.e(TAG, "could not start Aether", e)
-            onExit(null)
             return false
         }
 
@@ -299,7 +298,7 @@ object AetherCoreManager {
         val binary = findBinary(context) ?: error("$BINARY_NAME is not installed for this Android ABI")
         val nativeDir = File(context.applicationInfo.nativeLibraryDir ?: error("nativeLibraryDir unavailable"))
         val workDir = AetherIdentityManager.workDir(context).apply { mkdirs() }
-        AetherIdentityManager.settle(context)
+        check(AetherIdentityManager.settle(context)) { "Aether identity rotation could not be completed" }
         val effectiveKeys = (keysDir ?: workDir).apply { mkdirs() }
         val builder = ProcessBuilder(listOf(binary.absolutePath) + arguments)
             .directory(workDir)
