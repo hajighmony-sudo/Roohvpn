@@ -80,9 +80,10 @@ object AetherCoreManager {
         profile.endpoint?.trim()?.takeIf { it.isNotEmpty() }?.let { endpoint ->
             when (profile.protocol) {
                 AetherProtocol.GOOL -> {
-                    val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
-                    if (inner == null) addAll(listOf("--wiw-outer", endpoint))
-                    else addAll(listOf("--wiw-peers", "$endpoint,$inner"))
+                    addAll(listOf("--peer", endpoint))
+                    profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--gool-peer", it))
+                    }
                 }
                 AetherProtocol.MIM -> {
                     val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
@@ -107,7 +108,7 @@ object AetherCoreManager {
         if (scan) {
             addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
         }
-        addAll(listOf("--bind", "127.0.0.1:$listenPort", "--log-level", "info"))
+        addAll(listOf("--bind", "127.0.0.1:$listenPort"))
     }
 
     fun findBinary(context: Context): File? {
@@ -307,6 +308,7 @@ object AetherCoreManager {
         builder.environment().apply {
             put("HOME", workDir.absolutePath)
             put("TMPDIR", context.cacheDir.absolutePath)
+            put("AETHER_LOG_LEVEL", "info")
             put("AETHER_CONFIG", File(effectiveKeys, AetherIdentityManager.BASE_FILE).absolutePath)
             put("AETHER_WG_CONFIG", File(effectiveKeys, AetherIdentityManager.WIREGUARD_FILE).absolutePath)
             put("AETHER_MASQUE_CONFIG", File(effectiveKeys, AetherIdentityManager.MASQUE_FILE).absolutePath)
