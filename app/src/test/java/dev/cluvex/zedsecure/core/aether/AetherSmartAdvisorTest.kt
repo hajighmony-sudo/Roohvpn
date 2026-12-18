@@ -264,6 +264,7 @@ class AetherSmartAdvisorTest {
             listOf(
                 AetherSmartAdvisor.CarrierPath.TOR,
                 AetherSmartAdvisor.CarrierPath.PSIPHON,
+                AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
             ),
             AetherSmartAdvisor.fallbackOrder(
                 AetherSmartAdvisor.CarrierPath.PURE,
