@@ -113,6 +113,7 @@ import org.jetbrains.compose.resources.stringResource
 private fun sourceOfKind(kind: String?): LogSource? = when (kind) {
     VpnManager.KIND_XRAY -> LogSource.Xray
     VpnManager.KIND_SINGBOX -> LogSource.SingBox
+    VpnManager.KIND_AETHER -> LogSource.Aether
     VpnManager.KIND_TOR -> LogSource.Tor
     VpnManager.KIND_PSIPHON -> LogSource.Psiphon
     VpnManager.KIND_DNS_TUNNEL -> LogSource.DnsTunnel
@@ -128,6 +129,7 @@ private fun sourceOfKind(kind: String?): LogSource? = when (kind) {
 private fun sourceName(source: LogSource): String = when (source) {
     LogSource.Xray -> "Xray"
     LogSource.SingBox -> "sing-box"
+    LogSource.Aether -> "Aether"
     LogSource.Tor -> "Tor"
     LogSource.Psiphon -> "Psiphon"
     LogSource.DnsTunnel -> "DNSTT · VayDNS"
@@ -143,6 +145,7 @@ private fun sourceName(source: LogSource): String = when (source) {
 private fun sourceColor(source: LogSource, dark: Boolean): Color = when (source) {
     LogSource.Xray -> if (dark) Color(0xFF6D7CFF) else Color(0xFF6155F5)
     LogSource.SingBox -> if (dark) Color(0xFFFF9230) else Color(0xFFE07A10)
+    LogSource.Aether -> if (dark) Color(0xFF45C4B0) else Color(0xFF168B7D)
     LogSource.Tor -> if (dark) Color(0xFFDB34F2) else Color(0xFFB028C8)
     LogSource.Psiphon -> if (dark) Color(0xFF30D158) else Color(0xFF248A3D)
     LogSource.DnsTunnel -> if (dark) Color(0xFF00D2E0) else Color(0xFF0097A7)
