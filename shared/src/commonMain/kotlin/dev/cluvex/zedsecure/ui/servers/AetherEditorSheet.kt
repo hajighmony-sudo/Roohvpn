@@ -110,14 +110,26 @@ fun AetherEditorSheet(
     var psiphonRegion by remember(initial) { mutableStateOf(parameter("psiphon-region")) }
 
     val validPort = listenPort.toIntOrNull()?.let { it in 1024..65532 } == true
-    val endpointPattern = remember { Regex("""(?:\\[[0-9A-Fa-f:.%]+\\]|[A-Za-z0-9.-]+):[0-9]{1,5}""") }
-    val validEndpoint = endpoint.isBlank() || endpointPattern.matches(endpoint.trim())
-    val validInnerEndpoint = innerEndpoint.isBlank() || endpointPattern.matches(innerEndpoint.trim())
+    val endpointPattern = remember {
+        Regex("""^(?:\[[0-9A-Fa-f:.%]+\]|[A-Za-z0-9.-]+):([0-9]{1,5})$""")
+    }
+    fun validEndpointValue(value: String): Boolean {
+        if (value.isBlank()) return true
+        val match = endpointPattern.matchEntire(value.trim()) ?: return false
+        return match.groupValues[1].toIntOrNull()?.let { it in 1..65535 } == true
+    }
+    val validEndpoint = validEndpointValue(endpoint)
+    val validInnerEndpoint = validEndpointValue(innerEndpoint)
     val validFragmentSize = fragmentSize.isBlank() || Regex("""[0-9]+(?:-[0-9]+)?""").matches(fragmentSize)
     val validFragmentDelay = fragmentDelay.isBlank() || Regex("""[0-9]+(?:-[0-9]+)?""").matches(fragmentDelay)
     val validTorBridges = tor != "off" && torBridges == "own" && torBridgeLines.isBlank()
     val needsInner = protocol == "gool" || protocol == "mim" || protocol == "wg-over-masque"
     val usesMasque = protocol in setOf("masque", "mim", "wg-over-masque")
+    val reverseCarrierUnsupported = (tor == "reverse" || psiphon == "reverse") &&
+        protocol in setOf("wg", "gool")
+    val onlyCarrierConflict = (tor == "only" && psiphon != "off") ||
+        (psiphon == "only" && tor != "off")
+    val validCarrierCombination = !reverseCarrierUnsupported && !onlyCarrierConflict
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -320,9 +332,27 @@ fun AetherEditorSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (!validCarrierCombination) {
+                Text(
+                    if (reverseCarrierUnsupported) {
+                        "حالت Reverse برای WireGuard ساده و GOOL کلاسیک پشتیبانی نمی‌شود؛ از MASQUE، MIM یا WireGuard داخل MASQUE استفاده کن."
+                    } else {
+                        "حالت Tor-only و Psiphon-only را نمی‌توان هم‌زمان فعال کرد."
+                    },
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (!validEndpoint || !validInnerEndpoint) {
+                Text(
+                    "آدرس باید به شکل host:port یا [IPv6]:port باشد و پورت بین 1 تا 65535 قرار بگیرد.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Button(
                 enabled = name.isNotBlank() && validPort && validEndpoint && validInnerEndpoint &&
-                    validFragmentSize && validFragmentDelay && !validTorBridges,
+                    validFragmentSize && validFragmentDelay && !validTorBridges && validCarrierCombination,
                 onClick = {
                     val link = AetherShareLink.build(
                         name = name.trim(),
