@@ -13,8 +13,6 @@ data class AetherProfile(
     val scanMode: AetherScanMode = AetherScanMode.FAST,
     val ipVersion: AetherIpVersion = AetherIpVersion.AUTO,
     val endpoint: String? = null,
-    val privateKey: String? = null,
-    val publicKey: String? = null,
     val listenPort: Int = 10819,
     val exitCountry: String? = null,
     val handshakeVia: String? = null,
