@@ -66,6 +66,7 @@ object AetherCoreManager {
         // the WARP endpoint; reverse carriers do, and therefore remain enabled.
         val tor = profile.tor.takeUnless { scan && it != AetherTor.REVERSE } ?: AetherTor.OFF
         val psiphon = profile.psiphon.takeUnless { scan && it != AetherPsiphon.REVERSE } ?: AetherPsiphon.OFF
+        require(listenPort in 1024..65532) { "Aether listen port must be in 1024..65532" }
         val dialsPsiphon = psiphon == AetherPsiphon.INSIDE
         val dialsTor = tor == AetherTor.INSIDE && !dialsPsiphon
 
@@ -192,6 +193,15 @@ object AetherCoreManager {
     fun findBinary(context: Context): File? {
         val dir = context.applicationInfo.nativeLibraryDir ?: return null
         return File(dir, BINARY_NAME).takeIf { it.isFile && it.canExecute() }
+    }
+
+    /** Allocate a temporary base listener with room for Aether's two additional listeners. */
+    fun allocateListenPort(): Int {
+        repeat(8) {
+            val port = ServerSocket(0).use { it.localPort }
+            if (port in 1024..65532) return port
+        }
+        error("Could not allocate a loopback port with room for Aether's additional listeners")
     }
 
     fun socksPortIsReady(port: Int, timeoutMs: Int = 500): Boolean = try {
@@ -345,7 +355,7 @@ object AetherCoreManager {
         block: suspend (Int) -> T?,
     ): T? = probeLock.withLock {
         coroutineScope {
-        val port = withContext(Dispatchers.IO) { ServerSocket(0).use { it.localPort } }
+        val port = withContext(Dispatchers.IO) { allocateListenPort() }
         val process = withContext(Dispatchers.IO) {
             spawn(context, buildArguments(profile, listenPort = port), session = false)
         }
