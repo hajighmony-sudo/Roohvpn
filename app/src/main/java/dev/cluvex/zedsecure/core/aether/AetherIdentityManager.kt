@@ -113,7 +113,7 @@ object AetherIdentityManager {
 
         val registered = AetherCoreManager.runUntil(
             context = context,
-            arguments = listOf("--register", kind.nativeValue),
+            arguments = listOf("--register", kind.nativeValue, "--log-level", "info"),
             timeoutMs = 4 * 60_000L,
             keysDir = renewal,
             onOutput = onOutput,
@@ -180,6 +180,7 @@ object AetherIdentityManager {
         AetherProtocol.MASQUE -> listOf(MASQUE_FILE)
         AetherProtocol.GOOL -> listOf(WIREGUARD_FILE, WIREGUARD_INNER_FILE)
         AetherProtocol.MIM -> listOf(MASQUE_FILE, MASQUE_INNER_FILE)
+        AetherProtocol.WG_OVER_MASQUE -> listOf(MASQUE_FILE, MASQUE_GOOL_FILE)
     }
 
     private fun filesFor(kind: AetherKeyKind): List<String> = when (kind) {
@@ -188,6 +189,7 @@ object AetherIdentityManager {
         AetherKeyKind.MASQUE -> listOf(MASQUE_FILE)
         AetherKeyKind.GOOL -> listOf(WIREGUARD_FILE, WIREGUARD_INNER_FILE)
         AetherKeyKind.MIM -> listOf(MASQUE_FILE, MASQUE_INNER_FILE)
+        AetherKeyKind.WG_OVER_MASQUE -> listOf(MASQUE_FILE, MASQUE_GOOL_FILE)
     }
 
     private fun read(file: File): AetherIdentity? = try {
