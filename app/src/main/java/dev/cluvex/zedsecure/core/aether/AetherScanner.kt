@@ -57,16 +57,18 @@ object AetherScanner {
         )
     }
 
-    fun parse(protocol: AetherProtocol, line: String): AetherScanResult? = when (protocol) {
-        AetherProtocol.WG -> endpoint(wireguardEndpoint, line)
-        AetherProtocol.MASQUE -> endpoint(masqueGateway, line)
-        AetherProtocol.GOOL -> hops(goolHops, line)
-        AetherProtocol.MIM -> hops(mimHops, line)
-        AetherProtocol.WG_OVER_MASQUE -> {
-            val match = goolOverMasqueReady.find(line) ?: return null
-            val outer = AetherEndpoint.parse(match.groupValues[1]) ?: return null
-            val inner = AetherEndpoint.parse(match.groupValues[2])
-            AetherScanResult(outer, inner)
+    fun parse(protocol: AetherProtocol, line: String): AetherScanResult? {
+        return when (protocol) {
+            AetherProtocol.WG -> endpoint(wireguardEndpoint, line)
+            AetherProtocol.MASQUE -> endpoint(masqueGateway, line)
+            AetherProtocol.GOOL -> hops(goolHops, line)
+            AetherProtocol.MIM -> hops(mimHops, line)
+            AetherProtocol.WG_OVER_MASQUE -> {
+                val match = goolOverMasqueReady.find(line) ?: return null
+                val outer = AetherEndpoint.parse(match.groupValues[1]) ?: return null
+                val inner = AetherEndpoint.parse(match.groupValues[2])
+                AetherScanResult(outer, inner)
+            }
         }
     }
 
