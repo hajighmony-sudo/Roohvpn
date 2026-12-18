@@ -35,7 +35,7 @@ object AetherDelayTester {
                 AetherProtocol.MIM -> AetherKeyKind.MIM
                 AetherProtocol.WG_OVER_MASQUE -> AetherKeyKind.WG_OVER_MASQUE
             }
-            val renewed = AetherIdentityManager.renew(context, keyKind) ?: return UNTESTED
+            val renewed = AetherIdentityManager.renew(context, keyKind, selected) ?: return UNTESTED
             if (!renewed.complete) return UNTESTED
         }
 
