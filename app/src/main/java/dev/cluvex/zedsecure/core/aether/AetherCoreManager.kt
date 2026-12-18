@@ -223,8 +223,8 @@ object AetherCoreManager {
                         lines.send(line)
                     }
                 }
-            } catch (_: CancellationException) {
-                throw _
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Process termination closes the stream; the owner handles its exit code.
             } finally {
