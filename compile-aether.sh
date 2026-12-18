@@ -5,8 +5,9 @@ set -o nounset
 __dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 __file="${__dir}/$(basename "${BASH_SOURCE[0]}")"
 __base="$(basename ${__file} .sh)"
-if [[ ! -d $NDK_HOME ]]; then
-  echo "Android NDK: NDK_HOME not found. please set env \$NDK_HOME"
+NDK_HOME="${NDK_HOME:-${ANDROID_NDK_HOME:-}}"
+if [[ -z "$NDK_HOME" || ! -d "$NDK_HOME" ]]; then
+  echo "Android NDK: set NDK_HOME (or ANDROID_NDK_HOME) to a valid NDK directory" >&2
   exit 1
 fi
 if ! command -v cargo >/dev/null 2>&1; then
