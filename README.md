@@ -60,9 +60,7 @@ APK for your device from [Releases](https://github.com/hajighmony-sudo/Roohvpn/r
 (`arm64-v8a` for almost every phone, `armeabi-v7a` for older ones, `x86` and `x86_64` for Intel tablets,
 Chromebooks and emulators).
 
-**Linux:** `.deb`, `.rpm`, `.AppImage` or `.tar.gz` for x86_64 or ARM64 from Releases. On Arch Linux, the community
-package [`zedsecure-bin`](https://aur.archlinux.org/packages/zedsecure-bin) is in the AUR:
-`yay -S zedsecure-bin`. On NixOS, `nix run github:CluvexStudio/ROOHVPN`.
+**Linux:** `.deb`, `.rpm`, `.AppImage` or `.tar.gz` for x86_64 or ARM64 from Releases. On Linux, build a package from source using the commands below.
 
 **Windows:** the `.msi` installer, or the portable `.zip`, for x64 or ARM64.
 
@@ -81,8 +79,7 @@ The Android Aether build also needs a stable Rust toolchain, Go, CMake, libclang
 The Aether, Psiphon and Lyrebird executables are built for arm64-v8a, armeabi-v7a and x86_64;
 the x86 APK does not include Aether.
 
-Every engine is built in [ZedSecure-Cores](https://github.com/hajighmony-sudo/Roohvpn-Cores), one
-workflow per engine, from the forks and exact commits in its `pins.txt`. [`tools/cores.txt`](tools/cores.txt)
+Every engine is built in a separate core-build repository, one workflow per engine, from the forks and exact commits in its `pins.txt`. [`tools/cores.txt`](tools/cores.txt)
 names the build each release takes. Pushing a `v*` tag builds Android and every desktop system in CI
 and puts them all in one release; Android and desktop share one version.
 
