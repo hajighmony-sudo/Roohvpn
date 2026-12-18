@@ -128,6 +128,9 @@ object AetherCoreManager {
                 profile.exitCountry?.trim()?.takeIf { it.isNotEmpty() }?.let {
                     addAll(listOf("--exit-loc", it))
                 }
+                profile.dns?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    addAll(listOf("--dns", it))
+                }
                 profile.masqueSni?.trim()?.takeIf { it.isNotEmpty() && protocol.overMasque }?.let {
                     addAll(listOf("--masque-sni", it))
                 }
@@ -139,9 +142,29 @@ object AetherCoreManager {
                 }?.let {
                     addAll(listOf("--noize", it))
                 }
-                if (protocol.overMasque) add(if (usesHttp2) "--h2" else "--h3")
-                if (protocol.overMasque && usesHttp2 && profile.fragment) add("--fragment")
-                if (protocol.overMasque && profile.ech) addAll(listOf("--ech", "auto"))
+                if (protocol.overMasque) {
+                    add(if (usesHttp2) "--h2" else "--h3")
+                    addAll(AetherTlsFingerprint.arguments(profile.tlsFingerprint))
+                    if (!usesHttp2 && profile.opener != "auto") addAll(listOf("--opener", profile.opener))
+                }
+                if (protocol.overMasque && usesHttp2 && profile.fragment) {
+                    add("--fragment")
+                    profile.fragmentSize?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--fragment-size", it))
+                    }
+                    profile.fragmentDelay?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--fragment-delay", it))
+                    }
+                }
+                if (protocol.overMasque && profile.ech) {
+                    addAll(listOf("--ech", "auto"))
+                    profile.echDns?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--ech-dns", it))
+                    }
+                    profile.echDomain?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--ech-domain", it))
+                    }
+                }
 
                 when (protocol) {
                     AetherProtocol.WG, AetherProtocol.MASQUE -> {
@@ -172,6 +195,9 @@ object AetherCoreManager {
                         profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
                             addAll(listOf("--gool-peer", it))
                         }
+                        profile.nat64?.trim()?.takeIf { it.isNotEmpty() && it != "auto" }?.let {
+                            addAll(listOf("--nat64", it))
+                        }
                     }
                 }
                 add(if (scan) "--no-quick-reconnect" else "--quick-reconnect")
@@ -184,6 +210,21 @@ object AetherCoreManager {
                 AetherTor.ONLY -> add("--tor-only")
             }
             torPort?.let { addAll(listOf("--tor-bind", "127.0.0.1:$it")) }
+            if (tor != AetherTor.OFF) {
+                when (profile.torBridges) {
+                    "first" -> add("--tor-bridges")
+                    "never" -> add("--no-tor-bridges")
+                    "own" -> profile.torBridgeLines.orEmpty().lineSequence()
+                        .map(String::trim).filter(String::isNotEmpty)
+                        .forEach { addAll(listOf("--tor-bridge", it)) }
+                    else -> Unit
+                }
+                if (profile.torBridges == "auto" || profile.torBridges == "first") {
+                    profile.torRelays.takeIf { it != "auto" }?.let {
+                        addAll(listOf("--tor-relays", it))
+                    }
+                }
+            }
 
             when (psiphon) {
                 AetherPsiphon.OFF -> Unit
@@ -192,6 +233,31 @@ object AetherCoreManager {
                 AetherPsiphon.ONLY -> add("--psiphon-only")
             }
             psiphonPort?.let { addAll(listOf("--psiphon-bind", "127.0.0.1:$it")) }
+            if (psiphon != AetherPsiphon.OFF || profile.handshakeVia != null) {
+                if (profile.psiphonMode != "auto") {
+                    addAll(listOf("--psiphon-mode", profile.psiphonMode))
+                }
+                if (profile.psiphonMode != "direct") {
+                    profile.psiphonCdnIps?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--psiphon-cdn-ips", it))
+                        profile.psiphonCdnSni?.trim()?.takeIf { sni -> sni.isNotEmpty() }?.let { sni ->
+                            addAll(listOf("--psiphon-cdn-sni", sni))
+                        }
+                    }
+                    profile.psiphonCdnSets?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--psiphon-cdn-sets", it))
+                    }
+                }
+                if (psiphon != AetherPsiphon.OFF) {
+                    profile.psiphonRegion?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        addAll(listOf("--psiphon-region", it))
+                    }
+                }
+                when (profile.psiphonTactics) {
+                    "off" -> addAll(listOf("--psiphon-tactics", "0"))
+                    "on" -> addAll(listOf("--psiphon-tactics", "1"))
+                }
+            }
 
             addAll(listOf("--log-level", "info"))
         }
