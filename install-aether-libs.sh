@@ -18,16 +18,24 @@ fi
 
 export NDK_HOME
 "$ROOT/compile-aether.sh"
+"$ROOT/compile-psiphon.sh"
+"$ROOT/compile-pt.sh"
 
 SOURCE="$ROOT/libs-aether"
 DEST="$ROOT/app/src/main/jniLibs"
 ABIS=(armeabi-v7a arm64-v8a x86_64)
 for abi in "${ABIS[@]}"; do
-  binary="$SOURCE/$abi/libaether.so"
-  [[ -s "$binary" ]] || { echo "Missing Aether binary for $abi: $binary" >&2; exit 1; }
   mkdir -p "$DEST/$abi"
-  install -m 755 "$binary" "$DEST/$abi/libaether.so"
+  for name in libaether.so libpsiphon-tunnel-core.so liblyrebird.so; do
+    case "$name" in
+      libaether.so) source_dir="$ROOT/libs-aether" ;;
+      libpsiphon-tunnel-core.so) source_dir="$ROOT/libs-psiphon" ;;
+      liblyrebird.so) source_dir="$ROOT/libs-pt" ;;
+    esac
+    binary="$source_dir/$abi/$name"
+    [[ -s "$binary" ]] || { echo "Missing $name for $abi: $binary" >&2; exit 1; }
+    install -m 755 "$binary" "$DEST/$abi/$name"
+  done
 done
 
-echo "Aether native core installed into app/src/main/jniLibs."
-echo "Psiphon and Lyrebird helper binaries are separate runtime dependencies and are not fabricated by this script."
+echo "Aether, its own Psiphon client, and Tor pluggable transport installed into app/src/main/jniLibs."
