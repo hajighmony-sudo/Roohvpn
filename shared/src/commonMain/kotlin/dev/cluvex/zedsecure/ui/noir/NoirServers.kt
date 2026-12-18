@@ -874,6 +874,7 @@ fun NoirServersAddSheet(
     onManual: () -> Unit,
     onCustom: () -> Unit,
     onPsiphon: () -> Unit,
+    onAether: () -> Unit,
     onDnsTunnel: () -> Unit,
     onMasterDns: () -> Unit,
     onOpenConnect: () -> Unit,
@@ -911,6 +912,7 @@ fun NoirServersAddSheet(
             free,
             buildList {
                 add(NoirServersAddEntry(GlassIcons.Bolt, Res.string.psiphon_add_title, onPsiphon, free = true))
+                add(NoirServersAddEntry(GlassIcons.Link, Res.string.aether_add_title, onAether))
                 add(NoirServersAddEntry(GlassIcons.Layers, Res.string.tor_add_title, onTor, free = true))
                 add(NoirServersAddEntry(GlassIcons.Code, Res.string.ssh_add_title, onSsh))
                 add(NoirServersAddEntry(GlassIcons.Cloud, Res.string.warp_add_title, onWarp, free = true))
