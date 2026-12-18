@@ -48,7 +48,6 @@ object AetherSmartAdvisor {
             tor = AetherTor.OFF,
             psiphon = AetherPsiphon.OFF,
         )
-    }
 
     fun assess(context: Context): Assessment {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
