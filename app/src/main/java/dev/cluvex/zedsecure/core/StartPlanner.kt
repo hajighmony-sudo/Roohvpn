@@ -60,6 +60,9 @@ class StartPlanner(context: Context) {
         AutoSelect.clearPrepared()
         if (chosen == null) return Plan.Failure(appContext.getString(R.string.select_config_first))
         val profile = chosen.unsealed()
+        if (profile.isAether && !AetherCoreManager.isSupported(appContext)) {
+            return Plan.Failure("Aether is not packaged for this Android ABI (${AetherCoreManager.deviceAbi(appContext)}). Supported ABIs: ${AetherCoreManager.SUPPORTED_ANDROID_ABIS.sorted().joinToString()}.")
+        }
         profile.ikev2Settings()?.let { return Plan.Ikev2(profile.name, it) }
         val kind = engineKindOf(profile)
         val configJson = try {
