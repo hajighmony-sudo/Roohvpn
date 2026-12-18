@@ -51,6 +51,7 @@ object AetherCoreManager {
     /** Aether probes share a Psiphon datastore and must not run beside one another. */
     private val probeLock = Mutex()
     private val underlayLeases = ConcurrentHashMap<Process, Boolean>()
+    private val bridgeFiles = ConcurrentHashMap<Process, File>()
     @Volatile private var outputThread: Thread? = null
     @Volatile private var readyThread: Thread? = null
 
@@ -222,7 +223,7 @@ object AetherCoreManager {
                         require(bridges.isNotEmpty()) {
                             "Tor custom bridge mode requires at least one bridge line."
                         }
-                        bridges.forEach { addAll(listOf("--tor-bridge", it)) }
+                        // Custom bridges are passed through AETHER_TOR_BRIDGE_FILE by spawn().
                     }
                     else -> Unit
                 }
@@ -557,18 +558,19 @@ object AetherCoreManager {
         // The child Aether process does not inherit VpnService.protect() automatically.
         // Route its network sockets through the app's protected Xray direct-underlay listener.
         val upstreamPort = AetherUnderlayManager.acquire(context)
-        val customBridgeArguments = if (arguments.contains("--tor-bridge")) {
-            emptyList()
-        } else {
-            torBridgeLines.orEmpty().lineSequence()
-                .map(String::trim)
-                .filter { it.isNotEmpty() && !it.startsWith("#") }
-                .flatMap { sequenceOf("--tor-bridge", it) }
-                .toList()
-        }
-        val effectiveArguments = arguments + customBridgeArguments +
-            listOf("--upstream", "socks5://127.0.0.1:$upstreamPort")
+        var bridgeFile: File? = null
         try {
+        val bridgeLines = torBridgeLines.orEmpty().lineSequence()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .toList()
+        if (bridgeLines.isNotEmpty()) {
+            bridgeFile = File.createTempFile("aether-tor-bridges-", ".txt", workDir).apply {
+                writeText(bridgeLines.joinToString("\n", postfix = "\n"))
+            }
+        }
+        val effectiveArguments = arguments +
+            listOf("--upstream", "socks5://127.0.0.1:$upstreamPort")
         val builder = ProcessBuilder(listOf(binary.absolutePath) + effectiveArguments)
             .directory(workDir)
             .redirectErrorStream(true)
@@ -582,7 +584,8 @@ object AetherCoreManager {
             put("AETHER_MASQUE_CONFIG", File(effectiveKeys, AetherIdentityManager.MASQUE_FILE).absolutePath)
             put("AETHER_NATIVE_LIB_DIR", nativeDir.absolutePath)
 
-            remove("AETHER_TOR_BRIDGE_FILE")
+            bridgeFile?.let { put("AETHER_TOR_BRIDGE_FILE", it.absolutePath) }
+                ?: remove("AETHER_TOR_BRIDGE_FILE")
 
             helper(context, PSIPHON_BINARY).takeIf { it.isFile && it.canExecute() }?.let {
                 put("AETHER_PSIPHON_BIN", it.absolutePath)
@@ -615,15 +618,18 @@ object AetherCoreManager {
             put("AETHER_PSIPHON_CONFIG", psiphonOverlay.absolutePath)
         }
         val process = builder.start()
+        bridgeFile?.let { bridgeFiles[process] = it }
         underlayLeases[process] = true
         return process
         } catch (e: Exception) {
+            bridgeFile?.delete()
             AetherUnderlayManager.release()
             throw e
         }
     }
 
     private fun releaseUnderlay(process: Process) {
+        bridgeFiles.remove(process)?.let { runCatching { it.delete() } }
         if (underlayLeases.remove(process) != null) {
             AetherUnderlayManager.release()
         }
