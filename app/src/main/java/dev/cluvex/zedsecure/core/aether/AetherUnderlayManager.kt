@@ -55,7 +55,7 @@ object AetherUnderlayManager {
             while (active && !listener.isClosed) {
                 try {
                     val client = listener.accept()
-                    workers.execute { handleClient(client) }
+                    workers.execute { handleClient(context.applicationContext, client) }
                 } catch (e: Exception) {
                     if (active) Log.w(TAG, "SOCKS5 accept failed: ${e.message}")
                 }
@@ -82,7 +82,7 @@ object AetherUnderlayManager {
     fun activePort(): Int? = server?.takeIf { active }?.localPort
     fun activeLeases(): Int = synchronized(lock) { leases }
 
-    private fun handleClient(client: Socket) {
+    private fun handleClient(context: Context, client: Socket) {
         client.use { incoming ->
             incoming.soTimeout = 30_000
             val input = DataInputStream(BufferedInputStream(incoming.getInputStream()))
@@ -110,6 +110,13 @@ object AetherUnderlayManager {
                     }
                 }
                 val port = input.readUnsignedShort()
+                if (command == 3) {
+                    // Aether uses SOCKS5 UDP ASSOCIATE for WireGuard and QUIC/H3 underlay
+                    // sockets. Keep the TCP control channel alive for the lifetime of the relay.
+                    incoming.soTimeout = 0
+                    AetherSocksUdpRelay.serve(context, incoming, input, output, host, port)
+                    return
+                }
                 if (command != 1) {
                     reply(output, 7)
                     return
