@@ -55,7 +55,7 @@ object AetherSmartAdvisor {
     }
 
     internal fun profileFor(assessment: Assessment, listenPort: Int = 10819): AetherProfile {
-        val port = listenPort.coerceIn(1024, 65532)
+        val port = listenPort.takeIf { it in 1024..65532 } ?: 10819
         val sni = AetherSmartSniPool.preferredSni(
             access = assessment.access,
             metered = assessment.metered,
@@ -139,7 +139,7 @@ object AetherSmartAdvisor {
      * 1. Heavy restriction look (cellular + metered + low bandwidth) → MASQUE + Psiphon + Iranian SNI + fragment
      * 2. Medium restriction (cellular or metered) → MASQUE + optional Psiphon + Iranian SNI
      * 3. Clean / high bandwidth Wi-Fi or Ethernet → WG pure, scanner-led, no forced SNI
-     * 4. Unknown → conservative MASQUE pure with balanced scan
+     * 4. Unknown / offline → conservative WireGuard safe default
      */
     internal fun recommendFull(
         access: Access,
@@ -205,14 +205,14 @@ object AetherSmartAdvisor {
                 return offline()
             }
             else -> {
-                protocol = AetherProtocol.MASQUE
+                protocol = AetherProtocol.WG
                 transport = AetherTransport.HTTP3
                 scanMode = AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
-                preferIranian = true
+                preferIranian = false
                 fragment = false
-                noize = "light"
-                reason = "نوع شبکه مشخص نیست؛ MASQUE محافظه‌کارانه با اولویت SNI ایرانی استفاده می‌شود."
+                noize = null
+                reason = "نوع شبکه مشخص نیست؛ تنظیم پیش‌فرض WireGuard انتخاب شد."
             }
         }
 
