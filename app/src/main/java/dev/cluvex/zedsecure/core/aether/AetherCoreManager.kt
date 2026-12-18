@@ -519,11 +519,14 @@ object AetherCoreManager {
     ): T? = probeLock.withLock {
         coroutineScope {
         val port = withContext(Dispatchers.IO) { allocateListenPort() }
+        // The temporary process has its own port range; carrier listeners must be checked
+        // relative to that range, not the profile's saved/manual listen port.
+        val temporaryProfile = profile.copy(listenPort = port)
         val process = spawnCancellable(
             context,
-            buildArguments(profile, listenPort = port),
+            buildArguments(temporaryProfile),
             session = false,
-            torBridgeLines = profile.torBridgeLines.takeIf { profile.torBridges == "own" },
+            torBridgeLines = temporaryProfile.torBridgeLines.takeIf { temporaryProfile.torBridges == "own" },
         )
         val psiphonReadyForTest = AtomicBoolean(false)
         val torReadyForTest = AtomicBoolean(false)
@@ -546,7 +549,7 @@ object AetherCoreManager {
                 while (
                     processIsAlive(process) &&
                     (!socksPortIsReady(port) ||
-                        !carriersReady(profile, psiphonReadyForTest.get(), torReadyForTest.get()))
+                        !carriersReady(temporaryProfile, psiphonReadyForTest.get(), torReadyForTest.get()))
                 ) delay(200)
                 if (
                     processIsAlive(process) &&
