@@ -14,6 +14,7 @@ import dev.cluvex.zedsecure.crypto.ZsxExpiredException
 import dev.cluvex.zedsecure.crypto.ZsxMetadata
 import dev.cluvex.zedsecure.crypto.ZsxSealRequest
 import dev.cluvex.zedsecure.domain.config.AmneziaLink
+import dev.cluvex.zedsecure.domain.config.AetherShareLink
 import dev.cluvex.zedsecure.domain.config.AutoMember
 import dev.cluvex.zedsecure.domain.config.AutoSelectNoMembersException
 import dev.cluvex.zedsecure.domain.config.AutoSelectBuild
@@ -121,6 +122,11 @@ class ConfigRepository(private val store: KeyValueStore) {
             }
             if (added > 0) return@runCatching added
             throw IllegalArgumentException("no usable ssh:// config found")
+        }
+
+        if (AetherShareLink.isAetherLink(trimmed)) {
+            addAether(trimmed)
+            return@runCatching 1
         }
 
         if (ZedLink.isZedLink(trimmed)) return@runCatching importZedLink(trimmed)
@@ -447,6 +453,38 @@ class ConfigRepository(private val store: KeyValueStore) {
             bytesDown = existing.bytesDown,
             bytesUp = existing.bytesUp,
         )
+
+    fun addAether(link: String, id: String? = null, name: String? = null): VpnProfile {
+        val existing = id?.let { profile(it) }
+        val built = VpnProfile.fromAether(
+            link = link,
+            id = existing?.id ?: newId(),
+            addedAt = existing?.addedAt ?: currentTimeMillis(),
+            name = name,
+        )
+        val saved = if (existing == null) built else built.copy(
+            subscriptionId = existing.subscriptionId,
+            lastPingMs = existing.lastPingMs,
+            countryCode = existing.countryCode,
+            bytesDown = existing.bytesDown,
+            bytesUp = existing.bytesUp,
+        )
+        _profiles.value = if (existing != null) {
+            _profiles.value.map { if (it.id == saved.id) saved else it }
+        } else {
+            listOf(saved) + _profiles.value
+        }
+        persistProfiles()
+        if (_activeId.value == null) setActive(saved.id)
+        return saved
+    }
+
+    fun updateAether(id: String, link: String): Result<VpnProfile> = runCatching {
+        require(AetherShareLink.isAetherLink(link)) { "not an aether:// profile" }
+        val existing = profile(id) ?: throw IllegalArgumentException("unknown profile")
+        require(existing.isAether) { "not an Aether profile" }
+        addAether(link, id = id, name = existing.name)
+    }
 
     fun addPsiphon(
         settings: dev.cluvex.zedsecure.domain.config.PsiphonProfile,
