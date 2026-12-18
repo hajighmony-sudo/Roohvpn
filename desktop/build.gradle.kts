@@ -91,9 +91,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage, TargetFormat.Msi, TargetFormat.Dmg)
             modules("java.net.http", "jdk.localedata")
-            packageName = "ZedSecure"
+            packageName = "ROOHVPN"
             packageVersion = zedVersion
-            description = "ZedSecure VPN client"
+            description = "ROOHVPN VPN client"
             vendor = "Cluvex Studio"
             linux {
                 iconFile.set(project.file("icons/zedsecure.png"))
@@ -103,7 +103,7 @@ compose.desktop {
             }
             windows {
                 iconFile.set(project.file("icons/zedsecure.ico"))
-                menuGroup = "ZedSecure"
+                menuGroup = "ROOHVPN"
                 shortcut = true
             }
             macOS {
