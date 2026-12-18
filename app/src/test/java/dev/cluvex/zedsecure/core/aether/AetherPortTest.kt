@@ -355,4 +355,23 @@ class AetherPortTest {
         )
     }
 
+
+    @Test
+    fun internalPsiphonAndTorRunTogetherOnDistinctAetherListeners() {
+        val profile = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP2,
+            tor = AetherTor.INSIDE,
+            psiphon = AetherPsiphon.INSIDE,
+            listenPort = 12020,
+        )
+        val args = AetherCoreManager.buildArguments(profile)
+        assertTrue(args.containsAll(listOf(
+            "--bind", "127.0.0.1:12021",
+            "--psiphon", "--psiphon-bind", "127.0.0.1:12020",
+            "--tor", "--tor-bind", "127.0.0.1:12022",
+        )))
+        assertEquals(12022, AetherCoreManager.torListenerPort(profile))
+    }
+
 }

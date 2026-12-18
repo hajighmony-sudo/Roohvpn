@@ -38,6 +38,8 @@ object AetherCoreManager {
     private const val PSIPHON_BINARY = "libpsiphon-tunnel-core.so"
     private const val LYREBIRD_BINARY = "liblyrebird.so"
     private const val DEFAULT_READY_TIMEOUT_MS = 120_000L
+    private const val TOR_READY_TIMEOUT_MS = 360_000L
+    private const val DUAL_CARRIER_READY_TIMEOUT_MS = 240_000L
     private const val STOP_TIMEOUT_MS = 2_000L
 
     val SUPPORTED_ANDROID_ABIS: Set<String> = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -48,6 +50,7 @@ object AetherCoreManager {
     private val processRef = AtomicReference<Process?>(null)
     private val readyDelivered = AtomicBoolean(false)
     private val psiphonReady = AtomicBoolean(false)
+    private val torReady = AtomicBoolean(false)
     /** Aether probes share a Psiphon datastore and must not run beside one another. */
     private val probeLock = Mutex()
     private val underlayLeases = ConcurrentHashMap<Process, Boolean>()
@@ -318,6 +321,32 @@ object AetherCoreManager {
         false
     }
 
+    /** The native core allocates separate loopback SOCKS listeners for its internal exits. */
+    internal fun torListenerPort(profile: AetherProfile): Int? = when (profile.tor) {
+        AetherTor.OFF, AetherTor.ONLY -> null
+        AetherTor.INSIDE -> profile.listenPort + if (profile.psiphon == AetherPsiphon.INSIDE) 2 else 0
+        AetherTor.REVERSE -> profile.listenPort + if (profile.psiphon == AetherPsiphon.INSIDE) 2 else 1
+    }
+
+    private fun carriersReady(
+        profile: AetherProfile,
+        psiphonIsReady: Boolean,
+        torIsReady: Boolean,
+    ): Boolean {
+        val psiphonOk = profile.psiphon == AetherPsiphon.OFF || psiphonIsReady
+        val torPort = torListenerPort(profile)
+        val torOk = profile.tor == AetherTor.OFF || (
+            torIsReady && (torPort == null || socksPortIsReady(torPort))
+        )
+        return psiphonOk && torOk
+    }
+
+    private fun readinessTimeoutMs(profile: AetherProfile): Long = when {
+        profile.psiphon != AetherPsiphon.OFF && profile.tor != AetherTor.OFF -> DUAL_CARRIER_READY_TIMEOUT_MS
+        profile.tor != AetherTor.OFF -> TOR_READY_TIMEOUT_MS
+        else -> DEFAULT_READY_TIMEOUT_MS
+    }
+
     @Synchronized
     fun start(
         context: Context,
@@ -346,6 +375,7 @@ object AetherCoreManager {
         running.set(true)
         readyDelivered.set(false)
         psiphonReady.set(false)
+        torReady.set(false)
 
         outputThread = thread(name = "aether-output", isDaemon = true) {
             try {
@@ -353,6 +383,7 @@ object AetherCoreManager {
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.contains("psiphon is ready", ignoreCase = true)) psiphonReady.set(true)
+                        if (line.contains("tor is ready", ignoreCase = true)) torReady.set(true)
                         onOutput(line)
                     }
                 }
@@ -375,11 +406,16 @@ object AetherCoreManager {
         }
 
         readyThread = thread(name = "aether-ready", isDaemon = true) {
-            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEFAULT_READY_TIMEOUT_MS)
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readinessTimeoutMs(profile))
             while (running.get() && processIsAlive(process) && System.nanoTime() < deadline) {
-                val carrierReady = profile.psiphon == AetherPsiphon.OFF || psiphonReady.get()
-                if (carrierReady && socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
-                    VpnManager.updateAetherRuntime("running", abi, profile.listenPort, "Aether SOCKS5 listener is ready")
+                val internalCarriersReady = carriersReady(profile, psiphonReady.get(), torReady.get())
+                if (internalCarriersReady && socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
+                    VpnManager.updateAetherRuntime(
+                        "running",
+                        abi,
+                        profile.listenPort,
+                        "Aether and selected internal carrier SOCKS listeners are ready",
+                    )
                     onReady()
                     return@thread
                 }
@@ -406,6 +442,8 @@ object AetherCoreManager {
             Log.w(TAG, "Aether stop encountered an error", e)
         } finally {
             releaseUnderlay(process)
+            psiphonReady.set(false)
+            torReady.set(false)
             outputThread = null
             readyThread = null
         }
@@ -475,7 +513,7 @@ object AetherCoreManager {
     suspend fun <T : Any> withTemporaryCore(
         context: Context,
         profile: AetherProfile,
-        timeoutMs: Long = DEFAULT_READY_TIMEOUT_MS,
+        timeoutMs: Long = readinessTimeoutMs(profile),
         onOutput: (String) -> Unit = {},
         block: suspend (Int) -> T?,
     ): T? = probeLock.withLock {
@@ -488,12 +526,14 @@ object AetherCoreManager {
             torBridgeLines = profile.torBridgeLines.takeIf { profile.torBridges == "own" },
         )
         val psiphonReadyForTest = AtomicBoolean(false)
+        val torReadyForTest = AtomicBoolean(false)
         val reader = launch(Dispatchers.IO) {
             try {
                 BufferedReader(InputStreamReader(process.inputStream)).use { input ->
                     while (true) {
                         val line = input.readLine() ?: break
                         if (line.contains("psiphon is ready", ignoreCase = true)) psiphonReadyForTest.set(true)
+                        if (line.contains("tor is ready", ignoreCase = true)) torReadyForTest.set(true)
                         onOutput(line)
                     }
                 }
@@ -506,12 +546,12 @@ object AetherCoreManager {
                 while (
                     processIsAlive(process) &&
                     (!socksPortIsReady(port) ||
-                        (profile.psiphon != AetherPsiphon.OFF && !psiphonReadyForTest.get()))
+                        !carriersReady(profile, psiphonReadyForTest.get(), torReadyForTest.get()))
                 ) delay(200)
                 if (
                     processIsAlive(process) &&
                     socksPortIsReady(port) &&
-                    (profile.psiphon == AetherPsiphon.OFF || psiphonReadyForTest.get())
+                    carriersReady(profile, psiphonReadyForTest.get(), torReadyForTest.get())
                 ) block(port) else null
             }
         } finally {

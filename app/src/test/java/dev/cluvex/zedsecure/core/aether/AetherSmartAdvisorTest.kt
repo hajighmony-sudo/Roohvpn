@@ -581,4 +581,92 @@ class AetherSmartAdvisorTest {
         )
     }
 
+
+    @Test
+    fun criticallyConstrainedMeteredCellularStartsBothInternalAetherCarriers() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 180,
+            hasInternet = true,
+            internetValidated = true,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON_TOR, assessment.recommendedCarrier)
+        assertTrue(assessment.preferIranianSni)
+        assertTrue(assessment.enableFragment)
+        assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
+        assertEquals(AetherTransport.HTTP2, assessment.recommendedTransport)
+
+        val profile = AetherSmartAdvisor.profileFor(assessment, listenPort = 12020)
+        assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
+        assertEquals(AetherTor.INSIDE, profile.tor)
+        assertEquals(12020, profile.listenPort)
+        assertEquals(null, profile.endpoint)
+        assertTrue(profile.fragment)
+        assertNotNull(profile.masqueSni)
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni))
+        assertEquals(
+            AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
+            AetherSmartAdvisor.carrierOf(profile),
+        )
+    }
+
+    @Test
+    fun combinedInternalCarrierFallsBackToWhicheverBundledRuntimeExists() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 180,
+        )
+        assertEquals(
+            AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
+            AetherSmartAdvisor.resolveAvailableCarrier(
+                assessment,
+                psiphonAvailable = true,
+                torAvailable = true,
+            ).recommendedCarrier,
+        )
+        assertEquals(
+            AetherSmartAdvisor.CarrierPath.PSIPHON,
+            AetherSmartAdvisor.resolveAvailableCarrier(
+                assessment,
+                psiphonAvailable = true,
+                torAvailable = false,
+            ).recommendedCarrier,
+        )
+        assertEquals(
+            AetherSmartAdvisor.CarrierPath.TOR,
+            AetherSmartAdvisor.resolveAvailableCarrier(
+                assessment,
+                psiphonAvailable = false,
+                torAvailable = true,
+            ).recommendedCarrier,
+        )
+        assertEquals(
+            AetherSmartAdvisor.CarrierPath.PURE,
+            AetherSmartAdvisor.resolveAvailableCarrier(
+                assessment,
+                psiphonAvailable = false,
+                torAvailable = false,
+            ).recommendedCarrier,
+        )
+    }
+
+    @Test
+    fun combinedCarrierFailureFallsBackToSingleInternalCarriersBeforePureAether() {
+        assertEquals(
+            listOf(
+                AetherSmartAdvisor.CarrierPath.PSIPHON,
+                AetherSmartAdvisor.CarrierPath.TOR,
+                AetherSmartAdvisor.CarrierPath.PURE,
+            ),
+            AetherSmartAdvisor.fallbackOrder(
+                AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
+                AetherSmartAdvisor.CarrierPath.PSIPHON,
+            ),
+        )
+    }
+
 }

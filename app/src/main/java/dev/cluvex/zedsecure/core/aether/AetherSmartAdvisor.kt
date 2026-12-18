@@ -26,6 +26,8 @@ object AetherSmartAdvisor {
         PURE,
         PSIPHON,
         TOR,
+        /** Both internal Aether carriers run together; the app-facing TUN path is Psiphon. */
+        PSIPHON_TOR,
     }
 
     data class Assessment(
@@ -165,6 +167,24 @@ object AetherSmartAdvisor {
                     "Internal Tor and Psiphon are unavailable; using standalone Aether.",
                 )
             }
+            CarrierPath.PSIPHON_TOR -> when {
+                psiphonAvailable && torAvailable -> assessment
+                psiphonAvailable -> withCarrier(
+                    assessment,
+                    CarrierPath.PSIPHON,
+                    "Both-carrier mode is unavailable; using Aether's internal Psiphon path.",
+                )
+                torAvailable -> withCarrier(
+                    assessment,
+                    CarrierPath.TOR,
+                    "Both-carrier mode is unavailable; using Aether's internal Tor path.",
+                )
+                else -> withCarrier(
+                    assessment,
+                    CarrierPath.PURE,
+                    "Internal Psiphon and Tor are unavailable; using standalone Aether.",
+                )
+            }
         }
     }
 
@@ -211,8 +231,8 @@ object AetherSmartAdvisor {
             forceIranian = assessment.access == Access.CELLULAR && assessment.preferIranianSni,
         )
 
-        val tor = if (carrier == CarrierPath.TOR) AetherTor.INSIDE else AetherTor.OFF
-        val psiphon = if (carrier == CarrierPath.PSIPHON) AetherPsiphon.INSIDE else AetherPsiphon.OFF
+        val tor = if (carrier == CarrierPath.TOR || carrier == CarrierPath.PSIPHON_TOR) AetherTor.INSIDE else AetherTor.OFF
+        val psiphon = if (carrier == CarrierPath.PSIPHON || carrier == CarrierPath.PSIPHON_TOR) AetherPsiphon.INSIDE else AetherPsiphon.OFF
         val protocol = if (carrier == CarrierPath.PURE) {
             assessment.recommendedProtocol
         } else {
@@ -227,6 +247,7 @@ object AetherSmartAdvisor {
             CarrierPath.PURE -> "Aether Smart"
             CarrierPath.PSIPHON -> "Aether Smart · سایفون داخلی"
             CarrierPath.TOR -> "Aether Smart · تور داخلی"
+            CarrierPath.PSIPHON_TOR -> "Aether Smart · سایفون + تور داخلی"
         }
 
         return AetherProfile(
@@ -330,6 +351,7 @@ object AetherSmartAdvisor {
                 CarrierPath.PURE -> true
                 CarrierPath.PSIPHON -> psiphonAvailable
                 CarrierPath.TOR -> torAvailable
+                CarrierPath.PSIPHON_TOR -> psiphonAvailable && torAvailable
             }
             if (!available) continue
 
@@ -361,9 +383,10 @@ object AetherSmartAdvisor {
         preferred: CarrierPath,
     ): List<CarrierPath> {
         val secondary = when (failed) {
-            CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR)
-            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PURE)
-            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
+            CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR, CarrierPath.PSIPHON_TOR)
+            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PSIPHON_TOR, CarrierPath.PURE)
+            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PSIPHON_TOR, CarrierPath.PURE)
+            CarrierPath.PSIPHON_TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR, CarrierPath.PURE)
         }
         return (listOf(preferred) + secondary)
             .distinct()
@@ -371,6 +394,7 @@ object AetherSmartAdvisor {
     }
 
     fun carrierOf(profile: AetherProfile): CarrierPath = when {
+        profile.psiphon != AetherPsiphon.OFF && profile.tor != AetherTor.OFF -> CarrierPath.PSIPHON_TOR
         profile.psiphon != AetherPsiphon.OFF -> CarrierPath.PSIPHON
         profile.tor != AetherTor.OFF -> CarrierPath.TOR
         else -> CarrierPath.PURE
@@ -442,6 +466,7 @@ object AetherSmartAdvisor {
             CarrierPath.PURE -> "Aether"
             CarrierPath.PSIPHON -> "Aether + internal Psiphon"
             CarrierPath.TOR -> "Aether + internal Tor"
+            CarrierPath.PSIPHON_TOR -> "Aether + internal Psiphon and internal Tor (concurrent exits)"
         }
         val down = if (assessment.downstreamKbps > 0) {
             (assessment.downstreamKbps / 1000).toString() + " Mbps down-estimate"
@@ -475,7 +500,9 @@ object AetherSmartAdvisor {
     /**
      * Decision ladder:
      * - Captive portal/no Internet: do not pretend a tunnel can replace network sign-in.
-     * - Metered constrained cellular: prefer Aether's internal Psiphon mode.
+     * - Extremely constrained metered/roaming cellular with both bandwidth estimates known: start both
+     *   internal Aether carriers together, with Psiphon as the Android TUN's primary SOCKS path.
+     * - Other metered constrained cellular: prefer Aether's internal Psiphon mode.
      * - Metered, very-low-bandwidth non-cellular network: prefer Aether's internal Tor mode.
      * - Other constrained links: use standalone Aether with MASQUE/HTTP2.
      * - Clean Wi-Fi/Ethernet: use standalone Aether with WireGuard/HTTP3.
@@ -503,6 +530,10 @@ object AetherSmartAdvisor {
         val cellular = access == Access.CELLULAR
         val meteredOrRoaming = metered || roaming
         val preferIranian = cellular && meteredOrRoaming
+        // Do not infer severe congestion from zero/unknown estimates. Enable both internal
+        // Aether carriers only when Android reports both directions as genuinely constrained.
+        val dualCarrierCellular = cellular && meteredOrRoaming &&
+            downKnown && upKnown && downstreamKbps < 900 && upstreamKbps < 250
         val protocol: AetherProtocol
         val transport: AetherTransport
         val scan: AetherScanMode
@@ -520,6 +551,15 @@ object AetherSmartAdvisor {
                 fragment = false
                 noize = null
                 reason = "No usable Internet path is available; use the conservative Aether default until the network is ready."
+            }
+            dualCarrierCellular -> {
+                protocol = AetherProtocol.MASQUE
+                transport = AetherTransport.HTTP2
+                scan = AetherScanMode.FULL
+                carrier = CarrierPath.PSIPHON_TOR
+                fragment = true
+                noize = "aggressive"
+                reason = "Both Android bandwidth estimates are critically low on a metered/roaming cellular link; start Aether's internal Psiphon and Tor chains together, then fall back to one carrier if either fails."
             }
             cellular && meteredOrRoaming && (lowBandwidth || !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE

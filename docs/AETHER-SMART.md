@@ -30,14 +30,17 @@ For privacy, Smart does not read or store the phone number, IMSI, ICCID, SIM ser
 | Underlay condition | Initial Smart choice |
 |---|---|
 | No Internet or captive portal | Smart preflight explains that the network must be connected/signed in before a tunnel can start |
-| Metered/roaming cellular with constrained estimated bandwidth | Aether MASQUE/HTTP2 with internal Psiphon |
+| Extremely constrained metered/roaming cellular with both bandwidth estimates known | Aether MASQUE/HTTP2 with internal Psiphon and internal Tor started together |
+| Other constrained metered/roaming cellular | Aether MASQUE/HTTP2 with internal Psiphon |
 | Metered non-cellular network with very low estimated bandwidth | Aether MASQUE/HTTP2 with internal Tor |
 | Other constrained network | Pure Aether with MASQUE/HTTP2 and a deeper scan |
 | Metered cellular with adequate or unknown bandwidth | Pure Aether with a lighter MASQUE path |
 | Healthy Wi-Fi or Ethernet | Pure Aether with WireGuard/HTTP3 |
 | Unknown network | Conservative pure Aether fallback |
 
-The recommended carrier is checked against the binaries actually packaged in the build. If the selected internal carrier is unavailable, Smart chooses the other available internal carrier, then falls back to pure Aether.
+The recommended carrier set is checked against the binaries actually packaged in the build. If the combined Psiphon+Tor mode is requested but only one internal runtime is packaged, Smart selects that available single carrier; if neither is available, it falls back to pure Aether.
+
+When both internal modes are selected, the pinned Aether CLI starts two concurrent in-tunnel exit services from the same Aether/WARP session. The Android TUN uses the Psiphon SOCKS listener as its primary path; Tor has a separate loopback SOCKS listener. This is not a serial Psiphon-through-Tor chain. The native Aether process supervises both internal chains, so if either one exits the process reports failure; Smart then retries Psiphon-only, Tor-only and pure Aether in bounded order.
 
 ## Recovery and network changes
 
@@ -57,6 +60,6 @@ Both **Aether** and **Aether Smart** are free, separately selectable entries in 
 
 ## Validation checklist
 
-- Unit tests cover the decision matrix, unknown bandwidth, roaming, captive portals, carrier availability and fallback order.
-- Aether CLI tests cover internal listener-port layout and distinct Tor/Psiphon flags.
+- Unit tests cover the decision matrix, unknown bandwidth, roaming, captive portals, single/combined carrier availability, and fallback order.
+- Aether CLI tests cover internal listener-port layout, concurrent Tor+Psiphon flags, separate SOCKS ports, and readiness of each selected internal carrier.
 - Android CI runs unit tests and assembles debug APKs for the configured ABI matrix.
