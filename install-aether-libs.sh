@@ -12,7 +12,10 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 if [[ ! -f "$ROOT/aether/aether/Cargo.toml" ]]; then
-  echo "Aether submodule is missing. Run: git submodule update --init --recursive" >&2
+  git -C "$ROOT" submodule update --init --recursive aether
+fi
+if [[ ! -f "$ROOT/aether/aether/Cargo.toml" ]]; then
+  echo "Aether submodule is missing. Run: git submodule update --init --recursive aether" >&2
   exit 1
 fi
 
