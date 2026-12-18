@@ -18,7 +18,8 @@ data class AetherEndpoint(val host: String, val port: Int) {
                 colon
             }
             val host = if (text.startsWith("[")) text.substring(1, split) else text.substring(0, split)
-            val portText = text.substring(split + 1)
+            val portStart = if (text.startsWith("[")) split + 2 else split + 1
+            val portText = text.substring(portStart)
             val port = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
             if (!validHost(host)) return null
             return AetherEndpoint(host.lowercase(), port)
