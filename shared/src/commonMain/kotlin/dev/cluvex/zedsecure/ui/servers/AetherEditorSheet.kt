@@ -95,6 +95,8 @@ fun AetherEditorSheet(
     var tlsFingerprint by remember(initial) { mutableStateOf(parameter("fingerprint", "chrome")) }
     var nat64 by remember(initial) { mutableStateOf(parameter("nat64")) }
     var dns by remember(initial) { mutableStateOf(parameter("dns")) }
+    var routeBlock by remember(initial) { mutableStateOf(parameter("route-block", parameter("block"))) }
+    var routeDirect by remember(initial) { mutableStateOf(parameter("route-direct", parameter("direct"))) }
     var fragmentSize by remember(initial) { mutableStateOf(parameter("fragment-size")) }
     var fragmentDelay by remember(initial) { mutableStateOf(parameter("fragment-delay")) }
     var echDns by remember(initial) { mutableStateOf(parameter("ech-dns")) }
@@ -195,6 +197,28 @@ fun AetherEditorSheet(
                 onValueChange = { dns = it },
                 label = { Text("DNS resolverها (با کاما جدا شوند، اختیاری)") },
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("مسیریابی ترافیک Aether", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "قواعد زیر داخل خود هسته Aether اعمال می‌شوند؛ ابتدا Block، سپس Direct و در غیر این صورت ترافیک از تونل عبور می‌کند.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = routeDirect,
+                onValueChange = { routeDirect = it },
+                label = { Text("عبور مستقیم خارج از تونل (هر قانون در یک خط)") },
+                supportingText = { Text("مثال: private ، example.org ، 10.0.0.0/8 ، port:25") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = routeBlock,
+                onValueChange = { routeBlock = it },
+                label = { Text("مسدودسازی مقصدها (هر قانون در یک خط)") },
+                supportingText = { Text("مثال: ads.example ، keyword:tracker ، 192.0.2.0/24") },
+                minLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (usesMasque) {
@@ -390,6 +414,8 @@ fun AetherEditorSheet(
                         psiphonCdnSni = psiphonCdnSni,
                         psiphonCdnSets = psiphonCdnSets,
                         psiphonRegion = psiphonRegion,
+                        routeBlock = routeBlock,
+                        routeDirect = routeDirect,
                     )
                     onSave(name.trim(), link)
                 },
