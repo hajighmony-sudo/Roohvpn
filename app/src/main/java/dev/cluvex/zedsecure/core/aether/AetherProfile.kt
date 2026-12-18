@@ -40,4 +40,8 @@ data class AetherProfile(
     val psiphonCdnSni: String? = null,
     val psiphonCdnSets: String? = null,
     val psiphonRegion: String? = null,
+    /** Native Aether rules: blocked destinations never leave the device. */
+    val routeBlock: String = "",
+    /** Native Aether rules: matching destinations bypass WARP through the protected underlay. */
+    val routeDirect: String = "",
 )
