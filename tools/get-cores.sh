@@ -89,6 +89,11 @@ case "$TARGET" in
       cp "$(fetch_geo "$dat")" "$ROOT/app/geo/$dat"
     done
     awk '$1 == "geo" { print $2 }' "$ROOT/tools/cores.txt" > "$ROOT/app/geo/geo.source"
+
+    # Aether is maintained as a pinned submodule, not as one of the downloadable cores.
+    git -C "$ROOT" submodule update --init --recursive aether
+    "$ROOT/install-aether-libs.sh"
+    find "$jni" -name '*.so' -exec chmod +x {} +
     ;;
   linux|linux-x86_64|linux-arm64)
     if [ "$TARGET" = linux-arm64 ]; then a=-arm64; cronet=libcronet-linux-arm64.so; else a=; cronet=libcronet.so; fi
