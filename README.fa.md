@@ -1,7 +1,7 @@
 <div dir="rtl">
 
 <p align="center">
-  <img src="docs/assets/icon.png" width="240" alt="آیکون RØØH VPN؛ نشان RN نقره‌ای، سپر امنیتی و حلقه مداری روی زمینه مشکی">
+  <img src="docs/assets/icon.webp" width="240" alt="آیکون RØØH VPN؛ نشان RN نقره‌ای، سپر امنیتی و حلقه مداری روی زمینه مشکی">
 </p>
 
 <h1 align="center">RØØH VPN</h1>
