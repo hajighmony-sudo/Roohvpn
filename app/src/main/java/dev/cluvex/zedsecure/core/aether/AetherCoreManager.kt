@@ -39,6 +39,10 @@ object AetherCoreManager {
     private const val DEFAULT_READY_TIMEOUT_MS = 120_000L
     private const val STOP_TIMEOUT_MS = 2_000L
 
+    val SUPPORTED_ANDROID_ABIS: Set<String> = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    fun isAbiSupported(abi: String): Boolean = abi in SUPPORTED_ANDROID_ABIS
+    fun deviceAbi(context: Context): String = activeAbi(context)
+
     private val running = AtomicBoolean(false)
     private val processRef = AtomicReference<Process?>(null)
     private val readyDelivered = AtomicBoolean(false)
