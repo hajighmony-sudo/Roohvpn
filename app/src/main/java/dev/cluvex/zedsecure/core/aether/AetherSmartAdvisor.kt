@@ -30,8 +30,12 @@ object AetherSmartAdvisor {
      * validate a reachable gateway on the current network instead of guessing a hostname.
      */
     fun createProfile(context: Context, listenPort: Int = 10819): AetherProfile {
-        val assessment = assess(context)
-        return AetherProfile(
+        return profileFor(assess(context), listenPort)
+
+    }
+
+    internal fun profileFor(assessment: Assessment, listenPort: Int = 10819): AetherProfile =
+        AetherProfile(
             remark = "Aether Smart",
             protocol = assessment.recommendedProtocol,
             transport = assessment.recommendedTransport,
