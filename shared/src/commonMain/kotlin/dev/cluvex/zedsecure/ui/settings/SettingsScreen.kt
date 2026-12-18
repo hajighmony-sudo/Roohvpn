@@ -2265,7 +2265,7 @@ private fun CorePage(
         SettingsGroup {
             SettingsMenuRow(
                 title = "Aether runtime",
-                summary = "Core status, Android ABI and dedicated logs",
+                subtitle = "Core status, Android ABI and dedicated logs",
                 art = SettingsArts.Core,
                 onClick = onOpenAether,
             )
