@@ -476,6 +476,7 @@ data class VpnProfile(
                 transportLabel = "Aether · ${info.protocol.uppercase()}",
                 source = ProfileSource.Aether(link.trim()),
                 addedAt = addedAt,
+                countryCode = AetherShareLink.parameter(link, "exit")?.uppercase(),
             )
         }
 
