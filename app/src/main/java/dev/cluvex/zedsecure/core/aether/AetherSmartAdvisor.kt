@@ -494,32 +494,32 @@ object AetherSmartAdvisor {
                 noize = null
                 reason = "No usable Internet path is available; use the conservative Aether default until the network is ready."
             }
-            cellular && meteredOrRoaming && lowBandwidth -> {
+            cellular && meteredOrRoaming && (lowBandwidth || !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
                 carrier = CarrierPath.PSIPHON
                 fragment = veryLowBandwidth || lowBandwidth
                 noize = if (veryLowBandwidth) "aggressive" else "medium"
-                reason = "Metered cellular link is constrained or not validated; prefer Aether's internal Psiphon path."
+                reason = "Metered or roaming cellular link is constrained or not validated; prefer Aether's internal Psiphon path."
             }
-            !cellular && metered && veryLowBandwidth -> {
+            !cellular && metered && (veryLowBandwidth || !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
                 carrier = CarrierPath.TOR
                 fragment = veryLowBandwidth
                 noize = if (veryLowBandwidth) "medium" else "light"
-                reason = "Metered non-cellular link has very low estimated bandwidth; try Aether's internal Tor path."
+                reason = "Metered non-cellular link is very weak or not validated; try Aether's internal Tor path."
             }
-            lowBandwidth -> {
+            lowBandwidth || (hasInternet && !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
                 fragment = true
                 noize = if (veryLowBandwidth) "aggressive" else "medium"
-                reason = "Estimated bandwidth is low; use standalone Aether with MASQUE/HTTP2 and a deeper scan."
+                reason = "Estimated bandwidth is low or Android cannot validate this Internet path; use Aether MASQUE/HTTP2 and scan for a reachable gateway."
             }
             cellular && metered -> {
                 protocol = AetherProtocol.MASQUE
@@ -528,7 +528,7 @@ object AetherSmartAdvisor {
                 carrier = CarrierPath.PURE
                 fragment = false
                 noize = "light"
-                reason = "Metered cellular link has adequate estimated bandwidth; keep the Aether path lightweight."
+                reason = "Metered cellular link has adequate estimated bandwidth; keep Aether lightweight while prioritizing Iranian SNI candidates."
             }
             access == Access.WIFI || access == Access.ETHERNET -> {
                 protocol = AetherProtocol.WG
@@ -563,7 +563,9 @@ object AetherSmartAdvisor {
             recommendedTransport = transport,
             recommendedScanMode = scan,
             recommendedCarrier = carrier,
-            preferIranianSni = preferIranian && carrier != CarrierPath.PURE,
+            preferIranianSni = protocol.overMasque && (
+                preferIranian || lowBandwidth || (hasInternet && !internetValidated)
+            ),
             enableFragment = fragment,
             obfuscation = noize,
             reason = reason,
