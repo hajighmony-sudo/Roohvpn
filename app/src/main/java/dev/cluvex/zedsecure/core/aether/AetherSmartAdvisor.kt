@@ -3,31 +3,25 @@ package dev.cluvex.zedsecure.core.aether
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 
 /**
- * Privacy-preserving, no-config Aether Smart advisor.
+ * Privacy-preserving Aether Smart decision engine.
  *
- * Reads only coarse Android network capabilities (transport, metered, reported
- * bandwidth). Never reads phone number, IMSI, ICCID, SIM serial, contacts,
- * location or carrier account data.
+ * It reads only Android's coarse underlay capabilities: transport, metered/roaming state,
+ * validation state and estimated link bandwidth. It never reads SIM identifiers, phone number,
+ * IMSI, ICCID, contacts, location or carrier-account data.
  *
- * Builds a ready-to-run [AetherProfile] that:
- * - Chooses pure Aether, Aether+Psiphon or Aether+Tor
- * - Prefers Iranian SNIs when the network looks restricted
- * - Auto-fills protocol, transport, scan mode, fragment, noize and related fields
- * - Leaves endpoint null so the native scanner discovers a working peer
+ * Aether Smart owns its own Aether profile and never delegates internal Psiphon/Tor modes to
+ * the application's standalone PsiphonController or TorController.
  */
 object AetherSmartAdvisor {
 
     enum class Access { WIFI, CELLULAR, ETHERNET, OTHER, OFFLINE }
 
-    /** High-level path the smart profile should start with. */
     enum class CarrierPath {
-        /** Standalone Aether / WARP tunnel. */
         PURE,
-        /** Aether with Psiphon as in-tunnel (or reverse) carrier. */
         PSIPHON,
-        /** Aether with Tor as in-tunnel (or reverse) carrier. */
         TOR,
     }
 
@@ -44,41 +38,119 @@ object AetherSmartAdvisor {
         val enableFragment: Boolean,
         val obfuscation: String?,
         val reason: String,
+        val hasInternet: Boolean = true,
+        val internetValidated: Boolean = true,
+        val captivePortal: Boolean = false,
+        val roaming: Boolean = false,
     )
 
-    /**
-     * Create a complete no-manual-config Aether Smart profile.
-     * Endpoint stays null; the native scanner must validate a reachable gateway.
-     */
+    /** Evaluate Android's current default network before the VPN TUN is established. */
+    fun assess(context: Context): Assessment {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return offline()
+        return assess(manager.getNetworkCapabilities(network))
+    }
+
+    /** Evaluate a specific physical underlay reported by UnderlyingNetwork. */
+    fun assess(capabilities: NetworkCapabilities?): Assessment {
+        if (capabilities == null) return offline()
+
+        val access = when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Access.WIFI
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Access.CELLULAR
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Access.ETHERNET
+            else -> Access.OTHER
+        }
+        val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val captivePortal = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+        val roaming = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            access == Access.CELLULAR &&
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+        val metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) || roaming
+
+        return recommendFull(
+            access = access,
+            metered = metered,
+            downstreamKbps = capabilities.linkDownstreamBandwidthKbps.coerceAtLeast(0),
+            upstreamKbps = capabilities.linkUpstreamBandwidthKbps.coerceAtLeast(0),
+            hasInternet = hasInternet,
+            internetValidated = validated,
+            captivePortal = captivePortal,
+            roaming = roaming,
+        )
+    }
+
     fun createProfile(context: Context, listenPort: Int = 10819): AetherProfile {
-        val assessment = assess(context)
+        return createProfileFromAssessment(context, assess(context), listenPort)
+    }
+
+    fun createProfile(
+        context: Context,
+        capabilities: NetworkCapabilities?,
+        listenPort: Int = 10819,
+    ): AetherProfile {
+        return createProfileFromAssessment(context, assess(capabilities), listenPort)
+    }
+
+    private fun createProfileFromAssessment(
+        context: Context,
+        assessment: Assessment,
+        listenPort: Int,
+    ): AetherProfile {
         val compatible = resolveAvailableCarrier(
             assessment = assessment,
             psiphonAvailable = AetherCoreManager.isPsiphonSupported(context),
-            torAvailable = AetherCoreManager.isTorTransportSupported(context),
+            // Arti is part of the Aether runtime. Lyrebird only adds optional pluggable transports.
+            torAvailable = AetherCoreManager.isTorSupported(context),
         )
         return profileFor(compatible, listenPort)
     }
 
-    /**
-     * Resolve the requested carrier against the binaries actually packaged in this build.
-     * Psiphon is preferred for restricted/slow mobile links; Tor is a real fallback, not a
-     * second process that is started alongside Psiphon. Pure Aether is the final safe option.
-     */
     internal fun resolveAvailableCarrier(
         assessment: Assessment,
         psiphonAvailable: Boolean,
         torAvailable: Boolean,
     ): Assessment {
-        if (assessment.recommendedCarrier != CarrierPath.PSIPHON || psiphonAvailable) return assessment
-        return when {
-            torAvailable -> assessment.copy(
-                recommendedProtocol = AetherProtocol.MASQUE,
-                recommendedTransport = AetherTransport.HTTP2,
-                recommendedCarrier = CarrierPath.TOR,
-                reason = "Psiphon is unavailable on this build; Aether Smart selected the bundled Tor transport.",
-            )
-            else -> assessment.copy(
+        return when (assessment.recommendedCarrier) {
+            CarrierPath.PURE -> assessment
+            CarrierPath.PSIPHON -> when {
+                psiphonAvailable -> assessment
+                torAvailable -> withCarrier(
+                    assessment,
+                    CarrierPath.TOR,
+                    "Aether's internal Psiphon binary is unavailable; using Aether's internal Tor mode.",
+                )
+                else -> withCarrier(
+                    assessment,
+                    CarrierPath.PURE,
+                    "Internal Psiphon and Tor are unavailable; using standalone Aether.",
+                )
+            }
+            CarrierPath.TOR -> when {
+                torAvailable -> assessment
+                psiphonAvailable -> withCarrier(
+                    assessment,
+                    CarrierPath.PSIPHON,
+                    "Aether's internal Tor runtime is unavailable; using Aether's internal Psiphon mode.",
+                )
+                else -> withCarrier(
+                    assessment,
+                    CarrierPath.PURE,
+                    "Internal Tor and Psiphon are unavailable; using standalone Aether.",
+                )
+            }
+        }
+    }
+
+    private fun withCarrier(
+        source: Assessment,
+        carrier: CarrierPath,
+        reason: String,
+    ): Assessment {
+        if (carrier == CarrierPath.PURE) {
+            // If both internal carriers are unavailable, prefer the conservative direct WG path.
+            return source.copy(
                 recommendedProtocol = AetherProtocol.WG,
                 recommendedTransport = AetherTransport.HTTP3,
                 recommendedScanMode = AetherScanMode.BALANCED,
@@ -86,13 +158,27 @@ object AetherSmartAdvisor {
                 preferIranianSni = false,
                 enableFragment = false,
                 obfuscation = null,
-                reason = "Psiphon and Tor transports are unavailable; Aether Smart selected the standalone WireGuard path.",
+                reason = reason,
             )
         }
+        val veryLow = source.downstreamKbps in 1 until 1_500 ||
+            source.upstreamKbps in 1 until 400
+        return source.copy(
+            recommendedProtocol = AetherProtocol.MASQUE,
+            recommendedTransport = AetherTransport.HTTP2,
+            recommendedScanMode = if (veryLow) AetherScanMode.FULL else AetherScanMode.BALANCED,
+            recommendedCarrier = carrier,
+            preferIranianSni = source.access == Access.CELLULAR && source.metered,
+            enableFragment = source.enableFragment,
+            obfuscation = source.obfuscation ?: "light",
+            reason = reason,
+        )
     }
 
+    /** Convert a decision into a fully populated profile; no manual fields are required. */
     internal fun profileFor(assessment: Assessment, listenPort: Int = 10819): AetherProfile {
         val port = listenPort.takeIf { it in 1024..65532 } ?: 10819
+        val carrier = assessment.recommendedCarrier
         val sni = AetherSmartSniPool.preferredSni(
             access = assessment.access,
             metered = assessment.metered,
@@ -100,198 +186,261 @@ object AetherSmartAdvisor {
             forceIranian = assessment.access == Access.CELLULAR && assessment.preferIranianSni,
         )
 
-        val (tor, psiphon) = when (assessment.recommendedCarrier) {
-            CarrierPath.PURE -> AetherTor.OFF to AetherPsiphon.OFF
-            CarrierPath.PSIPHON -> AetherTor.OFF to AetherPsiphon.INSIDE
-            CarrierPath.TOR -> AetherTor.INSIDE to AetherPsiphon.OFF
+        val tor = if (carrier == CarrierPath.TOR) AetherTor.INSIDE else AetherTor.OFF
+        val psiphon = if (carrier == CarrierPath.PSIPHON) AetherPsiphon.INSIDE else AetherPsiphon.OFF
+        val protocol = if (carrier == CarrierPath.PURE) {
+            assessment.recommendedProtocol
+        } else {
+            AetherProtocol.MASQUE
         }
-
-        val protocol = when {
-            // Reverse / in-tunnel carriers work best with MASQUE family.
-            assessment.recommendedCarrier != CarrierPath.PURE &&
-                !assessment.recommendedProtocol.overMasque -> AetherProtocol.MASQUE
-            else -> assessment.recommendedProtocol
+        val transport = if (carrier != CarrierPath.PURE || assessment.enableFragment) {
+            AetherTransport.HTTP2
+        } else {
+            assessment.recommendedTransport
         }
-
-        val transport = when {
-            // Prefer H2 when we may need fragment / reverse carriers.
-            assessment.enableFragment ||
-                assessment.recommendedCarrier != CarrierPath.PURE -> AetherTransport.HTTP2
-            else -> assessment.recommendedTransport
-        }
-
-        val remark = when (assessment.recommendedCarrier) {
+        val remark = when (carrier) {
             CarrierPath.PURE -> "Aether Smart"
-            CarrierPath.PSIPHON -> "Aether Smart · سایفون"
-            CarrierPath.TOR -> "Aether Smart · تور"
+            CarrierPath.PSIPHON -> "Aether Smart · سایفون داخلی"
+            CarrierPath.TOR -> "Aether Smart · تور داخلی"
         }
 
         return AetherProfile(
             remark = remark,
             protocol = protocol,
             transport = transport,
+            tor = tor,
+            psiphon = psiphon,
             scanMode = assessment.recommendedScanMode,
             ipVersion = AetherIpVersion.AUTO,
             endpoint = null,
-            innerEndpoint = null,
-            masqueSni = sni,
             listenPort = port,
-            tor = tor,
-            psiphon = psiphon,
-            fragment = assessment.enableFragment && transport == AetherTransport.HTTP2,
+            exitCountry = null,
+            handshakeVia = null,
+            obfuscation = assessment.obfuscation,
+            fragment = assessment.enableFragment && protocol.overMasque && transport == AetherTransport.HTTP2,
             fragmentSize = if (assessment.enableFragment) "10-30" else null,
             fragmentDelay = if (assessment.enableFragment) "5-15" else null,
-            obfuscation = assessment.obfuscation,
+            ech = false,
+            echDns = null,
+            echDomain = null,
+            innerEndpoint = null,
+            masqueSni = sni,
             opener = "auto",
             tlsFingerprint = "chrome",
+            nat64 = null,
+            dns = null,
             torBridges = "auto",
+            torBridgeLines = null,
             torRelays = "auto",
             psiphonMode = "auto",
             psiphonTactics = "auto",
+            psiphonCdnIps = null,
+            psiphonCdnSni = null,
+            psiphonCdnSets = null,
+            psiphonRegion = null,
         )
     }
 
-    fun assess(context: Context): Assessment {
-        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = manager.activeNetwork ?: return offline()
-        val caps = manager.getNetworkCapabilities(network) ?: return offline()
-
-        val access = when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Access.WIFI
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Access.CELLULAR
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Access.ETHERNET
-            else -> Access.OTHER
+    /** Alternative internal paths used only after a Smart path fails. */
+    fun fallbackProfiles(
+        context: Context,
+        failed: AetherProfile,
+        capabilities: NetworkCapabilities?,
+    ): List<AetherProfile> {
+        val base = assess(capabilities)
+        val order = when (carrierOf(failed)) {
+            CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR)
+            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PURE)
+            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
         }
-        val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        val down = caps.linkDownstreamBandwidthKbps.coerceAtLeast(0)
-        val up = caps.linkUpstreamBandwidthKbps.coerceAtLeast(0)
+        val psiphonAvailable = AetherCoreManager.isPsiphonSupported(context)
+        val torAvailable = AetherCoreManager.isTorSupported(context)
+        return order.mapNotNull { carrier ->
+            val available = when (carrier) {
+                CarrierPath.PURE -> true
+                CarrierPath.PSIPHON -> psiphonAvailable
+                CarrierPath.TOR -> torAvailable
+            }
+            if (!available) return@mapNotNull null
+            profileFor(withCarrier(base, carrier, "Aether Smart fallback selected " + carrier.name), failed.listenPort)
+        }.filter { requiresReconfigure(failed, it) }
+            .distinctBy(::carrierOf)
+    }
 
-        return recommendFull(access, metered, down, up)
+    fun carrierOf(profile: AetherProfile): CarrierPath = when {
+        profile.psiphon != AetherPsiphon.OFF -> CarrierPath.PSIPHON
+        profile.tor != AetherTor.OFF -> CarrierPath.TOR
+        else -> CarrierPath.PURE
+    }
+
+    /** Ignore harmless bandwidth estimate changes; restart only when the actual strategy changes. */
+    fun requiresReconfigure(current: AetherProfile, next: AetherProfile): Boolean =
+        current.protocol != next.protocol ||
+            current.transport != next.transport ||
+            current.tor != next.tor ||
+            current.psiphon != next.psiphon ||
+            current.scanMode != next.scanMode ||
+            current.masqueSni != next.masqueSni ||
+            current.fragment != next.fragment ||
+            current.fragmentSize != next.fragmentSize ||
+            current.fragmentDelay != next.fragmentDelay ||
+            current.obfuscation != next.obfuscation
+
+    fun describe(profile: AetherProfile, assessment: Assessment): String {
+        val network = when (assessment.access) {
+            Access.WIFI -> "Wi-Fi"
+            Access.CELLULAR -> "Cellular"
+            Access.ETHERNET -> "Ethernet"
+            Access.OTHER -> "Other network"
+            Access.OFFLINE -> "Offline"
+        }
+        val path = when (carrierOf(profile)) {
+            CarrierPath.PURE -> "Aether"
+            CarrierPath.PSIPHON -> "Aether + internal Psiphon"
+            CarrierPath.TOR -> "Aether + internal Tor"
+        }
+        val down = if (assessment.downstreamKbps > 0) {
+            (assessment.downstreamKbps / 1000).toString() + " Mbps down-estimate"
+        } else "down-estimate unknown"
+        val up = if (assessment.upstreamKbps > 0) {
+            (assessment.upstreamKbps / 1000).toString() + " Mbps up-estimate"
+        } else "up-estimate unknown"
+        val cost = if (assessment.metered) "metered" else "unmetered"
+        val validation = if (assessment.internetValidated) "validated" else "not validated"
+        return network + " · " + cost + " · " + validation + " · " + down + " · " + up +
+            " · " + path + " · " + profile.protocol.value + "/" + profile.transport.value +
+            " · " + assessment.reason
     }
 
     /**
-     * Full recommendation engine used by both runtime and unit tests.
+     * Decision ladder:
+     * - Captive portal/no Internet: do not pretend a tunnel can replace network sign-in.
+     * - Metered constrained cellular: prefer Aether's internal Psiphon mode.
+     * - Metered constrained non-cellular or unvalidated non-captive network: prefer Aether's internal Tor mode.
+     * - Other constrained links: use standalone Aether with MASQUE/HTTP2.
+     * - Clean Wi-Fi/Ethernet: use standalone Aether with WireGuard/HTTP3.
      *
-     * Decision ladder (high → low restriction):
-     * 1. Heavy restriction look (cellular + metered + low bandwidth) → MASQUE + Psiphon + Iranian SNI + fragment
-     * 2. Medium restriction (cellular or metered) → MASQUE + optional Psiphon + Iranian SNI
-     * 3. Clean / high bandwidth Wi-Fi or Ethernet → WG pure, scanner-led, no forced SNI
-     * 4. Unknown / offline → conservative WireGuard safe default
+     * Android bandwidth values are estimates, not an active speed test.
      */
     internal fun recommendFull(
         access: Access,
         metered: Boolean,
         downstreamKbps: Int,
         upstreamKbps: Int = 0,
+        hasInternet: Boolean = true,
+        internetValidated: Boolean = true,
+        captivePortal: Boolean = false,
+        roaming: Boolean = false,
     ): Assessment {
-        // Android exposes estimated link bandwidth, not a guaranteed speed test.
-        // Use both directions; zero means "unknown", not "slow".
-        val lowDownstream = downstreamKbps in 1 until 5_000
-        val veryLowDownstream = downstreamKbps in 1 until 1_500
-        val lowUpstream = upstreamKbps in 1 until 1_500
-        val veryLowUpstream = upstreamKbps in 1 until 400
-        val lowBandwidth = lowDownstream || lowUpstream
-        val veryLowBandwidth = veryLowDownstream || veryLowUpstream
+        val downKnown = downstreamKbps > 0
+        val upKnown = upstreamKbps > 0
+        val lowDown = downKnown && downstreamKbps < 5_000
+        val veryLowDown = downKnown && downstreamKbps < 1_500
+        val lowUp = upKnown && upstreamKbps < 1_500
+        val veryLowUp = upKnown && upstreamKbps < 400
+        val lowBandwidth = lowDown || lowUp
+        val veryLowBandwidth = veryLowDown || veryLowUp
         val cellular = access == Access.CELLULAR
-        val restrictedLooking = cellular && metered
-        val heavilyRestricted = cellular && metered && veryLowBandwidth
-
+        val preferIranian = cellular && metered
         val protocol: AetherProtocol
         val transport: AetherTransport
-        val scanMode: AetherScanMode
+        val scan: AetherScanMode
         val carrier: CarrierPath
-        val preferIranian: Boolean
         val fragment: Boolean
         val noize: String?
         val reason: String
 
         when {
-            heavilyRestricted -> {
+            !hasInternet || captivePortal || access == Access.OFFLINE -> {
+                protocol = AetherProtocol.WG
+                transport = AetherTransport.HTTP3
+                scan = AetherScanMode.BALANCED
+                carrier = CarrierPath.PURE
+                fragment = false
+                noize = null
+                reason = "No validated Internet path is available; use the conservative Aether default until the network is ready."
+            }
+            cellular && metered && (veryLowBandwidth || (roaming && lowBandwidth) || !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
-                scanMode = AetherScanMode.FULL
+                scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
                 carrier = CarrierPath.PSIPHON
-                preferIranian = true
-                fragment = true
-                noize = "aggressive"
-                reason = "شبکه موبایل محدود و پهنای‌باند پایین؛ اتر + سایفون با SNI ایرانی و fragment پیشنهاد می‌شود."
+                fragment = veryLowBandwidth || lowBandwidth
+                noize = if (veryLowBandwidth) "aggressive" else "medium"
+                reason = "Metered cellular link is constrained or not validated; prefer Aether's internal Psiphon path."
             }
-            restrictedLooking -> {
+            !cellular && metered && (veryLowBandwidth || !internetValidated) -> {
                 protocol = AetherProtocol.MASQUE
-                transport = if (lowBandwidth) AetherTransport.HTTP2 else AetherTransport.HTTP3
-                scanMode = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
-                // Keep fast mobile data on the light pure path; add Psiphon only when
-                // the estimated link is constrained in either direction.
-                carrier = if (lowBandwidth) CarrierPath.PSIPHON else CarrierPath.PURE
-                preferIranian = true
-                fragment = lowBandwidth
-                noize = when {
-                    veryLowBandwidth -> "aggressive"
-                    lowBandwidth -> "medium"
-                    else -> "light"
-                }
-                reason = if (carrier == CarrierPath.PSIPHON) {
-                    "شبکه موبایل مصرفی با پهنای‌باند محدود؛ اتر + سایفون پیشنهاد می‌شود."
-                } else {
-                    "شبکه موبایل مصرفی با پهنای‌باند مناسب؛ مسیر سبک Aether انتخاب شد."
-                }
+                transport = AetherTransport.HTTP2
+                scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
+                carrier = CarrierPath.TOR
+                fragment = veryLowBandwidth
+                noize = if (veryLowBandwidth) "medium" else "light"
+                reason = "Metered non-cellular link is constrained or not validated; try Aether's internal Tor path."
             }
             lowBandwidth -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
-                scanMode = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
+                scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
-                preferIranian = false
                 fragment = true
                 noize = if (veryLowBandwidth) "aggressive" else "medium"
-                reason = "پهنای‌باند تخمینی پایین است؛ مسیر MASQUE با اسکن دقیق‌تر انتخاب شد."
+                reason = "Estimated bandwidth is low; use standalone Aether with MASQUE/HTTP2 and a deeper scan."
+            }
+            cellular && metered -> {
+                protocol = AetherProtocol.MASQUE
+                transport = AetherTransport.HTTP3
+                scan = AetherScanMode.BALANCED
+                carrier = CarrierPath.PURE
+                fragment = false
+                noize = "light"
+                reason = "Metered cellular link has adequate estimated bandwidth; keep the Aether path lightweight."
             }
             access == Access.WIFI || access == Access.ETHERNET -> {
                 protocol = AetherProtocol.WG
                 transport = AetherTransport.HTTP3
-                scanMode = AetherScanMode.BALANCED
+                scan = AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
-                preferIranian = false
                 fragment = false
                 noize = null
                 reason = if (access == Access.WIFI) {
-                    "شبکه Wi‑Fi فعال است؛ اتر خالص (WireGuard) با اسکن خودکار پیشنهاد می‌شود."
+                    "Wi-Fi looks healthy; use standalone Aether with WireGuard/HTTP3."
                 } else {
-                    "شبکه Ethernet فعال است؛ اتر خالص (WireGuard) پیشنهاد می‌شود."
+                    "Ethernet looks healthy; use standalone Aether with WireGuard/HTTP3."
                 }
-            }
-            access == Access.OFFLINE -> {
-                return offline()
             }
             else -> {
                 protocol = AetherProtocol.WG
                 transport = AetherTransport.HTTP3
-                scanMode = AetherScanMode.BALANCED
+                scan = AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
-                preferIranian = false
                 fragment = false
                 noize = null
-                reason = "نوع شبکه مشخص نیست؛ تنظیم پیش‌فرض WireGuard انتخاب شد."
+                reason = "Network type or quality is unknown; use the conservative standalone Aether path."
             }
         }
 
         return Assessment(
             access = access,
             metered = metered,
-            downstreamKbps = downstreamKbps,
-            upstreamKbps = upstreamKbps,
+            downstreamKbps = downstreamKbps.coerceAtLeast(0),
+            upstreamKbps = upstreamKbps.coerceAtLeast(0),
             recommendedProtocol = protocol,
             recommendedTransport = transport,
-            recommendedScanMode = scanMode,
+            recommendedScanMode = scan,
             recommendedCarrier = carrier,
-            preferIranianSni = preferIranian,
+            preferIranianSni = preferIranian && carrier != CarrierPath.PURE,
             enableFragment = fragment,
             obfuscation = noize,
             reason = reason,
+            hasInternet = hasInternet,
+            internetValidated = internetValidated,
+            captivePortal = captivePortal,
+            roaming = roaming,
         )
     }
 
-    /** Backward-compatible thin wrapper used by older tests. */
+    /** Backward-compatible wrapper used by earlier tests and callers. */
     internal fun recommend(
         access: Access,
         metered: Boolean,
@@ -313,6 +462,8 @@ object AetherSmartAdvisor {
         preferIranianSni = false,
         enableFragment = false,
         obfuscation = null,
-        reason = "شبکه فعالی در دسترس نیست؛ پس از اتصال شبکه دوباره ارزیابی کنید.",
+        reason = "No active underlying network is available; Aether Smart will use its safe default and re-evaluate when a network appears.",
+        hasInternet = false,
+        internetValidated = false,
     )
 }

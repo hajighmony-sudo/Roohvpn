@@ -204,6 +204,67 @@ class AetherSmartAdvisorTest {
         assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(sni))
     }
 
+
+    @Test
+    fun slowMeteredWifiCanSelectAetherInternalTor() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = true,
+            downstreamKbps = 900,
+            upstreamKbps = 250,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.TOR, assessment.recommendedCarrier)
+        val profile = AetherSmartAdvisor.profileFor(assessment)
+        assertEquals(AetherTor.INSIDE, profile.tor)
+        assertEquals(AetherPsiphon.OFF, profile.psiphon)
+        assertEquals(AetherProtocol.MASQUE, profile.protocol)
+        assertEquals(AetherTransport.HTTP2, profile.transport)
+    }
+
+    @Test
+    fun torUnavailableFallsBackToInternalPsiphonWhenPresent() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = true,
+            downstreamKbps = 800,
+            upstreamKbps = 300,
+        )
+        val resolved = AetherSmartAdvisor.resolveAvailableCarrier(
+            assessment,
+            psiphonAvailable = true,
+            torAvailable = false,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, resolved.recommendedCarrier)
+    }
+
+    @Test
+    fun captivePortalDoesNotPretendTorCanReplaceNetworkSignIn() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = true,
+            downstreamKbps = 700,
+            upstreamKbps = 200,
+            hasInternet = true,
+            internetValidated = false,
+            captivePortal = true,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
+        assertEquals(AetherProtocol.WG, assessment.recommendedProtocol)
+    }
+
+    @Test
+    fun strategyComparisonIgnoresOnlyNonStrategyBandwidthChanges() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 50_000,
+            upstreamKbps = 10_000,
+        )
+        val profile = AetherSmartAdvisor.profileFor(assessment)
+        assertFalse(AetherSmartAdvisor.requiresReconfigure(profile, profile.copy(remark = "same strategy")))
+        assertTrue(AetherSmartAdvisor.requiresReconfigure(profile, profile.copy(protocol = AetherProtocol.MASQUE)))
+    }
+
     @Test
     fun sniPoolCanStayUnsetOnCleanWifi() {
         val sni = AetherSmartSniPool.preferredSni(

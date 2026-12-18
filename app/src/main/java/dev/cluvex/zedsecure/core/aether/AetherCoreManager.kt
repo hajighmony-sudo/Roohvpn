@@ -59,6 +59,8 @@ object AetherCoreManager {
 
     fun isSupported(context: Context): Boolean = findBinary(context)?.canExecute() == true
     fun isPsiphonSupported(context: Context): Boolean = helper(context, PSIPHON_BINARY).canExecute()
+    /** Aether includes its own Arti Tor runtime; Lyrebird only adds optional pluggable transports. */
+    fun isTorSupported(context: Context): Boolean = isSupported(context)
     fun isTorTransportSupported(context: Context): Boolean = helper(context, LYREBIRD_BINARY).canExecute()
 
     /**
@@ -550,9 +552,10 @@ object AetherCoreManager {
                 "$PSIPHON_BINARY is required for Aether's internal Psiphon mode"
             }
         }
-        if (wantsTor) {
+        val torRequiresPluggableTransport = arguments.contains("--tor-bridges") || !torBridgeLines.isNullOrBlank()
+        if (wantsTor && torRequiresPluggableTransport) {
             check(helper(context, LYREBIRD_BINARY).let { it.isFile && it.canExecute() }) {
-                "$LYREBIRD_BINARY is required for Aether's Tor pluggable transports"
+                "$LYREBIRD_BINARY is required for the selected Aether Tor bridge transport"
             }
         }
         // The child Aether process does not inherit VpnService.protect() automatically.

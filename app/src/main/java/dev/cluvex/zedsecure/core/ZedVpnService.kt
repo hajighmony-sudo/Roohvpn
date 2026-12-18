@@ -112,6 +112,11 @@ class ZedVpnService : VpnService() {
     private var networkTypeJob: Job? = null
     @Volatile private var builtNetworkType: String? = null
     @Volatile private var swappingCore = false
+    @Volatile private var aetherSmartSession = false
+    @Volatile private var activeAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
+    private val smartAttemptedCarriers = java.util.Collections.synchronizedSet(
+        mutableSetOf<dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.CarrierPath>(),
+    )
 
     private val startLock = kotlinx.coroutines.sync.Mutex()
 
@@ -853,40 +858,161 @@ class ZedVpnService : VpnService() {
             return
         }
 
+        aetherSmartSession = engineName.equals("Aether Smart", ignoreCase = true)
+        activeAetherSmartProfile = profile.takeIf { aetherSmartSession }
+        smartAttemptedCarriers.clear()
+        if (aetherSmartSession) {
+            smartAttemptedCarriers.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(profile))
+            val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(this)
+            LogBus.append("I/Aether Smart: " +
+                dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(profile, assessment))
+        }
+
         val established = java.util.concurrent.atomic.AtomicBoolean(false)
         val readyPort = java.util.concurrent.atomic.AtomicInteger(socksPort)
-        val controller = AetherController(
+        lateinit var controller: AetherController
+        controller = AetherController(
             context = this,
             profile = profile,
             onSocksPort = { readyPort.set(it) },
             onEstablished = establishedCallback@{
+                val port = readyPort.get()
                 if (established.compareAndSet(false, true)) {
-                    val port = readyPort.get()
                     LogBus.append("I/Aether: core ready; attaching SOCKS listener 127.0.0.1:$port to Android TUN")
                     if (!bridge(descriptor, port, tunMtu, pipeline = true)) return@establishedCallback
                     if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
-                        VpnManager.onError("Aether SOCKS listener is up but the tunnel did not pass the connectivity check")
+                        val reason = "Aether SOCKS listener is up but the tunnel did not pass the connectivity check"
+                        if (aetherSmartSession && tryAetherSmartFallback(controller, profile, reason)) {
+                            return@establishedCallback
+                        }
+                        VpnManager.onError(reason)
                         stopEverything()
                         return@establishedCallback
                     }
                     VpnManager.activeSocksPort = port
                     finishConnected()
+                    if (aetherSmartSession) {
+                        val selected = activeAetherSmartProfile ?: profile
+                        val caps = underlyingNetwork?.let {
+                            getSystemService(android.net.ConnectivityManager::class.java)?.getNetworkCapabilities(it)
+                        }
+                        val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
+                        VpnManager.updateAetherRuntime(
+                            "running",
+                            listenPort = port,
+                            detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment),
+                        )
+                    }
+                } else if (aetherSmartSession) {
+                    if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
+                        val failed = activeAetherSmartProfile ?: controller.profile
+                        val reason = "Aether Smart changed route but the new path failed its connectivity check"
+                        if (!tryAetherSmartFallback(controller, failed, reason)) onTunnelFailed(reason)
+                        return@establishedCallback
+                    }
+                    val selected = activeAetherSmartProfile ?: controller.profile
+                    remark = selected.remark
+                    VpnManager.onConnected(remark)
+                    val caps = underlyingNetwork?.let {
+                        getSystemService(android.net.ConnectivityManager::class.java)?.getNetworkCapabilities(it)
+                    }
+                    val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
+                    VpnManager.updateAetherRuntime(
+                        "running",
+                        listenPort = port,
+                        detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment),
+                    )
+                    LogBus.append("I/Aether Smart: new internal route is ready: " + selected.remark)
+                    if (connected) notify(connectedNotification(lastDownBps, lastUpBps, lastTotalDown, lastTotalUp))
                 }
             },
             onStopped = { reason ->
                 if (!reason.isNullOrBlank() && !userStop) {
                     LogBus.append("E/Aether: $reason")
-                    onTunnelFailed(reason)
+                    val failed = activeAetherSmartProfile
+                    val recovered = aetherSmartSession && failed != null &&
+                        tryAetherSmartFallback(controller, failed, reason)
+                    if (!recovered) onTunnelFailed(reason)
                 }
             },
         )
         aether = controller
         LogBus.append("I/Aether: starting independent Aether runtime on $socksPort")
         if (!controller.start()) {
+            val reason = "Could not start Aether core"
+            if (aetherSmartSession && tryAetherSmartFallback(controller, profile, reason)) return
             if (!VpnManager.status.value.state.let { it == dev.cluvex.zedsecure.domain.model.ConnectionState.Error }) {
-                VpnManager.onError("Could not start Aether core")
+                VpnManager.onError(reason)
             }
             stopEverything()
+        }
+    }
+
+    private fun tryAetherSmartFallback(
+        controller: AetherController,
+        failedProfile: dev.cluvex.zedsecure.core.aether.AetherProfile,
+        failureReason: String,
+    ): Boolean {
+        if (!aetherSmartSession || userStop || controller !== aether) return false
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = underlyingNetwork?.let { cm?.getNetworkCapabilities(it) }
+            ?: cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(
+            context = this,
+            failed = failedProfile,
+            capabilities = caps,
+        )
+        for (candidate in candidates) {
+            val carrier = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(candidate)
+            if (!smartAttemptedCarriers.add(carrier)) continue
+            LogBus.append("W/Aether Smart: " + failureReason + "; trying " + candidate.remark)
+            activeAetherSmartProfile = candidate
+            remark = candidate.remark
+            VpnManager.updateAetherRuntime(
+                "reconnecting",
+                listenPort = candidate.listenPort,
+                detail = "Aether Smart fallback: " + candidate.remark,
+            )
+            if (connected) VpnManager.onConnected(remark)
+            if (controller.reconfigure(candidate)) return true
+        }
+        return false
+    }
+
+    private fun scheduleAetherSmartAdaptation(network: android.net.Network) {
+        underlyingJob?.cancel()
+        underlyingJob = scope.launch {
+            delay(NETWORK_SETTLE_MS)
+            val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return@launch
+            val caps = cm.getNetworkCapabilities(network) ?: return@launch
+            val current = activeAetherSmartProfile ?: return@launch
+            val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
+                context = this@ZedVpnService,
+                capabilities = caps,
+                listenPort = current.listenPort,
+            )
+            if (!dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.requiresReconfigure(current, next)) {
+                return@launch
+            }
+            if (!connected || killSwitchActive || reconnecting || userStop) return@launch
+            val controller = aether ?: return@launch
+            smartAttemptedCarriers.clear()
+            smartAttemptedCarriers.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(next))
+            LogBus.append(
+                "I/Aether Smart: physical network changed; " +
+                    "switching from " + current.remark + " to " + next.remark,
+            )
+            activeAetherSmartProfile = next
+            remark = next.remark
+            VpnManager.updateAetherRuntime(
+                "reconnecting",
+                listenPort = next.listenPort,
+                detail = "Aether Smart adapting to the new physical network: " + next.remark,
+            )
+            if (!controller.reconfigure(next)) {
+                val reason = "Aether Smart could not start the newly selected internal route"
+                if (!tryAetherSmartFallback(controller, next, reason)) onTunnelFailed(reason)
+            }
         }
     }
 
@@ -1088,13 +1214,20 @@ class ZedVpnService : VpnService() {
     }
 
     private fun watchUnderlyingNetwork() {
-        if (underlyingWatch != null || (kind != VpnManager.KIND_XRAY && kind != VpnManager.KIND_CROSS_CHAIN)) return
+        val smartAether = kind == VpnManager.KIND_AETHER && aetherSmartSession
+        if (underlyingWatch != null ||
+            (kind != VpnManager.KIND_XRAY && kind != VpnManager.KIND_CROSS_CHAIN && !smartAether)
+        ) return
         val rebuilds = kind == VpnManager.KIND_XRAY && SettingsRepository(this).settings.value.reconnectOnNetworkChange
         underlyingNetwork = null
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
                 val previous = underlyingNetwork
                 underlyingNetwork = network
+                if (smartAether) {
+                    scheduleAetherSmartAdaptation(network)
+                    return
+                }
                 if (previous == null || previous == network) return
                 underlyingJob?.cancel()
                 underlyingJob = scope.launch {
@@ -1102,6 +1235,19 @@ class ZedVpnService : VpnService() {
                     while (swappingCore) delay(SWAP_POLL_MS)
                     if (rebuilds && !autoSelectSession) rebuildForNetworkChange() else moveSingBoxServers()
                 }
+            }
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                capabilities: android.net.NetworkCapabilities,
+            ) {
+                if (!smartAether) return
+                underlyingNetwork = network
+                scheduleAetherSmartAdaptation(network)
+            }
+
+            override fun onLost(network: android.net.Network) {
+                if (underlyingNetwork == network) underlyingNetwork = null
             }
         }
         UnderlyingNetwork.watch(this, callback)
@@ -1593,6 +1739,9 @@ class ZedVpnService : VpnService() {
         stopAutoSelectSession()
         psiphon?.stop(); psiphon = null
         aether?.stop(); aether = null
+        aetherSmartSession = false
+        activeAetherSmartProfile = null
+        smartAttemptedCarriers.clear()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
         tor?.stop(); tor = null
