@@ -124,10 +124,32 @@ class ConfigRepository(private val store: KeyValueStore) {
             throw IllegalArgumentException("no usable ssh:// config found")
         }
 
-        val aetherLines = trimmed.lineSequence().map(String::trim).filter(AetherShareLink::isAetherLink).toList()
+        val textLines = trimmed.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        val aetherLines = textLines.filter(AetherShareLink::isAetherLink)
         if (aetherLines.isNotEmpty()) {
-            aetherLines.forEach { addAether(it) }
-            return@runCatching aetherLines.size
+            var aetherAdded = 0
+            var aetherDuplicates = 0
+            aetherLines.forEach { link ->
+                val duplicate = _profiles.value.any {
+                    it.subscriptionId == subscriptionId && it.rawPayload() == link
+                }
+                if (duplicate) {
+                    aetherDuplicates++
+                } else {
+                    addAether(link, subscriptionId = subscriptionId)
+                    aetherAdded++
+                }
+            }
+            val otherLines = textLines.filterNot(AetherShareLink::isAetherLink)
+            val previousDuplicateCount = lastImportDuplicates
+            val otherAdded = if (otherLines.isEmpty()) 0 else {
+                importText(otherLines.joinToString("\\n"), subscriptionId).getOrElse {
+                    if (aetherAdded == 0) throw it else 0
+                }
+            }
+            lastImportDuplicates += aetherDuplicates
+            if (otherLines.isEmpty()) lastImportDuplicates = previousDuplicateCount + aetherDuplicates
+            return@runCatching aetherAdded + otherAdded
         }
 
         if (ZedLink.isZedLink(trimmed)) return@runCatching importZedLink(trimmed)
@@ -455,7 +477,12 @@ class ConfigRepository(private val store: KeyValueStore) {
             bytesUp = existing.bytesUp,
         )
 
-    fun addAether(link: String, id: String? = null, name: String? = null): VpnProfile {
+    fun addAether(
+        link: String,
+        id: String? = null,
+        name: String? = null,
+        subscriptionId: String = "",
+    ): VpnProfile {
         val existing = id?.let { profile(it) }
         val built = VpnProfile.fromAether(
             link = link,
@@ -463,7 +490,7 @@ class ConfigRepository(private val store: KeyValueStore) {
             addedAt = existing?.addedAt ?: currentTimeMillis(),
             name = name,
         )
-        val saved = if (existing == null) built else built.copy(
+        val saved = if (existing == null) built.copy(subscriptionId = subscriptionId) else built.copy(
             subscriptionId = existing.subscriptionId,
             lastPingMs = existing.lastPingMs,
             countryCode = existing.countryCode,
