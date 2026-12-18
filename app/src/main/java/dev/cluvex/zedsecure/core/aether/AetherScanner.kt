@@ -26,7 +26,7 @@ object AetherScanner {
     ): AetherScanResult? {
         var movedSni: String? = null
         var pending: AetherScanResult? = null
-        val exitRuled = !profile.exitCountry.isNullOrBlank() || !profile.handshakeVia.isNullOrBlank()
+        val exitRuled = !profile.exitCountry.isNullOrBlank()
         return AetherCoreManager.runUntil(
             context = context,
             arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = 0),
