@@ -312,7 +312,7 @@
     <string name="about_section_engines_body_title">موتورهای موجود</string>
     <string name="about_section_engines_body">برنامه موتور‌ها و روش‌هایی مانند Xray، ‏sing-box، اتر در اندروید، سایفون، تور، تونل‌های DNS، ‏OpenConnect، ‏IKEv2 و SSH را یکپارچه می‌کند. هر پروفایل با موتور سازگار اجرا می‌شود؛ پروتکل‌های قابل استفاده و دسترسی به آن‌ها بر اساس سیستم‌عامل و نسخه متفاوت است.</string>
     <string name="about_version">نسخه %1$s</string>
-    <string name="about_built_on">ساخته شده بر پایهٔ هسته‌های Xray و sing-box، همراه با Psiphon، Tor، Snowflake، obfs4، Conjure، DNSTT، VayDNS، MasterDNS، AmneziaWG، OpenVPN، OpenConnect و IKEv2.</string>
+    <string name="about_built_on">بر پایهٔ Xray و sing-box، همراه با اتر در اندروید، سایفون، تور، تونل‌های DNS، ‏OpenConnect، ‏IKEv2 و SSH.</string>
     <string name="routing_title">مسیریابی</string>
     <string name="routing_subtitle">انتخاب کنید کدام ترافیک از تانل عبور کند</string>
     <string name="routing_geo_missing_title">فایل‌های geo نیستند</string>
