@@ -63,8 +63,8 @@ jobs:
           src=app/build/outputs/bundle/release/app-release.aab
           [ -f "$src" ] || { echo "::error::$src was not built"; exit 1; }
           mkdir -p dist
-          cp "$src" "dist/ZedSecure-$V.aab"
-          unzip -l "dist/ZedSecure-$V.aab" | awk '/base\/lib\//{print $4}' | sort > libs.txt
+          cp "$src" "dist/ROOHVPN-$V.aab"
+          unzip -l "dist/ROOHVPN-$V.aab" | awk '/base\/lib\//{print $4}' | sort > libs.txt
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             for lib in libgojni libtor libobfs4proxy libconjure libsnowflake libsnispoof libhev-socks5-tunnel libopenconnect libzeptun libzeptun-jni; do
               grep -qx "base/lib/$abi/$lib.so" libs.txt || { echo "::error::$abi/$lib.so is not in the bundle"; exit 1; }
@@ -76,8 +76,8 @@ jobs:
             done
           done
           echo "$(wc -l < libs.txt) native libraries in the bundle"
-          "$JAVA_HOME/bin/jarsigner" -verify "dist/ZedSecure-$V.aab" | tail -1
-          ( cd dist && sha256sum ZedSecure-*.aab > SHA256SUMS-aab.txt )
+          "$JAVA_HOME/bin/jarsigner" -verify "dist/ROOHVPN-$V.aab" | tail -1
+          ( cd dist && sha256sum ROOHVPN-*.aab > SHA256SUMS-aab.txt )
           ls -l dist
 
       - name: Forget the key
