@@ -20,9 +20,9 @@ if [[ ! -f "$ROOT/aether/aether/Cargo.toml" ]]; then
 fi
 
 export NDK_HOME
-"$ROOT/compile-aether.sh"
-"$ROOT/compile-psiphon.sh"
-"$ROOT/compile-pt.sh"
+bash "$ROOT/compile-aether.sh"
+bash "$ROOT/compile-psiphon.sh"
+bash "$ROOT/compile-pt.sh"
 
 SOURCE="$ROOT/libs-aether"
 DEST="$ROOT/app/src/main/jniLibs"
