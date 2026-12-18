@@ -22,7 +22,7 @@ object AetherRouteSelector {
         for (candidate in candidates.distinctBy { it.endpoint to it.innerHop }) {
             val candidateProfile = profile.copy(
                 endpoint = candidate.endpoint.toString(),
-                innerEndpoint = candidate.innerHop?.toString(),
+                innerEndpoint = candidate.innerHop?.toString() ?: profile.innerEndpoint,
                 masqueSni = candidate.masqueSni ?: profile.masqueSni,
             )
             val latency = AetherDelayTester.measure(
