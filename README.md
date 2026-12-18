@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="240" alt="RØØH VPN app icon — silver RN monogram, security shield and orbital ring on a black background">
+  <img src="docs/assets/icon.webp" width="240" alt="RØØH VPN app icon — silver RN monogram, security shield and orbital ring on a black background">
 </p>
 
 <h1 align="center">RØØH VPN</h1>
