@@ -67,8 +67,7 @@ The RØØH VPN mark combines a silver **RN** monogram, a protective shield, a lo
 
 ## Download
 
-**Android:** get
-APK for your device from [Releases](https://github.com/hajighmony-sudo/Roohvpn/releases/latest)
+**Android:** get the APK for your device from [Releases](https://github.com/hajighmony-sudo/Roohvpn/releases/latest)
 (`arm64-v8a` for almost every phone, `armeabi-v7a` for older ones, `x86` and `x86_64` for Intel tablets,
 Chromebooks and emulators).
 
