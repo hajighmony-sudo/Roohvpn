@@ -141,6 +141,13 @@ class AetherPortTest {
     }
 
     @Test
+    fun automaticIpSelectionSurvivesAetherLinkImport() {
+        val parsed = AetherLinkParser.parse("aether://?protocol=masque&ip=auto")
+        assertEquals(AetherIpVersion.AUTO, parsed?.ipVersion)
+        assertTrue(AetherCoreManager.buildArguments(parsed!!).containsAll(listOf("--ip", "both")))
+    }
+
+    @Test
     fun androidAetherAbiMatrixIsExplicit() {
         assertTrue(AetherCoreManager.isAbiSupported("arm64-v8a"))
         assertTrue(AetherCoreManager.isAbiSupported("armeabi-v7a"))
