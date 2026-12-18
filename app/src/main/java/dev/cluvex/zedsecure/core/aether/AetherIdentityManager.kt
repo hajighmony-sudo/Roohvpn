@@ -130,6 +130,7 @@ object AetherIdentityManager {
             arguments = registrationArguments,
             timeoutMs = if (throughCarrier) 10 * 60_000L else 4 * 60_000L,
             keysDir = renewal,
+            torBridgeLines = profile?.torBridgeLines?.takeIf { profile.torBridges == "own" },
             onOutput = onOutput,
             match = { line -> if (registeredLine.containsMatchIn(line)) true else null },
         ) == true
