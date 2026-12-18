@@ -141,6 +141,26 @@ class AetherPortTest {
     }
 
     @Test
+    fun routingRulesArePreservedInShareLinksAndPassedToTheNativeCore() {
+        val original = AetherProfile(
+            routeBlock = "ads.example\nkeyword:tracker",
+            routeDirect = "private\n10.0.0.0/8, full:intranet.example",
+        )
+
+        val link = AetherLinkParser.toShareLink(original)
+        val parsed = AetherLinkParser.parse(link)
+
+        assertEquals(original.routeBlock, parsed?.routeBlock)
+        assertEquals(original.routeDirect, parsed?.routeDirect)
+
+        val arguments = AetherCoreManager.buildArguments(parsed!!)
+        assertTrue(arguments.containsAll(listOf(
+            "--route-block", original.routeBlock,
+            "--route-direct", original.routeDirect,
+        )))
+    }
+
+    @Test
     fun automaticIpSelectionSurvivesAetherLinkImport() {
         val parsed = AetherLinkParser.parse("aether://?protocol=masque&ip=auto")
         assertEquals(AetherIpVersion.AUTO, parsed?.ipVersion)
