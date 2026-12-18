@@ -232,9 +232,11 @@ fun AetherEditorSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Fragmentation", modifier = Modifier.weight(1f))
-                    Switch(checked = fragment, onCheckedChange = { fragment = it })
+                if (transport == "h2") {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Fragmentation", modifier = Modifier.weight(1f))
+                        Switch(checked = fragment, onCheckedChange = { fragment = it })
+                    }
                 }
                 if (fragment && transport == "h2") {
                     OutlinedTextField(
