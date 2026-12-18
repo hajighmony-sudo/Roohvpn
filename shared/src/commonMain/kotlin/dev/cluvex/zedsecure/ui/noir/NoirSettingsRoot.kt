@@ -358,12 +358,6 @@ internal fun NoirSettingsRoot(
             SettingsArts.Appearance,
             listOf(stringResource(Res.string.noir_settings_customize_sub)),
         ) { onCustomize() },
-        NoirSettingsEntry(
-            stringResource(Res.string.support_title),
-            null,
-            SettingsArts.Support,
-            listOf(stringResource(Res.string.support_subtitle)),
-        ) { onOpen(SettingsPage.Support) },
     )
     Column(
         modifier
@@ -398,16 +392,6 @@ internal fun NoirSettingsRoot(
                     stringResource(Res.string.noir_settings_customize_sub),
                     SettingsArts.Appearance,
                 ) { onCustomize() }
-            }
-            NoirSettingsGroup(
-                title = null,
-                modifier = Modifier.tourTargetInPage(TourTargets.SETTINGS_SUPPORT).noirSettingsRise(2),
-            ) {
-                NoirSettingsBannerRow(
-                    stringResource(Res.string.support_title),
-                    stringResource(Res.string.support_subtitle),
-                    SettingsArts.Support,
-                ) { onOpen(SettingsPage.Support) }
             }
             sections.forEachIndexed { i, section ->
                 val rise = Modifier.tourTargetInPage(section.tour).noirSettingsRise(i + 3)
