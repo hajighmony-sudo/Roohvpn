@@ -68,12 +68,12 @@ jobs:
           set -e
           V='${{ steps.v.outputs.name }}'
           mkdir -p dist
-          cp desktop/build/compose/binaries/main/deb/*.deb "dist/ZedSecure-$V-${{ matrix.deb }}.deb"
-          cp desktop/build/compose/binaries/main/rpm/*.rpm "dist/ZedSecure-$V-${{ matrix.arch }}.rpm"
+          cp desktop/build/compose/binaries/main/deb/*.deb "dist/ROOHVPN-$V-${{ matrix.deb }}.deb"
+          cp desktop/build/compose/binaries/main/rpm/*.rpm "dist/ROOHVPN-$V-${{ matrix.arch }}.rpm"
 
           APP=$(ls -d desktop/build/compose/binaries/main/app/*/ | head -1)
 
-          tar -C "$(dirname "$APP")" -czf "dist/ZedSecure-$V-linux-${{ matrix.arch }}.tar.gz" "$(basename "$APP")"
+          tar -C "$(dirname "$APP")" -czf "dist/ROOHVPN-$V-linux-${{ matrix.arch }}.tar.gz" "$(basename "$APP")"
 
           rm -rf AppDir && mkdir -p AppDir/usr
           cp -a "$APP." AppDir/usr/
@@ -82,10 +82,10 @@ jobs:
           cat > AppDir/zedsecure.desktop <<EOF
           [Desktop Entry]
           Type=Application
-          Name=ZedSecure
+          Name=RØØH VPN
           Exec=$(basename "$BIN")
           Icon=zedsecure
-          StartupWMClass=zedsecure-ZedSecure
+          StartupWMClass=roohvpn
           Categories=Network;
           Terminal=false
           EOF
@@ -95,24 +95,24 @@ jobs:
           exec "\$HERE/usr/bin/$(basename "$BIN")" "\$@"
           EOF
           chmod +x AppDir/AppRun
-          ARCH=${{ matrix.arch }} APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream AppDir "dist/ZedSecure-$V-${{ matrix.arch }}.AppImage"
+          ARCH=${{ matrix.arch }} APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream AppDir "dist/ROOHVPN-$V-${{ matrix.arch }}.AppImage"
 
-          ( cd dist && sha256sum ZedSecure-* > ${{ matrix.sums }} )
+          ( cd dist && sha256sum ROOHVPN-* > ${{ matrix.sums }} )
           ls -lh dist
 
       - name: The AppImage and the tarball start
         run: |
           set -e
           V='${{ steps.v.outputs.name }}'
-          got=$(APPIMAGE_EXTRACT_AND_RUN=1 "dist/ZedSecure-$V-${{ matrix.arch }}.AppImage" --version)
+          got=$(APPIMAGE_EXTRACT_AND_RUN=1 "dist/ROOHVPN-$V-${{ matrix.arch }}.AppImage" --version)
           echo "AppImage: $got"
-          [ "$got" = "ZedSecure $V" ]
+          [ "$got" = "RØØH VPN $V" ]
           rm -rf /tmp/zs-tar && mkdir -p /tmp/zs-tar
-          tar -xzf "dist/ZedSecure-$V-linux-${{ matrix.arch }}.tar.gz" -C /tmp/zs-tar
+          tar -xzf "dist/ROOHVPN-$V-linux-${{ matrix.arch }}.tar.gz" -C /tmp/zs-tar
           bin=$(find /tmp/zs-tar -path '*/bin/*' -type f -perm -u+x | head -1)
           got=$("$bin" --version)
           echo "tar.gz: $got"
-          [ "$got" = "ZedSecure $V" ]
+          [ "$got" = "RØØH VPN $V" ]
 
       - uses: actions/upload-artifact@v7
         with:
@@ -174,15 +174,15 @@ jobs:
           set -e
           V='${{ steps.v.outputs.name }}'
           mkdir -p dist
-          cp desktop/build/compose/binaries/main/msi/*.msi "dist/ZedSecure-$V-${{ matrix.arch }}.msi"
+          cp desktop/build/compose/binaries/main/msi/*.msi "dist/ROOHVPN-$V-${{ matrix.arch }}.msi"
           app=$(ls -d desktop/build/compose/binaries/main/app/*/ | head -1)
-          zip="dist/ZedSecure-$V-windows-${{ matrix.arch }}.zip"
+          zip="dist/ROOHVPN-$V-windows-${{ matrix.arch }}.zip"
           if command -v 7z >/dev/null 2>&1; then
             ( cd "$(dirname "$app")" && 7z a -tzip -mx=9 "$OLDPWD/$zip" "$(basename "$app")" >/dev/null )
           else
             jar --create --no-manifest --file "$zip" -C "$(dirname "$app")" "$(basename "$app")"
           fi
-          ( cd dist && sha256sum ZedSecure-* > ${{ matrix.sums }} )
+          ( cd dist && sha256sum ROOHVPN-* > ${{ matrix.sums }} )
           ls -l dist
 
       - uses: actions/upload-artifact@v7
@@ -236,8 +236,8 @@ jobs:
           set -e
           V='${{ steps.v.outputs.name }}'
           mkdir -p dist
-          cp desktop/build/compose/binaries/main/dmg/*.dmg "dist/ZedSecure-$V-macos-${{ matrix.arch }}.dmg"
-          ( cd dist && shasum -a 256 ZedSecure-* > "SHA256SUMS-macos-${{ matrix.arch }}.txt" )
+          cp desktop/build/compose/binaries/main/dmg/*.dmg "dist/ROOHVPN-$V-macos-${{ matrix.arch }}.dmg"
+          ( cd dist && shasum -a 256 ROOHVPN-* > "SHA256SUMS-macos-${{ matrix.arch }}.txt" )
           ls -l dist
 
       - uses: actions/upload-artifact@v7

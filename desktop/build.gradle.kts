@@ -93,8 +93,8 @@ compose.desktop {
             modules("java.net.http", "jdk.localedata")
             packageName = "ROOHVPN"
             packageVersion = zedVersion
-            description = "ROOHVPN VPN client"
-            vendor = "Cluvex Studio"
+            description = "RØØH VPN client"
+            vendor = "RØØH VPN"
             linux {
                 iconFile.set(project.file("icons/zedsecure.png"))
                 packageName = "roohvpn"

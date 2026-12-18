@@ -55,9 +55,9 @@ jobs:
           V='${{ needs.version.outputs.name }}'
           ls -l dist
           for f in "ROOHVPN-$V-arm64-v8a.apk" "ROOHVPN-$V-universal.apk" "ROOHVPN-$V-x86.apk" \
-                   "ZedSecure-$V-x86_64.msi" "ZedSecure-$V-arm64.msi" \
-                   "ZedSecure-$V-linux-x86_64.tar.gz" "ZedSecure-$V-linux-aarch64.tar.gz" \
-                   "ZedSecure-$V-macos-arm64.dmg" "ZedSecure-$V-macos-x86_64.dmg"; do
+                   "ROOHVPN-$V-x86_64.msi" "ROOHVPN-$V-arm64.msi" \
+                   "ROOHVPN-$V-linux-x86_64.tar.gz" "ROOHVPN-$V-linux-aarch64.tar.gz" \
+                   "ROOHVPN-$V-macos-arm64.dmg" "ROOHVPN-$V-macos-x86_64.dmg"; do
             [ -f "dist/$f" ] || { echo "::error::$f is missing"; exit 1; }
           done
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \

@@ -53,7 +53,7 @@ object WindowsUpdater {
             .any { path.startsWith(it) }
     }
 
-    private fun msiName(version: String) = "ZedSecure-$version-${if (arm64) "arm64" else "x86_64"}.msi"
+    private fun msiName(version: String) = "ROOHVPN-$version-${if (arm64) "arm64" else "x86_64"}.msi"
 
     private fun expectedHash(url: String, name: String): String {
         val lines = withProxyFallback { proxy ->
@@ -116,7 +116,7 @@ object WindowsUpdater {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "ZedSecure")
+            setRequestProperty("User-Agent", "RØØH VPN")
         }
 
     private fun sha256(file: File): String {
