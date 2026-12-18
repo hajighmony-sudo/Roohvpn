@@ -46,4 +46,42 @@ class AetherSmartAdvisorTest {
             assertEquals(AetherProtocol.WG, result.first)
         }
     }
+    @Test
+    fun smartProfileLeavesEndpointAndSniForValidatedNativeScan() {
+        val assessment = AetherSmartAdvisor.Assessment(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 8_000,
+            upstreamKbps = 1_000,
+            recommendedProtocol = AetherProtocol.MASQUE,
+            recommendedTransport = AetherTransport.HTTP3,
+            reason = "metered cellular",
+        )
+        val profile = AetherSmartAdvisor.profileFor(assessment, listenPort = 12000)
+        assertEquals("Aether Smart", profile.remark)
+        assertEquals(AetherProtocol.MASQUE, profile.protocol)
+        assertEquals(AetherTransport.HTTP3, profile.transport)
+        assertEquals(AetherScanMode.BALANCED, profile.scanMode)
+        assertEquals(AetherIpVersion.AUTO, profile.ipVersion)
+        assertEquals(12000, profile.listenPort)
+        assertEquals(null, profile.endpoint)
+        assertEquals(null, profile.masqueSni)
+        assertEquals(AetherTor.OFF, profile.tor)
+        assertEquals(AetherPsiphon.OFF, profile.psiphon)
+    }
+
+    @Test
+    fun smartProfileClampsInvalidLocalPort() {
+        val assessment = AetherSmartAdvisor.Assessment(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 50_000,
+            upstreamKbps = 10_000,
+            recommendedProtocol = AetherProtocol.WG,
+            recommendedTransport = AetherTransport.HTTP3,
+            reason = "wifi",
+        )
+        assertEquals(10819, AetherSmartAdvisor.profileFor(assessment, 80).listenPort)
+    }
+
 }
