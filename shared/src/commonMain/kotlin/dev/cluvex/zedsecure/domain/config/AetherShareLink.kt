@@ -85,6 +85,8 @@ object AetherShareLink {
         psiphonCdnSni: String = "",
         psiphonCdnSets: String = "",
         psiphonRegion: String = "",
+        routeBlock: String = "",
+        routeDirect: String = "",
     ): String {
         val params = mutableListOf<Pair<String, String>>()
         params += "protocol" to protocol
@@ -125,6 +127,8 @@ object AetherShareLink {
             psiphonCdnSets.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-sets" to it }
             psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-region" to it }
         }
+        routeBlock.trim().takeIf { it.isNotEmpty() }?.let { params += "route-block" to it }
+        routeDirect.trim().takeIf { it.isNotEmpty() }?.let { params += "route-direct" to it }
         val prefix = name.trim().takeIf { it.isNotEmpty() && it != "Aether" }
             ?.let { encode(it) + "@" }.orEmpty()
         return SCHEME + prefix + "?" + params.joinToString("&") { (key, value) ->
