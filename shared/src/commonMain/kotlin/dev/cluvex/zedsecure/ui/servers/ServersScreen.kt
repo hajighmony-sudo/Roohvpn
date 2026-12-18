@@ -2710,7 +2710,7 @@ private fun AddServerSheet(
     }
     if (dev.cluvex.zedsecure.ui.glass.Glass.active) {
         GlassAddServerSheet(
-            onDismiss, onPasteLink, onImportFile, onScanQr, onScanQrImage, onManual, onCustom, onPsiphon, onDnsTunnel,
+            onDismiss, onPasteLink, onImportFile, onScanQr, onScanQrImage, onManual, onCustom, onPsiphon, onAether, onDnsTunnel,
             onMasterDns, onOpenConnect, onIkev2, onTor, onSsh, onWarp, onSniSpoof, onProxyChain, onCrossChain, onSubscription,
         )
         return
