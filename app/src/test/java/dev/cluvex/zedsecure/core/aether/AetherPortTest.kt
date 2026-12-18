@@ -175,6 +175,9 @@ class AetherPortTest {
                 psiphonRegion = "DE",
             ),
         )
+        assertTrue(args.containsAll(listOf("--tor", "--psiphon")))
+        // Custom bridge lines are delivered through AETHER_TOR_BRIDGE_FILE, not CLI arguments.
+        assertFalse(args.contains("--tor-bridge"))
         assertTrue(args.containsAll(listOf(
             "--dns", "1.1.1.1,8.8.8.8",
             "--tls-groups", "X25519MLKEM768:X25519:P-256:P-384:P-521",
@@ -329,6 +332,13 @@ class AetherPortTest {
         val parsed = AetherLinkParser.parse(link)
         assertEquals(AetherEndpoint("2001:db8::1", 443), AetherEndpoint.parse(parsed?.endpoint))
         assertEquals("IPv6 & test", parsed?.remark)
+
+        val deepLink = dev.cluvex.zedsecure.domain.config.DeepLinkParser.parse(link)
+        assertTrue(deepLink is dev.cluvex.zedsecure.domain.config.DeepLinkRequest.ConfigText)
+        assertEquals(
+            link,
+            (deepLink as dev.cluvex.zedsecure.domain.config.DeepLinkRequest.ConfigText).text,
+        )
     }
 
 }
