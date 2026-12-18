@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="104" alt="ROOHVPN">
+  <img src="docs/assets/icon.png" width="240" alt="RØØH VPN app icon — silver RN monogram, security shield and orbital ring on a black background">
 </p>
 
-<h1 align="center">ROOHVPN</h1>
+<h1 align="center">RØØH VPN</h1>
 
 <p align="center">Every way through, in one app.</p>
 
 <p align="center">
-  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/github/v/release/CluvexStudio/ROOHVPN?style=flat-square&color=C7F24E&labelColor=15170B&label=release" alt="Latest release"></a>
-  <a href="https://play.google.com/store/apps/details?id=com.zedsecure.vpn"><img src="https://img.shields.io/badge/Google%20Play-install-C7F24E?style=flat-square&labelColor=15170B" alt="Google Play"></a>
+  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/github/v/release/hajighmony-sudo/Roohvpn?style=flat-square&color=C7F24E&labelColor=15170B&label=release" alt="Latest release"></a>
+  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/badge/Google%20Play-install-C7F24E?style=flat-square&labelColor=15170B" alt="Download releases"></a>
   <img src="https://img.shields.io/badge/Android%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-C7F24E?style=flat-square&labelColor=15170B" alt="Android, Linux, Windows, macOS">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-C7F24E?style=flat-square&labelColor=15170B" alt="AGPL-3.0"></a>
 </p>
@@ -17,7 +17,7 @@
 
 ## What is ROOHVPN?
 
-ROOHVPN is a VPN and proxy client for Android, Linux, Windows and macOS that ships with more than one
+RØØH VPN (ROOHVPN) is a multi-engine VPN and proxy client for Android, Linux, Windows and macOS that ships with more than one
 engine. When one route is blocked, the next one is already installed: Xray and sing-box for the
 usual protocols, Psiphon and Tor for when nothing else connects, DNS tunnels for networks that let
 little more than DNS through, and WireGuard, AmneziaWG, OpenConnect and IKEv2 for servers you
@@ -46,12 +46,23 @@ Android has all of them. Linux, Windows and macOS carry Xray, sing-box, the DNS 
 ## Features
 
 - Imports share links, subscriptions, Xray and sing-box JSON, `.ovpn`, Amnezia `vpn://` and QR codes
-- Auto-select keeps the tunnel on the fastest server and fails over on its own
+- Auto-select tests available servers, prefers the fastest reachable option and can fail over when a route stops working
+- **Aether Smart (Android):** evaluates coarse network properties exposed by Android (Wi-Fi/cellular/Ethernet, metered state and reported link bandwidth) and prepares an Aether profile with suggested protocol, transport, scan mode and optional Psiphon/Tor path
+- Aether profiles support independent settings, endpoint scanning and `aether://` share-link parsing/generation where implemented in this branch
+- A launcher identity built around the silver RØØH monogram, shield and orbital ring; Android adaptive-icon resources include a monochrome layer for supported themed-icon launchers
 - Chains in both directions, for example Xray over Tor or Tor over Xray
 - Per-app routing, a geoip/geosite rule editor, and SNI spoofing on rooted devices
 - Vault: share a config as a `.zsx` file that connects without showing it, with an optional password and expiry date
 - Speed test, MTU finder, DNS resolver scanner and a live log
 - Material 3 Expressive, light and dark, in English, Persian, Russian and Chinese
+
+### Aether Smart and privacy
+
+Aether Smart is a network-aware profile assistant, not a promise that every network will connect. It uses Android network capability information available to the app to choose a starting configuration. It does **not** read a phone number, IMSI, SIM serial, contacts, precise location or carrier-account credentials. The selected endpoint is left for the scanner to discover and validate. Actual reachability depends on the network, endpoint availability and the selected engine.
+
+### App icon and Android theming
+
+The RØØH VPN mark combines a silver **RN** monogram, a protective shield, a lock and an orbital ring. The launcher uses Android adaptive-icon layers so compatible launchers can apply their own icon mask. A monochrome layer is provided for supported themed-icon modes (Android 13+); the final appearance and tint are controlled by the launcher and device theme, so Samsung One UI, Xiaomi HyperOS and other launchers may render the same source artwork slightly differently.
 
 ## Download
 
