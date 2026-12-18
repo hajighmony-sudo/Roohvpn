@@ -230,6 +230,7 @@ data class VpnProfile(
         is ProfileSource.Psiphon -> ZedLink.build(name, src)
         is ProfileSource.DnsTunnel -> ZedLink.build(name, src)
         is ProfileSource.Tor -> ZedLink.build(name, src)
+        is ProfileSource.Aether -> src.link
         is ProfileSource.Ssh -> ZedLink.build(name, src)
 
         is ProfileSource.SniSpoof -> SniSpoofLink.build(src.settings, name)
