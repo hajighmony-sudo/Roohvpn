@@ -85,7 +85,6 @@ object AetherShareLink {
         psiphonCdnSni: String = "",
         psiphonCdnSets: String = "",
         psiphonRegion: String = "",
-        psiphonBundledList: Boolean = true,
     ): String {
         val params = mutableListOf<Pair<String, String>>()
         params += "protocol" to protocol
@@ -125,7 +124,6 @@ object AetherShareLink {
             psiphonCdnSni.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-sni" to it }
             psiphonCdnSets.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-sets" to it }
             psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-region" to it }
-            if (!psiphonBundledList) params += "psiphon-bundled-list" to "0"
         }
         val prefix = name.trim().takeIf { it.isNotEmpty() && it != "Aether" }
             ?.let { encode(it) + "@" }.orEmpty()
