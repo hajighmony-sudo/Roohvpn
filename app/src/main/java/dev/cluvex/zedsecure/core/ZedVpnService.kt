@@ -11,6 +11,8 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import dev.cluvex.zedsecure.core.AppLog as Log
 import dev.amirzr.flutter_v2ray_client.v2ray.core.HevTunCore
+import dev.cluvex.zedsecure.core.aether.AetherController
+import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.R
 import dev.cluvex.zedsecure.data.settings.SettingsRepository
 import dev.cluvex.zedsecure.domain.config.LocalPorts
@@ -57,6 +59,7 @@ class ZedVpnService : VpnService() {
     private var notifChip: dev.cluvex.zedsecure.domain.model.NotifChip =
         dev.cluvex.zedsecure.domain.model.NotifChip.Speed
     private var psiphon: PsiphonController? = null
+    private var aether: AetherController? = null
     private var dnsTunnel: DnsTunnelController? = null
     private var masterDns: MasterDnsController? = null
     private var tor: dev.cluvex.zedsecure.core.tor.TorController? = null
@@ -351,6 +354,7 @@ class ZedVpnService : VpnService() {
         VpnManager.setActiveKind(kind)
 
         when (kind) {
+            VpnManager.KIND_AETHER -> startAether(configJson, socksPort, descriptor, tunMtu)
             VpnManager.KIND_PSIPHON -> startPsiphon(configJson, descriptor, tunMtu)
             VpnManager.KIND_DNS_TUNNEL -> startDnsTunnel(configJson, descriptor, tunMtu, settings)
             VpnManager.KIND_MASTERDNS -> startMasterDns(configJson, descriptor, tunMtu, settings)
@@ -829,6 +833,63 @@ class ZedVpnService : VpnService() {
         autoSelectSession = false
     }
 
+    /**
+     * Aether owns its WARP tunnel and its own internal Psiphon/Arti processes. The app only
+     * attaches the Aether SOCKS listener to the Android TUN; standalone Psiphon/Tor controllers
+     * are not involved in this engine path.
+     */
+    private fun startAether(
+        configLink: String,
+        socksPort: Int,
+        descriptor: ParcelFileDescriptor,
+        tunMtu: Int,
+    ) {
+        val profile = runCatching { AetherLinkParser.parse(configLink) }
+            .getOrNull()
+            ?.copy(listenPort = socksPort)
+        if (profile == null) {
+            VpnManager.onError("Invalid Aether profile link")
+            stopEverything()
+            return
+        }
+
+        val established = java.util.concurrent.atomic.AtomicBoolean(false)
+        val readyPort = java.util.concurrent.atomic.AtomicInteger(socksPort)
+        val controller = AetherController(
+            context = this,
+            profile = profile,
+            onSocksPort = { readyPort.set(it) },
+            onEstablished = {
+                if (established.compareAndSet(false, true)) {
+                    val port = readyPort.get()
+                    LogBus.append("I/Aether: core ready; attaching SOCKS listener 127.0.0.1:$port to Android TUN")
+                    if (!bridge(descriptor, port, tunMtu, pipeline = true)) return@AetherController
+                    if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
+                        VpnManager.onError("Aether SOCKS listener is up but the tunnel did not pass the connectivity check")
+                        stopEverything()
+                        return@AetherController
+                    }
+                    VpnManager.activeSocksPort = port
+                    finishConnected()
+                }
+            },
+            onStopped = { reason ->
+                if (!reason.isNullOrBlank() && !userStop) {
+                    LogBus.append("E/Aether: $reason")
+                    onTunnelFailed(reason)
+                }
+            },
+        )
+        aether = controller
+        LogBus.append("I/Aether: starting independent Aether runtime on $socksPort")
+        if (!controller.start()) {
+            if (!VpnManager.status.value.state.let { it == dev.cluvex.zedsecure.domain.model.ConnectionState.Error }) {
+                VpnManager.onError("Could not start Aether core")
+            }
+            stopEverything()
+        }
+    }
+
     private fun startPsiphon(configJson: String, descriptor: ParcelFileDescriptor?, tunMtu: Int) {
         val socksPort = java.util.concurrent.atomic.AtomicInteger(0)
         val bridged = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -973,6 +1034,7 @@ class ZedVpnService : VpnService() {
 
     private fun protocolLabel(): String {
         val label = when (kind) {
+            VpnManager.KIND_AETHER -> "Aether"
             VpnManager.KIND_PSIPHON -> "Psiphon"
             VpnManager.KIND_DNS_TUNNEL -> "DNS"
             VpnManager.KIND_MASTERDNS -> "MasterDNS"
@@ -991,6 +1053,7 @@ class ZedVpnService : VpnService() {
     }
 
     private fun engineLabel(k: String?): String = when (k) {
+        VpnManager.KIND_AETHER -> "Aether"
         VpnManager.KIND_PSIPHON -> "Psiphon"
         VpnManager.KIND_DNS_TUNNEL -> "DNS"
         VpnManager.KIND_MASTERDNS -> "MasterDNS"
@@ -1529,6 +1592,7 @@ class ZedVpnService : VpnService() {
         stopUnderlyingWatch()
         stopAutoSelectSession()
         psiphon?.stop(); psiphon = null
+        aether?.stop(); aether = null
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
         tor?.stop(); tor = null
