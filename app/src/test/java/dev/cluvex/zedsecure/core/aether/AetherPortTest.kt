@@ -1,0 +1,126 @@
+package dev.cluvex.zedsecure.core.aether
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AetherPortTest {
+
+    @Test
+    fun scannerParsesAllNativeEndpointForms() {
+        val wg = AetherScanner.parse(
+            AetherProtocol.WG,
+            "selected WireGuard endpoint 162.159.192.1:2408",
+        )
+        assertEquals(AetherEndpoint("162.159.192.1", 2408), wg?.endpoint)
+
+        val masque = AetherScanner.parse(
+            AetherProtocol.MASQUE,
+            "selected MASQUE gateway 162.159.193.2:443",
+        )
+        assertEquals(AetherEndpoint("162.159.193.2", 443), masque?.endpoint)
+
+        val gool = AetherScanner.parse(
+            AetherProtocol.GOOL,
+            "using cloudflare edge 162.159.193.3:443 (outer) and 162.159.192.3:2408 (inner)",
+        )
+        assertEquals(AetherEndpoint("162.159.193.3", 443), gool?.endpoint)
+        assertEquals(AetherEndpoint("162.159.192.3", 2408), gool?.innerHop)
+
+        val mim = AetherScanner.parse(
+            AetherProtocol.MIM,
+            "masque-in-masque ready: 162.159.193.4:443 (outer) and 162.159.193.5:443 (inner)",
+        )
+        assertEquals(AetherEndpoint("162.159.193.4", 443), mim?.endpoint)
+        assertEquals(AetherEndpoint("162.159.193.5", 443), mim?.innerHop)
+
+        val wgOverMasque = AetherScanner.parse(
+            AetherProtocol.WG_OVER_MASQUE,
+            "gool ready: masque 162.159.193.6:443 carries wireguard 162.159.192.6:2408",
+        )
+        assertEquals(AetherEndpoint("162.159.193.6", 443), wgOverMasque?.endpoint)
+        assertEquals(AetherEndpoint("162.159.192.6", 2408), wgOverMasque?.innerHop)
+    }
+
+    @Test
+    fun classicGoolAndWireGuardOverMasqueUseDifferentCliModes() {
+        val classic = AetherCoreManager.buildArguments(
+            AetherProfile(protocol = AetherProtocol.GOOL, endpoint = null, innerEndpoint = null),
+        )
+        assertTrue(classic.containsAll(listOf("--protocol", "gool", "--gool-classic", "--wiw-scan")))
+        assertFalse(classic.contains("--gool-peer"))
+
+        val wgOverMasque = AetherCoreManager.buildArguments(
+            AetherProfile(
+                protocol = AetherProtocol.WG_OVER_MASQUE,
+                endpoint = "162.159.193.7:443",
+                innerEndpoint = "162.159.192.7:2408",
+            ),
+        )
+        assertTrue(wgOverMasque.containsAll(listOf("--protocol", "gool", "--peer", "162.159.193.7:443", "--gool-peer", "162.159.192.7:2408")))
+        assertFalse(wgOverMasque.contains("--gool-classic"))
+    }
+
+    @Test
+    fun inTunnelCarrierListenerIsTheAppFacingListener() {
+        val tor = AetherCoreManager.buildArguments(
+            AetherProfile(protocol = AetherProtocol.MASQUE, tor = AetherTor.INSIDE, listenPort = 12000),
+        )
+        assertTrue(tor.containsAll(listOf("--bind", "127.0.0.1:12001", "--tor-bind", "127.0.0.1:12000")))
+
+        val psiphon = AetherCoreManager.buildArguments(
+            AetherProfile(protocol = AetherProtocol.MASQUE, psiphon = AetherPsiphon.INSIDE, listenPort = 12010),
+        )
+        assertTrue(psiphon.containsAll(listOf("--bind", "127.0.0.1:12011", "--psiphon-bind", "127.0.0.1:12010")))
+    }
+
+    @Test
+    fun reverseCarrierRejectsUnsupportedWireGuardModes() {
+        val error = runCatching {
+            AetherCoreManager.buildArguments(
+                AetherProfile(protocol = AetherProtocol.WG, tor = AetherTor.REVERSE),
+            )
+        }.exceptionOrNull()
+        assertNotNull(error)
+    }
+
+    @Test
+    fun identityParserDoesNotReadPrivateKeyAsIdentity() {
+        val parsed = AetherIdentityManager.parseIdentity(
+            """
+            private_key = """
+            hidden-private-value
+            """
+            device_id = "device-123"
+            ipv4 = "172.16.0.2"
+            ipv6 = "2606:4700:110:8a4c::2"
+            """.trimIndent(),
+        )
+        assertEquals("device-123", parsed?.deviceId)
+        assertEquals("172.16.0.2", parsed?.ipv4)
+        assertEquals("2606:4700:110:8a4c::2", parsed?.ipv6)
+        assertNull(AetherIdentityManager.parseIdentity("private_key = \"secret\""))
+    }
+
+    @Test
+    fun shareLinksKeepTwoHopAndMasqueSniSettings() {
+        val original = AetherProfile(
+            protocol = AetherProtocol.WG_OVER_MASQUE,
+            endpoint = "162.159.193.8:443",
+            innerEndpoint = "162.159.192.8:2408",
+            masqueSni = "www.cloudflare.com",
+            tor = AetherTor.INSIDE,
+            psiphon = AetherPsiphon.REVERSE,
+        )
+        val parsed = AetherLinkParser.parse(AetherLinkParser.toShareLink(original))
+        assertEquals(original.protocol, parsed?.protocol)
+        assertEquals(original.endpoint, parsed?.endpoint)
+        assertEquals(original.innerEndpoint, parsed?.innerEndpoint)
+        assertEquals(original.masqueSni, parsed?.masqueSni)
+        assertEquals(original.tor, parsed?.tor)
+        assertEquals(original.psiphon, parsed?.psiphon)
+    }
+}
