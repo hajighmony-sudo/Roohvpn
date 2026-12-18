@@ -10,12 +10,12 @@ object DeepLinkParser {
     val SCHEMES: Set<String> = setOf(
         "zedsecure", "v2rayng", "hiddify", "sing-box", "clash", "clashmeta", "v2raytun", "streisand",
         "happ", "vless", "vmess", "trojan", "ss", "hysteria", "hysteria2", "hy2", "wireguard",
-        "wg", "awg", "socks", "socks5", "snispoof",
+        "wg", "awg", "socks", "socks5", "snispoof", "aether",
     )
 
     private val CONFIG_SCHEMES = setOf(
         "vless", "vmess", "trojan", "ss", "hysteria", "hysteria2", "hy2", "wireguard", "wg", "awg", "socks", "socks5",
-        "snispoof",
+        "snispoof", "aether",
     )
 
     private const val MAX_LENGTH = 64 * 1024
@@ -86,7 +86,8 @@ object DeepLinkParser {
 
     private fun configText(text: String): DeepLinkRequest? {
         val t = text.trim()
-        val readable = ConfigParser.isSupportedLink(t) && !t.startsWith("http", ignoreCase = true) ||
+        val readable = AetherShareLink.isAetherLink(t) ||
+            ConfigParser.isSupportedLink(t) && !t.startsWith("http", ignoreCase = true) ||
             SniSpoofLink.isSniSpoofLink(t) || ZedLink.isZedLink(t)
         return if (readable) DeepLinkRequest.ConfigText(t) else null
     }
@@ -163,6 +164,9 @@ data class DeepLinkPreview(
         }
 
         private fun configPreview(text: String): DeepLinkPreview {
+            AetherShareLink.inspect(text)?.let { aether ->
+                return DeepLinkPreview(aether.name.takeIf { it.isNotBlank() }, "Aether · ${aether.protocol.uppercase()} · ${aether.address}:${aether.port}")
+            }
             ZedLink.parse(text)?.let { payload ->
                 return DeepLinkPreview(payload.name.takeIf { it.isNotBlank() }, sourceLabel(payload.source))
             }
@@ -190,6 +194,7 @@ data class DeepLinkPreview(
             is ProfileSource.Psiphon -> "Psiphon"
             is ProfileSource.DnsTunnel -> if (source.settings.isVaydns) "VayDNS" else "DNSTT"
             is ProfileSource.Tor -> "Tor"
+            is ProfileSource.Aether -> "Aether"
             is ProfileSource.Ssh -> "SSH"
             is ProfileSource.MasterDns -> "MasterDNS"
             is ProfileSource.OpenConnect -> "OpenConnect"
