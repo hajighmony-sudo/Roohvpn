@@ -76,6 +76,7 @@ object AetherLinkParser {
         val obfuscation = params["obfs"] ?: params["obfuscation"]
         val fragment = params["fragment"]?.equals("true", true) == true || params["fragment"] == "1"
         val ech = params["ech"]?.equals("true", true) == true || params["ech"] == "1"
+        val innerEndpoint = params["inner-endpoint"] ?: params["inner"]
 
         // Endpoint can also come from query
         if (endpoint.isNullOrBlank()) {
@@ -99,6 +100,7 @@ object AetherLinkParser {
             obfuscation = obfuscation,
             fragment = fragment,
             ech = ech,
+            innerEndpoint = innerEndpoint,
         )
     }
 
@@ -138,6 +140,9 @@ object AetherLinkParser {
 
         profile.endpoint?.takeIf { it.isNotBlank() }?.let {
             params += "endpoint=${encode(it)}"
+        }
+        profile.innerEndpoint?.takeIf { it.isNotBlank() }?.let {
+            params += "inner-endpoint=${encode(it)}"
         }
 
         val authority = buildString {
