@@ -1,14 +1,13 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
+import android.system.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 data class AetherIdentity(
     val deviceId: String,
@@ -68,44 +67,53 @@ object AetherIdentityManager {
 
     suspend fun status(context: Context, profile: AetherProfile): AetherIdentityStatus =
         withContext(Dispatchers.IO) {
-            settle(context)
+            check(settle(context)) { "Aether identity rotation could not be completed" }
             status(workDir(context), profile.protocol)
         }
 
     suspend fun files(context: Context): List<AetherIdentityFile> =
         withContext(Dispatchers.IO) {
-            settle(context)
+            check(settle(context)) { "Aether identity rotation could not be completed" }
             keyFiles.map { name -> AetherIdentityFile(name, read(File(workDir(context), name))) }
         }
 
     suspend fun missingFor(context: Context, profile: AetherProfile): List<String> =
         withContext(Dispatchers.IO) {
-            settle(context)
+            check(settle(context)) { "Aether identity rotation could not be completed" }
             filesFor(profile.protocol).filter { read(File(workDir(context), it)) == null }
         }
 
     suspend fun hasIdentity(context: Context, profile: AetherProfile): Boolean =
         missingFor(context, profile).isEmpty()
 
-    /**
-     * Ask Aether itself to register a fresh set of WARP identities. Existing identities remain
-     * untouched until every required TOML file has been produced and validated.
-     */
     suspend fun renewAll(
         context: Context,
+        onOutput: (String) -> Unit = {},
+    ): AetherIdentityRegistration? = renew(context, AetherKeyKind.ALL, onOutput)
+
+    /**
+     * Register only the requested WARP identity set. Existing keys stay in service until
+     * the replacement set is complete and has been validated.
+     */
+    suspend fun renew(
+        context: Context,
+        kind: AetherKeyKind,
         onOutput: (String) -> Unit = {},
     ): AetherIdentityRegistration? = lock.withLock {
         val work = workDir(context)
         val renewal = renewalDir(context)
-        withContext(Dispatchers.IO) {
-            settle(work, renewal)
+        val expected = filesFor(kind)
+
+        val prepared = withContext(Dispatchers.IO) {
+            if (!settle(work, renewal)) return@withContext false
             renewal.deleteRecursively()
             renewal.mkdirs()
         }
+        if (!prepared) return@withLock null
 
         val registered = AetherCoreManager.runUntil(
             context = context,
-            arguments = listOf("--register", "all", "--log-level", "info"),
+            arguments = listOf("--register", kind.nativeValue, "--log-level", "info"),
             timeoutMs = 4 * 60_000L,
             keysDir = renewal,
             onOutput = onOutput,
@@ -118,7 +126,7 @@ object AetherIdentityManager {
         }
 
         val complete = withContext(Dispatchers.IO) {
-            keyFiles.all { name -> read(File(renewal, name)) != null }
+            expected.all { name -> read(File(renewal, name)) != null }
         }
         if (!complete) {
             withContext(Dispatchers.IO) { renewal.deleteRecursively() }
@@ -126,18 +134,20 @@ object AetherIdentityManager {
         }
 
         val moved = withContext(Dispatchers.IO) {
+            // A registration may create dependent files too; only replace the set it was asked for.
+            (keyFiles - expected.toSet()).forEach { File(renewal, it).delete() }
             File(renewal, READY_MARK).writeText("ready")
             settle(work, renewal)
         }
         if (!moved) return@withLock null
 
         val result = withContext(Dispatchers.IO) {
-            keyFiles.map { name -> AetherIdentityFile(name, read(File(work, name))) }
+            expected.map { name -> AetherIdentityFile(name, read(File(work, name))) }
         }
         AetherIdentityRegistration(result, result.all { it.identity != null })
     }
 
-    /** Read the identity fields from a native Aether TOML file without exposing private keys. */
+    /** Read identity fields without exposing or logging private keys. */
     internal fun parseIdentity(text: String): AetherIdentity? {
         val values = mutableMapOf<String, String>()
         var insideMultiline = false
@@ -172,12 +182,24 @@ object AetherIdentityManager {
         AetherProtocol.MIM -> listOf(MASQUE_FILE, MASQUE_INNER_FILE)
     }
 
+    private fun filesFor(kind: AetherKeyKind): List<String> = when (kind) {
+        AetherKeyKind.ALL -> keyFiles
+        AetherKeyKind.WIREGUARD -> listOf(WIREGUARD_FILE)
+        AetherKeyKind.MASQUE -> listOf(MASQUE_FILE)
+        AetherKeyKind.GOOL -> listOf(WIREGUARD_FILE, WIREGUARD_INNER_FILE)
+        AetherKeyKind.MIM -> listOf(MASQUE_FILE, MASQUE_INNER_FILE)
+    }
+
     private fun read(file: File): AetherIdentity? = try {
         if (file.isFile) parseIdentity(file.readText()) else null
     } catch (_: IOException) {
         null
     }
 
+    /**
+     * The ready marker is written only after every requested file validates. Each replacement
+     * is then an atomic same-filesystem rename; an interrupted rotation is finished on next use.
+     */
     private fun settle(work: File, renewal: File): Boolean {
         if (!File(renewal, READY_MARK).isFile) return true
         if (!work.exists() && !work.mkdirs()) return false
@@ -186,17 +208,16 @@ object AetherIdentityManager {
             if (!source.isFile) continue
             val target = File(work, name)
             try {
-                Files.move(
-                    source.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
+                Os.rename(source.absolutePath, target.absolutePath)
             } catch (_: Exception) {
-                // Older Android filesystems may not support ATOMIC_MOVE; rename is still same-volume.
-                if (!source.renameTo(target)) {
-                    val copied = runCatching { source.copyTo(target, overwrite = true); source.delete() }.getOrDefault(false)
-                    if (!copied) return false
+                val staged = File(work, "$name.new")
+                try {
+                    source.copyTo(staged, overwrite = true)
+                    Os.rename(staged.absolutePath, target.absolutePath)
+                    source.delete()
+                } catch (_: Exception) {
+                    staged.delete()
+                    return false
                 }
             }
         }
