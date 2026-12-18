@@ -79,8 +79,8 @@ fun AetherEditorSheet(
     var transport by remember(initial) { mutableStateOf(parameter("transport", "h3")) }
     var tor by remember(initial) { mutableStateOf(parameter("tor", "off").let { if (it == "chain") "inside" else it }) }
     var psiphon by remember(initial) { mutableStateOf(parameter("psiphon", "off").let { if (it == "chain") "inside" else it }) }
-    var scan by remember(initial) { mutableStateOf(parameter("scan", "turbo")) }
-    var ip by remember(initial) { mutableStateOf(parameter("ip", "auto").let { if (it == "both") "auto" else it }) }
+    var scan by remember(initial) { mutableStateOf(parameter("scan", "balanced")) }
+    var ip by remember(initial) { mutableStateOf(parameter("ip", "v4").let { if (it == "both") "auto" else it }) }
     var endpoint by remember(initial) { mutableStateOf(info?.endpoint.orEmpty()) }
     var innerEndpoint by remember(initial) { mutableStateOf(parameter("inner-endpoint", parameter("inner"))) }
     var listenPort by remember(initial) { mutableStateOf(parameter("port", "10819")) }
