@@ -39,6 +39,7 @@ object AetherCoreManager {
     private val running = AtomicBoolean(false)
     private val processRef = AtomicReference<Process?>(null)
     private val readyDelivered = AtomicBoolean(false)
+    private val psiphonReady = AtomicBoolean(false)
     @Volatile private var outputThread: Thread? = null
     @Volatile private var readyThread: Thread? = null
 
@@ -56,72 +57,120 @@ object AetherCoreManager {
         profile: AetherProfile,
         scan: Boolean = false,
         listenPort: Int = profile.listenPort,
-    ): List<String> = buildList {
-        addAll(listOf("--protocol", profile.protocol.value))
-        if (profile.protocol.overMasque) {
-            add(if (profile.transport == AetherTransport.HTTP2) "--h2" else "--h3")
-        }
+    ): List<String> {
+        // A scan preserves only a carrier outside WARP. Carriers inside the tunnel do not help find
+        // the WARP endpoint; reverse carriers do, and therefore remain enabled.
+        val tor = profile.tor.takeUnless { scan && it != AetherTor.REVERSE } ?: AetherTor.OFF
+        val psiphon = profile.psiphon.takeUnless { scan && it != AetherPsiphon.REVERSE } ?: AetherPsiphon.OFF
+        val dialsPsiphon = psiphon == AetherPsiphon.INSIDE
+        val dialsTor = tor == AetherTor.INSIDE && !dialsPsiphon
 
-        when (profile.tor) {
-            AetherTor.OFF -> Unit
-            AetherTor.INSIDE -> add("--tor")
-            AetherTor.REVERSE -> add("--tor-reverse")
-            AetherTor.ONLY -> add("--tor-only")
+        // The app always dials the selected carrier listener at listenPort. The core's own listener
+        // moves up when Tor or Psiphon is the in-tunnel outbound, exactly as Aether's listener model expects.
+        var nextPort = listenPort + 1
+        val ownPort = if (dialsPsiphon || dialsTor) nextPort++ else listenPort
+        val torPort = when (tor) {
+            AetherTor.INSIDE -> if (dialsTor) listenPort else nextPort++
+            AetherTor.REVERSE -> nextPort++
+            AetherTor.OFF, AetherTor.ONLY -> null
         }
-        when (profile.psiphon) {
-            AetherPsiphon.OFF -> Unit
-            AetherPsiphon.INSIDE -> add("--psiphon")
-            AetherPsiphon.REVERSE -> add("--psiphon-reverse")
-            AetherPsiphon.ONLY -> add("--psiphon-only")
+        val psiphonPort = when (psiphon) {
+            AetherPsiphon.INSIDE -> if (dialsPsiphon) listenPort else nextPort++
+            AetherPsiphon.REVERSE -> 0
+            AetherPsiphon.OFF, AetherPsiphon.ONLY -> null
         }
+        val protocol = profile.protocol
+        val usesHttp2 = protocol.overMasque && (
+            profile.transport == AetherTransport.HTTP2 ||
+                tor == AetherTor.REVERSE ||
+                psiphon == AetherPsiphon.REVERSE
+            )
 
-        val ipMode = when (profile.ipVersion) {
-            AetherIpVersion.AUTO -> "both"
-            AetherIpVersion.V4 -> "v4"
-            AetherIpVersion.V6 -> "v6"
-        }
-        addAll(listOf("--ip", ipMode))
-        profile.endpoint?.trim()?.takeIf { it.isNotEmpty() }?.let { endpoint ->
-            when (profile.protocol) {
-                AetherProtocol.GOOL -> {
-                    addAll(listOf("--peer", endpoint))
+        return buildList {
+            addAll(listOf("--bind", "127.0.0.1:$ownPort"))
+
+            // Tor-only and Psiphon-only profiles do not start a WARP tunnel at all.
+            if (tor != AetherTor.ONLY && psiphon != AetherPsiphon.ONLY) {
+                addAll(listOf("--protocol", protocol.coreValue))
+                if (protocol == AetherProtocol.GOOL) add("--gool-classic")
+
+                addAll(listOf("--scan", profile.scanMode.value))
+                addAll(listOf("--ip", when (profile.ipVersion) {
+                    AetherIpVersion.AUTO -> "both"
+                    AetherIpVersion.V4 -> "v4"
+                    AetherIpVersion.V6 -> "v6"
+                }))
+
+                profile.exitCountry?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    addAll(listOf("--exit-loc", it))
                 }
-                AetherProtocol.MIM -> {
-                    val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }
-                    if (inner == null) addAll(listOf("--mim-outer", endpoint))
-                    else addAll(listOf("--mim-peers", "$endpoint,$inner"))
+                profile.masqueSni?.trim()?.takeIf { it.isNotEmpty() && protocol.overMasque }?.let {
+                    addAll(listOf("--masque-sni", it))
                 }
-                else -> addAll(listOf("--peer", endpoint))
-            }
-        }
-        profile.masqueSni?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            addAll(listOf("--masque-sni", it))
-        }
-        profile.exitCountry?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            addAll(listOf("--exit-loc", it))
-        }
-        profile.handshakeVia?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            addAll(listOf("--handshake-via", it))
-        }
-        profile.obfuscation?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            addAll(listOf("--noize", it))
-        }
-        if (profile.fragment) add("--fragment")
-        if (profile.ech) addAll(listOf("--ech", "auto"))
+                profile.handshakeVia?.trim()?.takeIf { it.isNotEmpty() && protocol.overMasque && !usesHttp2 }?.let {
+                    addAll(listOf("--handshake-via", it))
+                }
+                profile.obfuscation?.trim()?.takeIf {
+                    it.isNotEmpty() && it != "auto" && !usesHttp2
+                }?.let {
+                    addAll(listOf("--noize", it))
+                }
+                if (protocol.overMasque) add(if (usesHttp2) "--h2" else "--h3")
+                if (protocol.overMasque && usesHttp2 && profile.fragment) add("--fragment")
+                if (protocol.overMasque && profile.ech) addAll(listOf("--ech", "auto"))
 
-        // The native CLI asks interactively for a scan mode unless one is always supplied.
-        addAll(listOf("--scan", if (profile.scanMode == AetherScanMode.FULL) "thorough" else "turbo"))
-        if (profile.protocol == AetherProtocol.GOOL) {
-            profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                addAll(listOf("--gool-peer", it))
+                when (protocol) {
+                    AetherProtocol.WG, AetherProtocol.MASQUE -> {
+                        profile.endpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }?.let {
+                            addAll(listOf("--peer", it))
+                        }
+                    }
+                    AetherProtocol.GOOL -> {
+                        val outer = profile.endpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }
+                        val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }
+                        outer?.let { addAll(listOf("--wiw-outer", it)) }
+                        inner?.let { addAll(listOf("--wiw-inner", it)) }
+                        if (scan || (outer == null && inner == null)) add("--wiw-scan")
+                    }
+                    AetherProtocol.MIM -> {
+                        val outer = profile.endpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }
+                        val inner = profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }
+                        outer?.let { addAll(listOf("--mim-outer", it)) }
+                        inner?.let { addAll(listOf("--mim-inner", it)) }
+                        if (scan || (outer == null && inner == null)) add("--mim-scan")
+                    }
+                    AetherProtocol.WG_OVER_MASQUE -> {
+                        profile.endpoint?.trim()?.takeIf { it.isNotEmpty() && !scan }?.let {
+                            addAll(listOf("--peer", it))
+                        }
+                        // Unlike the outer MASQUE gateway, this WireGuard endpoint is inside WARP
+                        // and remains the profile's choice during a scan.
+                        profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                            addAll(listOf("--gool-peer", it))
+                        }
+                    }
+                }
+                add(if (scan) "--no-quick-reconnect" else "--quick-reconnect")
             }
-        }
-        if (profile.protocol == AetherProtocol.MIM && profile.endpoint.isNullOrBlank()) {
-            profile.innerEndpoint?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                addAll(listOf("--mim-inner", it))
+
+            when (tor) {
+                AetherTor.OFF -> Unit
+                AetherTor.INSIDE -> add("--tor")
+                AetherTor.REVERSE -> add("--tor-reverse")
+                AetherTor.ONLY -> add("--tor-only")
             }
+            torPort?.let { addAll(listOf("--tor-bind", "127.0.0.1:$it")) }
+
+            when (psiphon) {
+                AetherPsiphon.OFF -> Unit
+                AetherPsiphon.INSIDE -> add("--psiphon")
+                AetherPsiphon.REVERSE -> add("--psiphon-reverse")
+                AetherPsiphon.ONLY -> add("--psiphon-only")
+            }
+            psiphonPort?.let { addAll(listOf("--psiphon-bind", "127.0.0.1:$it")) }
+
+            addAll(listOf("--log-level", "info"))
         }
-        addAll(listOf("--bind", "127.0.0.1:$listenPort"))
     }
 
     fun findBinary(context: Context): File? {
@@ -160,12 +209,14 @@ object AetherCoreManager {
         processRef.set(process)
         running.set(true)
         readyDelivered.set(false)
+        psiphonReady.set(false)
 
         outputThread = thread(name = "aether-output", isDaemon = true) {
             try {
                 BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                     while (true) {
                         val line = reader.readLine() ?: break
+                        if (line.contains("psiphon is ready", ignoreCase = true)) psiphonReady.set(true)
                         onOutput(line)
                     }
                 }
@@ -183,7 +234,8 @@ object AetherCoreManager {
         readyThread = thread(name = "aether-ready", isDaemon = true) {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEFAULT_READY_TIMEOUT_MS)
             while (running.get() && processIsAlive(process) && System.nanoTime() < deadline) {
-                if (socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
+                val carrierReady = profile.psiphon == AetherPsiphon.OFF || psiphonReady.get()
+                if (carrierReady && socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
                     onReady()
                     return@thread
                 }
@@ -323,7 +375,7 @@ object AetherCoreManager {
                 put("AETHER_PSIPHON_BIN", it.absolutePath)
             }
             helper(context, LYREBIRD_BINARY).takeIf { it.isFile && it.canExecute() }?.let { transport ->
-                val supported = listOf("obfs4", "snowflake", "webtunnel", "meek_lite")
+                val supported = listOf("obfs4", "snowflake", "webtunnel", "meek_lite", "obfs3", "scramblesuit")
                 put("AETHER_TOR_PT", supported.joinToString(";") { name -> "$name=${transport.absolutePath}" })
             }
 
@@ -333,8 +385,19 @@ object AetherCoreManager {
             ).filter { File(it).isDirectory }
             if (certDirs.isNotEmpty()) put("SSL_CERT_DIR", certDirs.joinToString(":"))
 
-            put("AETHER_PSIPHON_DIR", File(context.filesDir, "aether-psiphon").apply { mkdirs() }.absolutePath)
+            val psiphonDir = File(context.filesDir, "aether-psiphon").apply { mkdirs() }
+            put("AETHER_PSIPHON_DIR", psiphonDir.absolutePath)
             put("AETHER_TOR_DIR", File(workDir, "aether-tor").apply { mkdirs() }.absolutePath)
+
+            // The Linux-built Psiphon child has no Android resolver file. Give it explicit recursive
+            // resolvers for its own bootstrap traffic; traffic inside Aether is resolved by the core.
+            val psiphonOverlay = File(workDir, "psiphon-overlay.json")
+            if (!psiphonOverlay.isFile) {
+                psiphonOverlay.writeText(
+                    """{"DNSResolverAlternateServers":["1.1.1.1","1.0.0.1","8.8.8.8","8.8.4.4"]}""",
+                )
+            }
+            put("AETHER_PSIPHON_CONFIG", psiphonOverlay.absolutePath)
         }
         return builder.start()
     }
