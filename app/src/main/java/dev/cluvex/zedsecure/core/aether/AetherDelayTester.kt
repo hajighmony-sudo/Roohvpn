@@ -28,7 +28,13 @@ object AetherDelayTester {
         val selected = if (endpoint == null) profile else profile.copy(endpoint = endpoint.toString())
         val needsWarpIdentity = selected.tor != AetherTor.ONLY && selected.psiphon != AetherPsiphon.ONLY
         if (needsWarpIdentity && AetherIdentityManager.missingFor(context, selected).isNotEmpty()) {
-            val renewed = AetherIdentityManager.renewAll(context) ?: return UNTESTED
+            val keyKind = when (selected.protocol) {
+                AetherProtocol.WG -> AetherKeyKind.WIREGUARD
+                AetherProtocol.MASQUE -> AetherKeyKind.MASQUE
+                AetherProtocol.GOOL -> AetherKeyKind.GOOL
+                AetherProtocol.MIM -> AetherKeyKind.MIM
+            }
+            val renewed = AetherIdentityManager.renew(context, keyKind) ?: return UNTESTED
             if (!renewed.complete) return UNTESTED
         }
 
