@@ -41,7 +41,7 @@ object AetherScanner {
                 masqueSniMove.find(line)?.let { movedSni = it.groupValues[1] }
                 val found = parse(profile.protocol, line)?.copy(masqueSni = movedSni)
                 when {
-                    !exitRuled || profile.protocol == AetherProtocol.MIM -> found
+                    !exitRuled || profile.protocol == AetherProtocol.MIM || profile.protocol == AetherProtocol.WG_OVER_MASQUE -> found
                     found != null -> {
                         pending = found
                         null
@@ -62,6 +62,12 @@ object AetherScanner {
         AetherProtocol.MASQUE -> endpoint(masqueGateway, line)
         AetherProtocol.GOOL -> hops(goolHops, line)
         AetherProtocol.MIM -> hops(mimHops, line)
+        AetherProtocol.WG_OVER_MASQUE -> {
+            val match = goolOverMasqueReady.find(line) ?: return null
+            val outer = AetherEndpoint.parse(match.groupValues[1]) ?: return null
+            val inner = AetherEndpoint.parse(match.groupValues[2])
+            AetherScanResult(outer, inner)
+        }
     }
 
     private fun endpoint(regex: Regex, line: String): AetherScanResult? =
