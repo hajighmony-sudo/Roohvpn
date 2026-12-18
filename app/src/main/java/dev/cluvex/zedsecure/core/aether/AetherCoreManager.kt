@@ -287,12 +287,8 @@ object AetherCoreManager {
                 if (processIsAlive(process) && socksPortIsReady(port)) block(port) else null
             }
         } finally {
-            process.destroy()
             withContext(NonCancellable + Dispatchers.IO) {
-                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
-                while (processIsAlive(process) && System.nanoTime() < deadline) Thread.sleep(50)
-                if (processIsAlive(process)) process.destroyForcibly()
-                runCatching { process.waitFor() }
+                stopProcess(process)
             }
             reader.cancelAndJoin()
         }
