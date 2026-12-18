@@ -140,9 +140,15 @@ object AetherShareLink {
 
     private fun splitHostPort(value: String): Pair<String, Int>? {
         val text = value.trim()
-        val colon = if (text.startsWith("[")) text.indexOf("]:") + 1 else text.lastIndexOf(':')
+        val colon = if (text.startsWith("[")) {
+            val close = text.indexOf(']')
+            if (close <= 1 || text.getOrNull(close + 1) != ':') return null
+            close + 1
+        } else {
+            text.lastIndexOf(':')
+        }
         if (colon <= 0 || colon >= text.lastIndex) return null
-        val host = if (text.startsWith("[")) text.substring(1, colon) else text.substring(0, colon)
+        val host = if (text.startsWith("[")) text.substring(1, colon - 1) else text.substring(0, colon)
         val port = text.substring(colon + 1).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
         return host to port
     }
