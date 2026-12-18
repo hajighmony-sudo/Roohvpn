@@ -68,6 +68,24 @@ object AetherShareLink {
         masqueSni: String,
         fragment: Boolean,
         ech: Boolean,
+        opener: String = "auto",
+        tlsFingerprint: String = "chrome",
+        nat64: String = "",
+        dns: String = "",
+        fragmentSize: String = "",
+        fragmentDelay: String = "",
+        echDns: String = "",
+        echDomain: String = "",
+        torBridges: String = "auto",
+        torBridgeLines: String = "",
+        torRelays: String = "auto",
+        psiphonMode: String = "auto",
+        psiphonTactics: String = "auto",
+        psiphonCdnIps: String = "",
+        psiphonCdnSni: String = "",
+        psiphonCdnSets: String = "",
+        psiphonRegion: String = "",
+        psiphonBundledList: Boolean = true,
     ): String {
         val params = mutableListOf<Pair<String, String>>()
         params += "protocol" to protocol
@@ -87,6 +105,28 @@ object AetherShareLink {
         masqueSni.trim().takeIf { it.isNotEmpty() }?.let { params += "masque-sni" to it }
         if (fragment) params += "fragment" to "1"
         if (ech) params += "ech" to "1"
+        if (opener != "auto") params += "opener" to opener
+        if (tlsFingerprint != "chrome") params += "fingerprint" to tlsFingerprint
+        nat64.trim().takeIf { it.isNotEmpty() }?.let { params += "nat64" to it }
+        dns.trim().takeIf { it.isNotEmpty() }?.let { params += "dns" to it }
+        fragmentSize.trim().takeIf { it.isNotEmpty() }?.let { params += "fragment-size" to it }
+        fragmentDelay.trim().takeIf { it.isNotEmpty() }?.let { params += "fragment-delay" to it }
+        echDns.trim().takeIf { it.isNotEmpty() }?.let { params += "ech-dns" to it }
+        echDomain.trim().takeIf { it.isNotEmpty() }?.let { params += "ech-domain" to it }
+        if (tor != "off") {
+            if (torBridges != "auto") params += "tor-bridges" to torBridges
+            torBridgeLines.trim().takeIf { it.isNotEmpty() }?.let { params += "tor-bridge-lines" to it }
+            if (torRelays != "auto") params += "tor-relays" to torRelays
+        }
+        if (psiphon != "off" || handshakeVia.isNotBlank()) {
+            if (psiphonMode != "auto") params += "psiphon-mode" to psiphonMode
+            if (psiphonTactics != "auto") params += "psiphon-tactics" to psiphonTactics
+            psiphonCdnIps.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-ips" to it }
+            psiphonCdnSni.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-sni" to it }
+            psiphonCdnSets.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-cdn-sets" to it }
+            psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let { params += "psiphon-region" to it }
+            if (!psiphonBundledList) params += "psiphon-bundled-list" to "0"
+        }
         val prefix = name.trim().takeIf { it.isNotEmpty() && it != "Aether" }
             ?.let { encode(it) + "@" }.orEmpty()
         return SCHEME + prefix + "?" + params.joinToString("&") { (key, value) ->
