@@ -65,11 +65,22 @@ class StartPlanner(context: Context) {
             return Plan.Failure("Aether is not packaged for this Android ABI (${AetherCoreManager.deviceAbi(appContext)}). Supported ABIs: ${AetherCoreManager.SUPPORTED_ANDROID_ABIS.sorted().joinToString()}.")
         }
         profile.ikev2Settings()?.let { return Plan.Ikev2(profile.name, it) }
-        // Assess the current underlying connection every time Smart is started.
-        val smartAetherProfile = if (profile.isAetherSmart) {
+        // Assess the physical network once per start, before creating the Smart profile.
+        val smartAssessment = if (profile.isAetherSmart) {
+            AetherSmartAdvisor.assess(appContext)
+        } else {
+            null
+        }
+        smartAssessment?.let { assessment ->
+            AetherSmartAdvisor.startBlockReason(assessment)?.let { reason ->
+                return Plan.Failure(reason)
+            }
+        }
+        val smartAetherProfile = if (smartAssessment != null) {
             try {
                 AetherSmartAdvisor.createProfile(
                     appContext,
+                    assessment = smartAssessment,
                     listenPort = AetherCoreManager.allocateListenPort(),
                 )
             } catch (e: Exception) {

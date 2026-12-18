@@ -93,6 +93,26 @@ object AetherSmartAdvisor {
         return createProfileFromAssessment(context, assess(capabilities), listenPort)
     }
 
+    /** Reuse one network assessment for both preflight validation and profile generation. */
+    fun createProfile(
+        context: Context,
+        assessment: Assessment,
+        listenPort: Int = 10819,
+    ): AetherProfile = createProfileFromAssessment(context, assessment, listenPort)
+
+    /**
+     * A tunnel cannot provide physical Internet access through a captive portal or when no
+     * Internet-capable underlay exists. Return an explicit user-facing reason instead of
+     * launching an Aether process that cannot possibly become ready.
+     */
+    fun startBlockReason(assessment: Assessment): String? = when {
+        !assessment.hasInternet || assessment.access == Access.OFFLINE ->
+            "Aether Smart needs an active Internet connection. Connect to Wi-Fi or mobile data, then try again."
+        assessment.captivePortal ->
+            "This network requires sign-in. Complete the Wi-Fi network sign-in first, then start Aether Smart."
+        else -> null
+    }
+
     private fun createProfileFromAssessment(
         context: Context,
         assessment: Assessment,

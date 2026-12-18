@@ -291,6 +291,40 @@ class AetherSmartAdvisorTest {
 
 
     @Test
+    fun smartBlocksOnlyOfflineAndCaptivePortalNetworks() {
+        val offline = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.OFFLINE,
+            metered = true,
+            downstreamKbps = 0,
+            upstreamKbps = 0,
+            hasInternet = false,
+            internetValidated = false,
+        )
+        assertNotNull(AetherSmartAdvisor.startBlockReason(offline))
+
+        val captive = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = true,
+            downstreamKbps = 20_000,
+            upstreamKbps = 5_000,
+            hasInternet = true,
+            internetValidated = false,
+            captivePortal = true,
+        )
+        assertNotNull(AetherSmartAdvisor.startBlockReason(captive))
+
+        val unvalidatedButInternetCapable = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 0,
+            upstreamKbps = 0,
+            hasInternet = true,
+            internetValidated = false,
+        )
+        assertNull(AetherSmartAdvisor.startBlockReason(unvalidatedButInternetCapable))
+    }
+
+    @Test
     fun roamingCellularIsTreatedAsMeteredForSmartCarrierSelection() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.CELLULAR,

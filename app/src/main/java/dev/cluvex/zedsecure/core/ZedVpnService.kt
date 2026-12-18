@@ -947,6 +947,9 @@ class ZedVpnService : VpnService() {
             },
         )
         aether = controller
+        if (aetherSmartSession) {
+            underlyingNetwork?.let(::scheduleAetherSmartAdaptation)
+        }
         LogBus.append("I/Aether: starting independent Aether runtime on $socksPort")
         if (!controller.start()) {
             val reason = "Could not start Aether core"
@@ -1022,23 +1025,37 @@ class ZedVpnService : VpnService() {
             val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return@launch
             val caps = cm.getNetworkCapabilities(network) ?: return@launch
             val current = activeAetherSmartProfile ?: return@launch
-            if (!connected || killSwitchActive || reconnecting || userStop) return@launch
+            if (!aetherSmartSession || killSwitchActive || reconnecting || userStop) return@launch
+            if (
+                !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            ) return@launch
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
+            if (!assessment.hasInternet || assessment.captivePortal) {
+                VpnManager.updateAetherRuntime(
+                    "waiting",
+                    listenPort = current.listenPort,
+                    detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.startBlockReason(assessment)
+                        ?: "Waiting for a validated physical Internet connection.",
+                )
+                return@launch
+            }
+            val controller = aether ?: return@launch
+            if (!controller.isRunning) return@launch
             val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
                 context = this@ZedVpnService,
-                capabilities = caps,
+                assessment = assessment,
                 listenPort = current.listenPort,
             )
             if (!dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.requiresReconfigure(current, next)) {
                 // Keep diagnostics truthful even when the network does not require a new route.
                 VpnManager.updateAetherRuntime(
-                    "running",
+                    if (connected) "running" else "connecting",
                     listenPort = current.listenPort,
                     detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(current, assessment),
                 )
                 return@launch
             }
-            val controller = aether ?: return@launch
             smartAttemptedCarriers.clear()
             smartAttemptedCarriers.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(next))
             LogBus.append(
