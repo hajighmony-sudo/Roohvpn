@@ -63,9 +63,7 @@ APK مخصوص دستگاهتان از [Releases](https://github.com/hajighmony-
 کروم‌بوک‌ها و شبیه‌سازها).
 
 **لینوکس:** فایل `.deb`، `.rpm`، `.AppImage` یا `.tar.gz` برای x86_64 یا ARM64 از Releases. روی آرچ لینوکس، بستهٔ
-[`zedsecure-bin`](https://aur.archlinux.org/packages/zedsecure-bin) که کاربران ساخته‌اند در AUR هست:
-`yay -S zedsecure-bin`. روی NixOS:
-`nix run github:CluvexStudio/ROOHVPN`
+در لینوکس می‌توانید بسته را با دستورهای بخش ساخت از سورس بسازید.
 
 **ویندوز:** نصب‌کنندهٔ `.msi`، یا نسخهٔ قابل حمل `.zip`، برای x64 یا ARM64.
 
@@ -84,8 +82,7 @@ APK مخصوص دستگاهتان از [Releases](https://github.com/hajighmony-
 
 </div>
 
-همهٔ هسته‌ها در [ZedSecure-Cores](https://github.com/hajighmony-sudo/Roohvpn-Cores) ساخته می‌شوند؛
-برای هر هسته یک workflow، از فورک‌ها و کامیت‌های دقیقی که در `pins.txt` آن آمده است.
+همهٔ هسته‌ها در یک مخزن جداگانهٔ ساخت هسته‌ها ساخته می‌شوند؛ برای هر هسته یک workflow، از فورک‌ها و کامیت‌های دقیقی که در `pins.txt` آن آمده است.
 [`tools/cores.txt`](tools/cores.txt) نشان می‌دهد هر نسخه کدام بیلد را برمی‌دارد. زدن تگ `v*` نسخهٔ
 اندروید و همهٔ نسخه‌های دسکتاپ را در CI می‌سازد و همه را در یک ریلیز می‌گذارد؛ اندروید و دسکتاپ یک
 شمارهٔ نسخه دارند.
