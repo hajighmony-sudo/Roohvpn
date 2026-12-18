@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets
  * Parses and builds aether:// share links.
  * Format roughly follows the conventions used by PattNG / Aether upstream:
  *
- *   aether://[remark@]host:port?protocol=wg&private-key=...&public-key=...&tor=off&psiphon=off&...
+ *   aether://[remark@]host:port?protocol=wg&tor=off&psiphon=off&...
  *
  * or a more compact form with query parameters only.
  *
