@@ -11,11 +11,13 @@ data class AetherScanResult(
 object AetherScanner {
     private const val SCAN_TIMEOUT_MS = 8 * 60_000L
 
-    private val masqueGateway = Regex("""selected MASQUE gateway (\\S+)""")
-    private val wireguardEndpoint = Regex("""selected WireGuard endpoint (\\S+)""")
-    private val goolHops = Regex("""using cloudflare edge (\\S+) \\(outer\\) and (\\S+) \\(inner\\)""")
-    private val mimHops = Regex("""masque-in-masque ready: (\\S+) \\(outer\\) and (\\S+) \\(inner\\)""")
-    private val masqueSniMove = Regex("""the scan reached gateways only with the server name ([^\\s;]+); switching to it""")
+    private val masqueGateway = Regex("""selected MASQUE gateway (\S+)""")
+    private val wireguardEndpoint = Regex("""selected WireGuard endpoint (\S+)""")
+    private val goolHops = Regex("""using cloudflare edge (\S+) \(outer\) and (\S+) \(inner\)""")
+    private val mimHops = Regex("""masque-in-masque ready: (\S+) \(outer\) and (\S+) \(inner\)""")
+    private val exitAccepted = Regex("""exit location \S+ accepted""")
+    private val exitRejected = Regex("""exit location \S+ rejected""")
+    private val masqueSniMove = Regex("""the scan reached gateways only with the server name ([^\s;]+); switching to it""")
 
     suspend fun scan(
         context: Context,
@@ -23,6 +25,8 @@ object AetherScanner {
         onOutput: (String) -> Unit = {},
     ): AetherScanResult? {
         var movedSni: String? = null
+        var pending: AetherScanResult? = null
+        val exitRuled = !profile.exitCountry.isNullOrBlank() || !profile.handshakeVia.isNullOrBlank()
         return AetherCoreManager.runUntil(
             context = context,
             arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = 0),
@@ -30,7 +34,20 @@ object AetherScanner {
             onOutput = onOutput,
             match = { line ->
                 masqueSniMove.find(line)?.let { movedSni = it.groupValues[1] }
-                parse(profile.protocol, line)?.copy(masqueSni = movedSni)
+                val found = parse(profile.protocol, line)?.copy(masqueSni = movedSni)
+                when {
+                    !exitRuled || profile.protocol == AetherProtocol.MIM -> found
+                    found != null -> {
+                        pending = found
+                        null
+                    }
+                    exitAccepted.containsMatchIn(line) -> pending.also { pending = null }
+                    exitRejected.containsMatchIn(line) -> {
+                        pending = null
+                        null
+                    }
+                    else -> null
+                }
             },
         )
     }
