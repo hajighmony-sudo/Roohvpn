@@ -554,7 +554,7 @@ object AetherCoreManager {
                 if (
                     processIsAlive(process) &&
                     socksPortIsReady(port) &&
-                    carriersReady(profile, psiphonReadyForTest.get(), torReadyForTest.get())
+                    carriersReady(temporaryProfile, psiphonReadyForTest.get(), torReadyForTest.get())
                 ) block(port) else null
             }
         } finally {
