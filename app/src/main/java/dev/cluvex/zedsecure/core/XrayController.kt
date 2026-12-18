@@ -66,6 +66,27 @@ object XrayController {
     val isRunning: Boolean
         get() = controller?.isRunning ?: false
 
+    /**
+     * Opens a protected direct-underlay SOCKS inbound for child executables such as Aether.
+     * Their sockets leave through Xray's Android-protected dialer instead of looping back into
+     * the app's own VPN TUN. This is only a network underlay; Aether remains the profile engine.
+     */
+    @Synchronized
+    fun openAetherUnderlay(context: Context): Int {
+        init(context.applicationContext)
+        val config = """{"log":{"loglevel":"warning"},"inbounds":[],"outbounds":[{"tag":"exit-node","protocol":"freedom","settings":{}}],"routing":{"domainStrategy":"AsIs","rules":[]}}"""
+        return Libv2ray.openExit(config).toInt().also { port ->
+            check(port in 1..65535) { "Xray returned an invalid Aether underlay port" }
+            Log.i(TAG, "Opened protected Aether underlay on 127.0.0.1:$port")
+        }
+    }
+
+    @Synchronized
+    fun closeAetherUnderlay() {
+        runCatching { Libv2ray.closeExit() }
+            .onFailure { Log.e(TAG, "Could not close the Aether underlay", it) }
+    }
+
     fun start(configJson: String): Boolean {
         val c = ready() ?: return false
         if (c.isRunning) stopQuietly(c)
