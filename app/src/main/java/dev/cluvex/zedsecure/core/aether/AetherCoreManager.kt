@@ -214,9 +214,9 @@ object AetherCoreManager {
                 when (profile.torBridges) {
                     "first" -> add("--tor-bridges")
                     "never" -> add("--no-tor-bridges")
-                    "own" -> profile.torBridgeLines.orEmpty().lineSequence()
-                        .map(String::trim).filter(String::isNotEmpty)
-                        .forEach { addAll(listOf("--tor-bridge", it)) }
+                    "own" -> require(!profile.torBridgeLines.isNullOrBlank()) {
+                        "Tor custom bridge mode requires at least one bridge line."
+                    }
                     else -> Unit
                 }
                 if (profile.torBridges == "auto" || profile.torBridges == "first") {
@@ -301,7 +301,12 @@ object AetherCoreManager {
         val abi = activeAbi(context)
         VpnManager.updateAetherRuntime("starting", abi, profile.listenPort, "Preparing Aether runtime")
         val process = try {
-            spawn(context, buildArguments(profile), session = true)
+            spawn(
+                context,
+                buildArguments(profile),
+                session = true,
+                torBridgeLines = profile.torBridgeLines.takeIf { profile.torBridges == "own" },
+            )
         } catch (e: Exception) {
             Log.e(TAG, "could not start Aether", e)
             VpnManager.updateAetherRuntime("failed", abi, profile.listenPort, e.message ?: "Aether process could not start")
@@ -389,10 +394,13 @@ object AetherCoreManager {
         timeoutMs: Long,
         keysDir: File? = null,
         onOutput: (String) -> Unit = {},
+        torBridgeLines: String? = null,
         match: (String) -> T?,
     ): T? = probeLock.withLock {
         coroutineScope {
-        val process = spawnCancellable(context, arguments, keysDir, session = false)
+        val process = spawnCancellable(
+            context, arguments, keysDir, session = false, torBridgeLines = torBridgeLines,
+        )
         val lines = Channel<String>(Channel.BUFFERED)
         val reader = launch(Dispatchers.IO) {
             try {
@@ -448,6 +456,7 @@ object AetherCoreManager {
             context,
             buildArguments(profile, listenPort = port),
             session = false,
+            torBridgeLines = profile.torBridgeLines.takeIf { profile.torBridges == "own" },
         )
         val psiphonReadyForTest = AtomicBoolean(false)
         val reader = launch(Dispatchers.IO) {
@@ -496,11 +505,12 @@ object AetherCoreManager {
         arguments: List<String>,
         keysDir: File? = null,
         session: Boolean,
+        torBridgeLines: String? = null,
     ): Process {
         val spawned = AtomicReference<Process?>()
         return try {
             withContext(Dispatchers.IO) {
-                spawn(context, arguments, keysDir, session).also(spawned::set)
+                spawn(context, arguments, keysDir, session, torBridgeLines).also(spawned::set)
             }
         } catch (e: CancellationException) {
             spawned.get()?.let { process ->
@@ -518,6 +528,7 @@ object AetherCoreManager {
         arguments: List<String>,
         keysDir: File? = null,
         session: Boolean,
+        torBridgeLines: String? = null,
     ): Process {
         val binary = findBinary(context) ?: error("$BINARY_NAME is not installed for this Android ABI")
         val nativeDir = File(context.applicationInfo.nativeLibraryDir ?: error("nativeLibraryDir unavailable"))
@@ -553,6 +564,14 @@ object AetherCoreManager {
             put("AETHER_WG_CONFIG", File(effectiveKeys, AetherIdentityManager.WIREGUARD_FILE).absolutePath)
             put("AETHER_MASQUE_CONFIG", File(effectiveKeys, AetherIdentityManager.MASQUE_FILE).absolutePath)
             put("AETHER_NATIVE_LIB_DIR", nativeDir.absolutePath)
+
+            remove("AETHER_TOR_BRIDGE_FILE")
+            torBridgeLines?.trim()?.takeIf { it.isNotEmpty() }?.let { bridgeText ->
+                val bridgeFile = File(workDir, "aether-tor-bridges.txt")
+                bridgeFile.writeText(bridgeText.lineSequence().map(String::trim)
+                    .filter { it.isNotEmpty() && !it.startsWith("#") }.joinToString("\n"))
+                put("AETHER_TOR_BRIDGE_FILE", bridgeFile.absolutePath)
+            }
 
             helper(context, PSIPHON_BINARY).takeIf { it.isFile && it.canExecute() }?.let {
                 put("AETHER_PSIPHON_BIN", it.absolutePath)
