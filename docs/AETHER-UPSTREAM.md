@@ -26,6 +26,14 @@ The native Aether engine is pinned here; the presence of the engine does not by 
 
 This commit deliberately does not copy incompatible PattNG packages into the ZedSecure app or claim that an APK has been built. The existing Aether UI/profile/controller scaffolding remains in place; the pinned engine and reproducible native packaging step are added here as the foundation for the remaining integration.
 
+## Android traffic and profile routing
+
+Aether's advanced editor exposes the native `--route-direct` and `--route-block` rules as part of the shareable `aether://` profile. Block rules take precedence; direct rules bypass the WARP tunnel through the protected physical underlay; all other traffic remains on the Aether tunnel. Domain suffix, exact, keyword and regex rules, IP/CIDR, port ranges and the `private` matcher are supported by the native Aether engine.
+
+The Android underlay is a loopback-only SOCKS5 proxy. It protects physical sockets with `VpnService.protect()` so Aether's own carrier/bootstrap traffic does not re-enter the app TUN. It supports both SOCKS5 CONNECT and UDP ASSOCIATE, including protected IPv4/IPv6 datagram relay and response forwarding. This is required for native Aether UDP paths and direct-rule UDP traffic.
+
+The Android unit suite covers UDP framing/rejection and profile route-rule round trips into the native CLI. The existing CI workflow remains the final compile/build check for the branch.
+
 ## Licensing and attribution
 
 PattNG's repository is GPL-3.0. Keep its license and upstream notices with redistributed derived code. The Aether engine is maintained separately; consult the license and notices in the pinned Aether submodule before distributing binaries or derived source.
