@@ -74,3 +74,12 @@ enum class AetherIpVersion(val value: String) {
             entries.find { it.value.equals(s?.trim(), ignoreCase = true) } ?: AUTO
     }
 }
+
+/** WARP identity sets understood by Aether's --register command. */
+enum class AetherKeyKind(val nativeValue: String) {
+    ALL("all"),
+    WIREGUARD("wg"),
+    MASQUE("masque"),
+    GOOL("gool"),
+    MIM("mim"),
+}
