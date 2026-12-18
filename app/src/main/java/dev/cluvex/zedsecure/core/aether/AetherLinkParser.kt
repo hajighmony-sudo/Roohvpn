@@ -93,6 +93,8 @@ object AetherLinkParser {
         val psiphonCdnSni = params["psiphon-cdn-sni"]
         val psiphonCdnSets = params["psiphon-cdn-sets"]
         val psiphonRegion = params["psiphon-region"]
+        val routeBlock = params["route-block"] ?: params["block"] ?: ""
+        val routeDirect = params["route-direct"] ?: params["direct"] ?: ""
 
         // Endpoint can also come from query
         if (endpoint.isNullOrBlank()) {
@@ -133,6 +135,8 @@ object AetherLinkParser {
             psiphonCdnSni = psiphonCdnSni,
             psiphonCdnSets = psiphonCdnSets,
             psiphonRegion = psiphonRegion,
+            routeBlock = routeBlock,
+            routeDirect = routeDirect,
         )
     }
 
@@ -183,6 +187,8 @@ object AetherLinkParser {
             profile.psiphonCdnSni?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sni=${encode(it)}" }
             profile.psiphonCdnSets?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sets=${encode(it)}" }
             profile.psiphonRegion?.takeIf { it.isNotBlank() }?.let { params += "psiphon-region=${encode(it)}" }
+        profile.routeBlock.trim().takeIf { it.isNotEmpty() }?.let { params += "route-block=${encode(it)}" }
+        profile.routeDirect.trim().takeIf { it.isNotEmpty() }?.let { params += "route-direct=${encode(it)}" }
         }
 
         profile.endpoint?.takeIf { it.isNotBlank() }?.let {
