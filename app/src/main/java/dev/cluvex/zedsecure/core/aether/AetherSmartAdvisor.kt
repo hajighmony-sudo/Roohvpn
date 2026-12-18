@@ -384,8 +384,9 @@ object AetherSmartAdvisor {
     ): List<CarrierPath> {
         val secondary = when (failed) {
             CarrierPath.PURE -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR, CarrierPath.PSIPHON_TOR)
-            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PSIPHON_TOR, CarrierPath.PURE)
-            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PSIPHON_TOR, CarrierPath.PURE)
+            // Do not retry a carrier inside the combined mode after that carrier has already failed.
+            CarrierPath.PSIPHON -> listOf(CarrierPath.TOR, CarrierPath.PURE)
+            CarrierPath.TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.PURE)
             CarrierPath.PSIPHON_TOR -> listOf(CarrierPath.PSIPHON, CarrierPath.TOR, CarrierPath.PURE)
         }
         return (listOf(preferred) + secondary)
