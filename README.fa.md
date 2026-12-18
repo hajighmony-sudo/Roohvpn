@@ -1,16 +1,16 @@
 <div dir="rtl">
 
 <p align="center">
-  <img src="docs/assets/icon.png" width="104" alt="ROOHVPN">
+  <img src="docs/assets/icon.png" width="240" alt="آیکون RØØH VPN؛ نشان RN نقره‌ای، سپر امنیتی و حلقه مداری روی زمینه مشکی">
 </p>
 
-<h1 align="center">ROOHVPN</h1>
+<h1 align="center">RØØH VPN</h1>
 
 <p align="center">همهٔ راه‌های عبور، در یک برنامه.</p>
 
 <p align="center">
-  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/github/v/release/CluvexStudio/ROOHVPN?style=flat-square&color=C7F24E&labelColor=15170B&label=release" alt="آخرین نسخه"></a>
-  <a href="https://play.google.com/store/apps/details?id=com.zedsecure.vpn"><img src="https://img.shields.io/badge/Google%20Play-install-C7F24E?style=flat-square&labelColor=15170B" alt="گوگل پلی"></a>
+  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/github/v/release/hajighmony-sudo/Roohvpn?style=flat-square&color=C7F24E&labelColor=15170B&label=release" alt="آخرین نسخه"></a>
+  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/badge/Google%20Play-install-C7F24E?style=flat-square&labelColor=15170B" alt="گوگل پلی"></a>
   <img src="https://img.shields.io/badge/Android%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-C7F24E?style=flat-square&labelColor=15170B" alt="اندروید، لینوکس، ویندوز، مک">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-C7F24E?style=flat-square&labelColor=15170B" alt="AGPL-3.0"></a>
 </p>
@@ -19,7 +19,7 @@
 
 ## ROOHVPN چیست؟
 
-ROOHVPN یک کلاینت VPN و پروکسی برای اندروید، لینوکس، ویندوز و مک است که به‌جای یک هسته، چند هسته
+RØØH VPN (با شناسهٔ نوشتاری ROOHVPN) یک کلاینت چند‌هسته‌ای VPN و پروکسی برای اندروید، لینوکس، ویندوز و مک است که به‌جای یک هسته، چند هسته
 را با هم دارد. وقتی یک مسیر بسته شود، مسیر بعدی از قبل نصب است: Xray و sing-box برای پروتکل‌های
 رایج، سایفون و Tor برای وقتی که هیچ چیز دیگری وصل نمی‌شود، تونل DNS برای شبکه‌هایی که جز DNS
 تقریباً چیزی رد نمی‌کنند، و WireGuard و AmneziaWG و OpenConnect و IKEv2 برای سرورهایی که خودتان
@@ -48,12 +48,23 @@ ROOHVPN یک کلاینت VPN و پروکسی برای اندروید، لینو
 ## امکانات
 
 - وارد کردن لینک، اشتراک، JSON خودِ Xray و sing-box، فایل `.ovpn`، لینک `vpn://` امنزیا و کد QR
-- انتخاب خودکار: تونل را روی سریع‌ترین سرور نگه می‌دارد و اگر قطع شد خودش جابه‌جا می‌کند
+- انتخاب خودکار: سرورهای در دسترس را آزمایش می‌کند، گزینهٔ سریع‌ترِ قابل‌دسترسی را ترجیح می‌دهد و در صورت از دسترس خارج شدن مسیر می‌تواند جابه‌جا شود
+- **اتر هوشمند (اندروید):** ویژگی‌های کلی شبکه‌ای را که اندروید در اختیار برنامه می‌گذارد بررسی می‌کند؛ مانند Wi-Fi یا دیتای موبایل یا Ethernet، وضعیت مصرف‌شدن حجم و پهنای‌باند گزارش‌شده، سپس پروفایل اتر را با پروتکل، انتقال و حالت اسکن پیشنهادی و مسیر اختیاری سایفون یا تور آماده می‌کند
+- پروفایل‌های اتر تنظیمات مستقل دارند و در این شاخه امکانات پارس و تولید لینک اشتراک `aether://` و اسکن endpoint نیز در نظر گرفته شده‌اند
+- هویت بصری لانچر بر پایهٔ نشان نقره‌ای RØØH، سپر و حلقهٔ مداری است؛ لایه‌های Adaptive Icon اندروید و لایهٔ تک‌رنگ برای لانچرهای سازگار فراهم شده‌اند
 - زنجیره در هر دو جهت، مثلاً Xray از داخل Tor یا Tor از داخل Xray
 - مسیریابی برای هر برنامه، ویرایشگر قوانین geoip/geosite، و SNI spoofing روی گوشی‌های روت‌شده
 - Vault: کانفیگ را به‌صورت فایل `.zsx` به اشتراک بگذارید تا بدون نمایش محتوا وصل شود، با رمز و تاریخ انقضای اختیاری
 - تست سرعت، یافتن MTU، اسکنر DNS و لاگ زنده
 - طراحی Material 3 Expressive، روشن و تاریک، به فارسی، انگلیسی، روسی و چینی
+
+## اتر هوشمند و حریم خصوصی
+
+اتر هوشمند یک دستیار انتخاب تنظیمات اولیه بر اساس وضعیت شبکه است؛ تضمین نمی‌کند که همهٔ شبکه‌ها متصل شوند. این قابلیت فقط از اطلاعات کلی قابلیت‌های شبکه استفاده می‌کند که اندروید در اختیار برنامه می‌گذارد تا یک پیکربندی شروع مناسب پیشنهاد کند. برنامه برای این تصمیم‌گیری شماره تلفن، IMSI، شماره سریال سیم‌کارت، مخاطبان، موقعیت مکانی دقیق یا اطلاعات حساب اپراتور را نمی‌خواند. انتخاب endpoint نهایی به اسکنر سپرده می‌شود تا قابل‌دسترسی بودن آن بررسی شود. موفقیت اتصال به شبکه، در دسترس بودن endpoint و موتور انتخاب‌شده بستگی دارد.
+
+## آیکون برنامه و هماهنگی با تم اندروید
+
+نشان RØØH VPN از حروف برجستهٔ نقره‌ای **RN**، سپر محافظ، قفل و حلقهٔ مداری تشکیل شده است. آیکون لانچر از لایه‌های Android Adaptive Icon استفاده می‌کند تا لانچرهای سازگار بتوانند شکل ماسک آیکون را مطابق تم دستگاه تغییر دهند. لایهٔ تک‌رنگ نیز برای حالت آیکون‌های تم‌دار در نسخه‌های پشتیبانی‌شدهٔ اندروید (از Android 13 به بعد) وجود دارد. رنگ و ظاهر نهایی را لانچر و تم دستگاه تعیین می‌کنند؛ بنابراین ممکن است نمایش آن در Samsung One UI، Xiaomi HyperOS و لانچرهای دیگر کمی متفاوت باشد.
 
 ## دانلود
 
