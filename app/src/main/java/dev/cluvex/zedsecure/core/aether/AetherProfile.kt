@@ -21,7 +21,7 @@ data class AetherProfile(
     val obfuscation: String? = null,
     val fragment: Boolean = false,
     val ech: Boolean = false,
-    /** Optional inner hop for GOOL (WARP-in-WARP) or MIM (MASQUE-in-MASQUE). */
+    /** Optional inner hop for GOOL, MIM or WireGuard-over-MASQUE. */
     val innerEndpoint: String? = null,
     /** MASQUE SNI selected by a previous successful scan, if any. */
     val masqueSni: String? = null,
