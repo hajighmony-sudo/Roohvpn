@@ -1,6 +1,7 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -26,30 +27,36 @@ object AetherDelayTester {
         testUrl: String = DEFAULT_TEST_URL,
     ): Long {
         val selected = if (endpoint == null) profile else profile.copy(endpoint = endpoint.toString())
-        val needsWarpIdentity = selected.tor != AetherTor.ONLY && selected.psiphon != AetherPsiphon.ONLY
-        if (needsWarpIdentity && AetherIdentityManager.missingFor(context, selected).isNotEmpty()) {
-            val keyKind = when (selected.protocol) {
-                AetherProtocol.WG -> AetherKeyKind.WIREGUARD
-                AetherProtocol.MASQUE -> AetherKeyKind.MASQUE
-                AetherProtocol.GOOL -> AetherKeyKind.GOOL
-                AetherProtocol.MIM -> AetherKeyKind.MIM
-                AetherProtocol.WG_OVER_MASQUE -> AetherKeyKind.WG_OVER_MASQUE
+        return try {
+            val needsWarpIdentity = selected.tor != AetherTor.ONLY && selected.psiphon != AetherPsiphon.ONLY
+            if (needsWarpIdentity && AetherIdentityManager.missingFor(context, selected).isNotEmpty()) {
+                val keyKind = when (selected.protocol) {
+                    AetherProtocol.WG -> AetherKeyKind.WIREGUARD
+                    AetherProtocol.MASQUE -> AetherKeyKind.MASQUE
+                    AetherProtocol.GOOL -> AetherKeyKind.GOOL
+                    AetherProtocol.MIM -> AetherKeyKind.MIM
+                    AetherProtocol.WG_OVER_MASQUE -> AetherKeyKind.WG_OVER_MASQUE
+                }
+                val renewed = AetherIdentityManager.renew(context, keyKind, selected) ?: return UNTESTED
+                if (!renewed.complete) return UNTESTED
             }
-            val renewed = AetherIdentityManager.renew(context, keyKind, selected) ?: return UNTESTED
-            if (!renewed.complete) return UNTESTED
-        }
 
-        return AetherCoreManager.withTemporaryCore(
-            context = context,
-            profile = selected,
-            timeoutMs = STARTUP_TIMEOUT_MS,
-        ) { port ->
-            // Measure data-plane latency only; endpoint discovery and process startup are not
-            // part of the network round trip being compared.
-            withContext(Dispatchers.IO) {
-                requestThroughSocks(port, testUrl, REQUEST_TIMEOUT_MS)
-            }
-        } ?: UNTESTED
+            AetherCoreManager.withTemporaryCore(
+                context = context,
+                profile = selected,
+                timeoutMs = STARTUP_TIMEOUT_MS,
+            ) { port ->
+                // Measure data-plane latency only; endpoint discovery and process startup are not
+                // part of the network round trip being compared.
+                withContext(Dispatchers.IO) {
+                    requestThroughSocks(port, testUrl, REQUEST_TIMEOUT_MS)
+                }
+            } ?: UNTESTED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            UNTESTED
+        }
     }
 
     /** Fast TCP edge reachability test; unlike [measure], it does not validate the tunnel data plane. */
