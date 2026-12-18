@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/github/v/release/hajighmony-sudo/Roohvpn?style=flat-square&color=C7F24E&labelColor=15170B&label=release" alt="آخرین نسخه"></a>
-  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/badge/Google%20Play-install-C7F24E?style=flat-square&labelColor=15170B" alt="گوگل پلی"></a>
+  <a href="https://github.com/hajighmony-sudo/Roohvpn/releases/latest"><img src="https://img.shields.io/badge/Downloads-GitHub%20Releases-C7F24E?style=flat-square&labelColor=15170B" alt="GitHub Releases"></a>
   <img src="https://img.shields.io/badge/Android%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-C7F24E?style=flat-square&labelColor=15170B" alt="اندروید، لینوکس، ویندوز، مک">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-C7F24E?style=flat-square&labelColor=15170B" alt="AGPL-3.0"></a>
 </p>
