@@ -66,8 +66,6 @@ object AetherLinkParser {
         val scanMode = AetherScanMode.fromString(params["scan"] ?: params["scan-mode"])
         val ipVersion = AetherIpVersion.fromString(params["ip"] ?: params["ip-version"])
 
-        val privateKey = params["private-key"] ?: params["priv"] ?: params["privateKey"]
-        val publicKey = params["public-key"] ?: params["pub"] ?: params["publicKey"]
         val listenPort = (params["port"] ?: params["listen"] ?: params["bind"])
             ?.toIntOrNull()?.takeIf { it in 1024..65532 } ?: 10819
 
@@ -93,8 +91,6 @@ object AetherLinkParser {
             scanMode = scanMode,
             ipVersion = ipVersion,
             endpoint = endpoint,
-            privateKey = privateKey,
-            publicKey = publicKey,
             listenPort = listenPort,
             exitCountry = exitCountry,
             handshakeVia = handshakeVia,
@@ -121,12 +117,6 @@ object AetherLinkParser {
         if (profile.scanMode != AetherScanMode.FAST) params += "scan=${profile.scanMode.value}"
         if (profile.ipVersion != AetherIpVersion.AUTO) params += "ip=${profile.ipVersion.value}"
 
-        profile.privateKey?.takeIf { it.isNotBlank() }?.let {
-            params += "private-key=${encode(it)}"
-        }
-        profile.publicKey?.takeIf { it.isNotBlank() }?.let {
-            params += "public-key=${encode(it)}"
-        }
         if (profile.listenPort != 10819) params += "port=${profile.listenPort}"
         profile.exitCountry?.takeIf { it.isNotBlank() }?.let {
             params += "exit=${encode(it)}"
