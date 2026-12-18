@@ -34,6 +34,7 @@ the connection to the fastest one.
 |---|---|
 | Xray | VLESS with Reality, Vision and XHTTP, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, AmneziaWG |
 | sing-box | TUIC, Naive, AnyTLS, ShadowTLS, OpenVPN `.ovpn` files, and plain sing-box JSON |
+| **Aether** (Android) | Independent native WARP core: WireGuard, MASQUE (HTTP/3 or HTTP/2), GOOL, MIM and WireGuard-over-MASQUE; optional integrated Psiphon and Tor modes; endpoint scanning and `aether://` profiles |
 | Psiphon | Psiphon's own network; no server of yours needed |
 | Tor | obfs4, Snowflake and Conjure bridges |
 | DNS tunnels | DNSTT, VayDNS and MasterDNS, over UDP, TCP, DoT or DoH |
@@ -41,7 +42,7 @@ the connection to the fastest one.
 | IKEv2 | the IPsec client built into Android |
 | SSH | on its own, or through any of the above |
 
-Android has all of them. Linux, Windows and macOS carry Xray, sing-box, the DNS tunnels and SSH.
+**Android** includes Aether and the full engine set listed above. Linux, Windows and macOS carry Xray, sing-box, the DNS tunnels and SSH; Aether is currently Android-only.
 
 ## Features
 
@@ -66,7 +67,7 @@ The RØØH VPN mark combines a silver **RN** monogram, a protective shield, a lo
 
 ## Download
 
-**Android:** [Google Play](https://play.google.com/store/apps/details?id=com.zedsecure.vpn), or the
+**Android:** get
 APK for your device from [Releases](https://github.com/hajighmony-sudo/Roohvpn/releases/latest)
 (`arm64-v8a` for almost every phone, `armeabi-v7a` for older ones, `x86` and `x86_64` for Intel tablets,
 Chromebooks and emulators).
