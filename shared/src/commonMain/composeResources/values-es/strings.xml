@@ -4,6 +4,7 @@
     <string name="nav_home">Inicio</string>
     <string name="nav_servers">Servidores</string>
     <string name="servers_count">%1$d servidores</string>
+    <string name="aether_add_title">Núcleo Aether</string>
     <string name="servers_add">Añadir servidor</string>
     <string name="servers_add_clipboard">Importar del portapapeles</string>
     <string name="servers_add_manual">Añadir manualmente</string>
