@@ -97,7 +97,7 @@ compose.desktop {
             vendor = "Cluvex Studio"
             linux {
                 iconFile.set(project.file("icons/zedsecure.png"))
-                packageName = "zedsecure"
+                packageName = "roohvpn"
                 menuGroup = "Network"
                 shortcut = true
             }
