@@ -1,6 +1,7 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
+import android.os.Build
 import dev.cluvex.zedsecure.core.AppLog as Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -179,7 +180,7 @@ object AetherCoreManager {
 
         readyThread = thread(name = "aether-ready", isDaemon = true) {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEFAULT_READY_TIMEOUT_MS)
-            while (running.get() && process.isAlive && System.nanoTime() < deadline) {
+            while (running.get() && processIsAlive(process) && System.nanoTime() < deadline) {
                 if (socksPortIsReady(profile.listenPort) && readyDelivered.compareAndSet(false, true)) {
                     onReady()
                     return@thread
@@ -197,13 +198,9 @@ object AetherCoreManager {
         running.set(false)
         readyThread?.interrupt()
         try {
-            process.destroy()
-            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
-            while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
-            if (process.isAlive) process.destroyForcibly()
+            stopProcess(process)
         } catch (e: Exception) {
             Log.w(TAG, "Aether stop encountered an error", e)
-            runCatching { process.destroyForcibly() }
         } finally {
             outputThread = null
             readyThread = null
@@ -252,12 +249,8 @@ object AetherCoreManager {
                 null
             }
         } finally {
-            process.destroy()
             withContext(NonCancellable + Dispatchers.IO) {
-                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
-                while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
-                if (process.isAlive) process.destroyForcibly()
-                runCatching { process.waitFor() }
+                stopProcess(process)
             }
             reader.cancelAndJoin()
             lines.cancel()
@@ -290,15 +283,15 @@ object AetherCoreManager {
         }
         try {
             withTimeoutOrNull(timeoutMs) {
-                while (process.isAlive && !socksPortIsReady(port)) delay(200)
-                if (process.isAlive && socksPortIsReady(port)) block(port) else null
+                while (processIsAlive(process) && !socksPortIsReady(port)) delay(200)
+                if (processIsAlive(process) && socksPortIsReady(port)) block(port) else null
             }
         } finally {
             process.destroy()
             withContext(NonCancellable + Dispatchers.IO) {
                 val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
-                while (process.isAlive && System.nanoTime() < deadline) Thread.sleep(50)
-                if (process.isAlive) process.destroyForcibly()
+                while (processIsAlive(process) && System.nanoTime() < deadline) Thread.sleep(50)
+                if (processIsAlive(process)) process.destroyForcibly()
                 runCatching { process.waitFor() }
             }
             reader.cancelAndJoin()
@@ -342,6 +335,27 @@ object AetherCoreManager {
             put("AETHER_TOR_DIR", File(workDir, "aether-tor").apply { mkdirs() }.absolutePath)
         }
         return builder.start()
+    }
+
+
+    /** Process.isAlive/destroyForcibly were added after this app's minSdk (24). */
+    private fun processIsAlive(process: Process): Boolean = try {
+        process.exitValue()
+        false
+    } catch (_: IllegalThreadStateException) {
+        true
+    }
+
+    private fun stopProcess(process: Process) {
+        runCatching { process.destroy() }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_TIMEOUT_MS)
+        while (processIsAlive(process) && System.nanoTime() < deadline) {
+            try { Thread.sleep(50) } catch (_: InterruptedException) { break }
+        }
+        if (processIsAlive(process) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { process.destroyForcibly() }
+        }
+        if (!processIsAlive(process)) runCatching { process.waitFor() }
     }
 
     private fun helper(context: Context, name: String): File =
