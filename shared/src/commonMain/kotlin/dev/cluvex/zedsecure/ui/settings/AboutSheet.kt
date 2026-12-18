@@ -42,16 +42,8 @@ import dev.cluvex.zedsecure.ui.platform.LocalPlatform
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private const val TELEGRAM_URL = "https://t.me/CluvexStudio"
-private const val GITHUB_URL = "https://github.com/CluvexStudio"
-private const val APP_SOURCE_URL = "https://github.com/CluvexStudio/ZedSecure"
-private const val XRAY_SOURCE_URL = "https://github.com/CluvexStudio/Xray-core"
-private const val LIB_SOURCE_URL = "https://github.com/CluvexStudio/AndroidLibXrayLite"
-private const val LICENSE_URL = "https://github.com/CluvexStudio/ZedSecure/blob/main/LICENSE"
-
 @Composable
 internal fun AboutPage(contentPadding: PaddingValues, modifier: Modifier) {
-    val platform = LocalPlatform.current
     SettingsPageScaffold(
         title = stringResource(Res.string.settings_about),
         art = SettingsArts.About,
@@ -59,41 +51,95 @@ internal fun AboutPage(contentPadding: PaddingValues, modifier: Modifier) {
         modifier = modifier,
     ) {
         AboutHero()
-        SettingsGroup(stringResource(Res.string.about_community)) {
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_telegram),
-                subtitle = "t.me/CluvexStudio",
-                art = SettingsArts.Telegram,
-            ) { platform.openUri(TELEGRAM_URL) }
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_github),
-                subtitle = "github.com/CluvexStudio",
-                art = SettingsArts.GitHub,
-            ) { platform.openUri(GITHUB_URL) }
+
+        SettingsGroup(stringResource(Res.string.about_section_connection_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_connection_home_title),
+                stringResource(Res.string.about_section_connection_home_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_connection_status_title),
+                stringResource(Res.string.about_section_connection_status_body),
+            )
         }
-        SettingsGroup(stringResource(Res.string.about_source_title)) {
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_source_app),
-                subtitle = "github.com/CluvexStudio/ZedSecure",
-                art = SettingsArts.AppSource,
-            ) { platform.openUri(APP_SOURCE_URL) }
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_source_xray),
-                subtitle = "github.com/CluvexStudio/Xray-core",
-                art = SettingsArts.Core,
-            ) { platform.openUri(XRAY_SOURCE_URL) }
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_source_lib),
-                subtitle = "github.com/CluvexStudio/AndroidLibXrayLite",
-                art = SettingsArts.SingBox,
-            ) { platform.openUri(LIB_SOURCE_URL) }
-            SettingsMenuRow(
-                title = stringResource(Res.string.about_license),
-                subtitle = "AGPL-3.0",
-                art = SettingsArts.License,
-            ) { platform.openUri(LICENSE_URL) }
+        SettingsGroup(stringResource(Res.string.about_section_servers_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_servers_profiles_title),
+                stringResource(Res.string.about_section_servers_profiles_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_servers_subscriptions_title),
+                stringResource(Res.string.about_section_servers_subscriptions_body),
+            )
         }
-        AboutFootnote(stringResource(Res.string.about_source_body))
+        SettingsGroup(stringResource(Res.string.about_section_aether_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_aether_engine_title),
+                stringResource(Res.string.about_section_aether_engine_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_aether_smart_title),
+                stringResource(Res.string.about_section_aether_smart_body),
+            )
+        }
+        SettingsGroup(stringResource(Res.string.about_section_network_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_routing_title),
+                stringResource(Res.string.about_section_routing_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_dns_title),
+                stringResource(Res.string.about_section_dns_body),
+            )
+        }
+        SettingsGroup(stringResource(Res.string.about_section_tools_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_tools_tests_title),
+                stringResource(Res.string.about_section_tools_tests_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_tools_monitor_title),
+                stringResource(Res.string.about_section_tools_monitor_body),
+            )
+        }
+        SettingsGroup(stringResource(Res.string.about_section_privacy_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_privacy_vault_title),
+                stringResource(Res.string.about_section_privacy_vault_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_privacy_permissions_title),
+                stringResource(Res.string.about_section_privacy_permissions_body),
+            )
+        }
+        SettingsGroup(stringResource(Res.string.about_section_customization_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_customization_appearance_title),
+                stringResource(Res.string.about_section_customization_appearance_body),
+            )
+            AboutInfoRow(
+                stringResource(Res.string.about_section_customization_settings_title),
+                stringResource(Res.string.about_section_customization_settings_body),
+            )
+        }
+        SettingsGroup(stringResource(Res.string.about_section_engines_title)) {
+            AboutInfoRow(
+                stringResource(Res.string.about_section_engines_body_title),
+                stringResource(Res.string.about_section_engines_body),
+            )
+        }
+        AboutFootnote(stringResource(Res.string.about_version_note, AppInfo.versionName))
+    }
+}
+
+@Composable
+private fun AboutInfoRow(title: String, body: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
