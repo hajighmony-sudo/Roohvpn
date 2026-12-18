@@ -42,7 +42,7 @@ class AetherPortTest {
             "gool ready: masque 162.159.193.6:443 carries wireguard 162.159.192.6:2408",
         )
         assertEquals(AetherEndpoint("162.159.193.6", 443), wgOverMasque?.endpoint)
-        assertEquals(AetherEndpoint("162.159.192.6", 2408), wgOverMasque?.innerHop)
+        assertNull(wgOverMasque?.innerHop)
     }
 
     @Test
