@@ -1,0 +1,4 @@
+[submodule "aether"]
+	path = aether
+	url = https://github.com/patterniha/Aether.git
+	branch = main
