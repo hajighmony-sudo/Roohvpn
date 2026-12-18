@@ -53,6 +53,12 @@ private val AETHER_SCANS = listOf(
     "ironclad" to "Ironclad",
 )
 private val AETHER_IPS = listOf("auto" to "خودکار", "v4" to "IPv4", "v6" to "IPv6")
+private val AETHER_OPENERS = listOf("auto" to "خودکار", "stun" to "STUN", "quic-v2" to "QUIC v2", "off" to "خاموش")
+private val AETHER_FINGERPRINTS = listOf("chrome" to "Chrome", "chrome-120" to "Chrome 120", "firefox" to "Firefox", "semi-python" to "Semi-Python", "go" to "Go")
+private val AETHER_TOR_BRIDGES = listOf("auto" to "خودکار؛ اول Tor مستقیم", "first" to "شروع مستقیم با bridge", "never" to "هرگز bridge استفاده نکن", "own" to "فقط bridgeهای دلخواه")
+private val AETHER_TOR_RELAYS = listOf("auto" to "خودکار", "only" to "فقط relayهای عمومی", "off" to "فقط BridgeDB")
+private val AETHER_PSIPHON_MODES = listOf("auto" to "خودکار", "cdn" to "CDN / Fronting", "direct" to "اتصال مستقیم")
+private val AETHER_PSIPHON_TACTICS = listOf("auto" to "خودکار", "on" to "فعال", "off" to "غیرفعال")
 
 @Composable
 fun AetherEditorSheet(
@@ -84,6 +90,23 @@ fun AetherEditorSheet(
     var masqueSni by remember(initial) { mutableStateOf(parameter("masque-sni", parameter("sni"))) }
     var fragment by remember(initial) { mutableStateOf(parameter("fragment") in setOf("1", "true")) }
     var ech by remember(initial) { mutableStateOf(parameter("ech") in setOf("1", "true")) }
+    var opener by remember(initial) { mutableStateOf(parameter("opener", "auto")) }
+    var tlsFingerprint by remember(initial) { mutableStateOf(parameter("fingerprint", "chrome")) }
+    var nat64 by remember(initial) { mutableStateOf(parameter("nat64")) }
+    var dns by remember(initial) { mutableStateOf(parameter("dns")) }
+    var fragmentSize by remember(initial) { mutableStateOf(parameter("fragment-size")) }
+    var fragmentDelay by remember(initial) { mutableStateOf(parameter("fragment-delay")) }
+    var echDns by remember(initial) { mutableStateOf(parameter("ech-dns")) }
+    var echDomain by remember(initial) { mutableStateOf(parameter("ech-domain")) }
+    var torBridges by remember(initial) { mutableStateOf(parameter("tor-bridges", "auto")) }
+    var torBridgeLines by remember(initial) { mutableStateOf(parameter("tor-bridge-lines")) }
+    var torRelays by remember(initial) { mutableStateOf(parameter("tor-relays", "auto")) }
+    var psiphonMode by remember(initial) { mutableStateOf(parameter("psiphon-mode", "auto")) }
+    var psiphonTactics by remember(initial) { mutableStateOf(parameter("psiphon-tactics", "auto")) }
+    var psiphonCdnIps by remember(initial) { mutableStateOf(parameter("psiphon-cdn-ips")) }
+    var psiphonCdnSni by remember(initial) { mutableStateOf(parameter("psiphon-cdn-sni")) }
+    var psiphonCdnSets by remember(initial) { mutableStateOf(parameter("psiphon-cdn-sets")) }
+    var psiphonRegion by remember(initial) { mutableStateOf(parameter("psiphon-region")) }
 
     val validPort = listenPort.toIntOrNull()?.let { it in 1024..65532 } == true
     val needsInner = protocol == "gool" || protocol == "mim" || protocol == "wg-over-masque"
@@ -148,7 +171,18 @@ fun AetherEditorSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = dns,
+                onValueChange = { dns = it },
+                label = { Text("DNS resolverها (با کاما جدا شوند، اختیاری)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (usesMasque) {
+                PickerField("TLS fingerprint", AETHER_FINGERPRINTS, tlsFingerprint, { tlsFingerprint = it })
+                if (transport == "h3" && tor != "reverse" && psiphon != "reverse") {
+                    PickerField("HTTP/3 opener", AETHER_OPENERS, opener, { opener = it })
+                }
                 OutlinedTextField(
                     value = masqueSni,
                     onValueChange = { masqueSni = it },
@@ -170,18 +204,110 @@ fun AetherEditorSheet(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (protocol == "wg-over-masque") {
+                    OutlinedTextField(
+                        value = nat64,
+                        onValueChange = { nat64 = it },
+                        label = { Text("NAT64 (اختیاری؛ auto یا کشور/Prefix)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text("Fragmentation", modifier = Modifier.weight(1f))
                     Switch(checked = fragment, onCheckedChange = { fragment = it })
+                }
+                if (fragment && transport == "h2") {
+                    OutlinedTextField(
+                        value = fragmentSize,
+                        onValueChange = { fragmentSize = it.filter { ch -> ch.isDigit() || ch == '-' }.take(12) },
+                        label = { Text("Fragment size (مثلاً 8-16)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = fragmentDelay,
+                        onValueChange = { fragmentDelay = it.filter { ch -> ch.isDigit() || ch == '-' }.take(12) },
+                        label = { Text("Fragment delay به ms (مثلاً 2-10)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text("Encrypted Client Hello (ECH)", modifier = Modifier.weight(1f))
                     Switch(checked = ech, onCheckedChange = { ech = it })
                 }
+                if (ech) {
+                    OutlinedTextField(
+                        value = echDns,
+                        onValueChange = { echDns = it },
+                        label = { Text("ECH DNS resolver (اختیاری)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = echDomain,
+                        onValueChange = { echDomain = it },
+                        label = { Text("ECH domain (اختیاری)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             Text("موتورهای داخلی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             PickerField("Tor داخلی Aether", AETHER_CARRIERS, tor, { tor = it })
+            if (tor != "off") {
+                PickerField("Bridgeهای Tor", AETHER_TOR_BRIDGES, torBridges, { torBridges = it })
+                if (torBridges == "own") {
+                    OutlinedTextField(
+                        value = torBridgeLines,
+                        onValueChange = { torBridgeLines = it },
+                        label = { Text("خطوط Bridge شخصی؛ هر Bridge در یک خط") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (torBridges == "auto" || torBridges == "first") {
+                    PickerField("منبع relayهای Tor", AETHER_TOR_RELAYS, torRelays, { torRelays = it })
+                }
+            }
             PickerField("Psiphon داخلی Aether", AETHER_CARRIERS, psiphon, { psiphon = it })
+            if (psiphon != "off" || handshakeVia.isNotBlank()) {
+                PickerField("روش Psiphon", AETHER_PSIPHON_MODES, psiphonMode, { psiphonMode = it })
+                PickerField("Psiphon tactics", AETHER_PSIPHON_TACTICS, psiphonTactics, { psiphonTactics = it })
+                OutlinedTextField(
+                    value = psiphonRegion,
+                    onValueChange = { psiphonRegion = it.uppercase().take(2) },
+                    label = { Text("منطقه خروج Psiphon (کد دوحرفی)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (psiphonMode != "direct") {
+                    OutlinedTextField(
+                        value = psiphonCdnIps,
+                        onValueChange = { psiphonCdnIps = it },
+                        label = { Text("IPهای CDN دلخواه (اختیاری)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (psiphonCdnIps.isNotBlank()) {
+                        OutlinedTextField(
+                            value = psiphonCdnSni,
+                            onValueChange = { psiphonCdnSni = it },
+                            label = { Text("CDN SNI دلخواه") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = psiphonCdnSets,
+                        onValueChange = { psiphonCdnSets = it },
+                        label = { Text("CDN setها (مثلاً cloudflare,fastly)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             Text(
                 "این انتخاب‌ها با موتورهای مستقل Tor و Psiphon برنامه جدا هستند.",
                 style = MaterialTheme.typography.bodySmall,
@@ -207,6 +333,23 @@ fun AetherEditorSheet(
                         masqueSni = masqueSni,
                         fragment = fragment,
                         ech = ech,
+                        opener = opener,
+                        tlsFingerprint = tlsFingerprint,
+                        nat64 = nat64,
+                        dns = dns,
+                        fragmentSize = fragmentSize,
+                        fragmentDelay = fragmentDelay,
+                        echDns = echDns,
+                        echDomain = echDomain,
+                        torBridges = torBridges,
+                        torBridgeLines = torBridgeLines,
+                        torRelays = torRelays,
+                        psiphonMode = psiphonMode,
+                        psiphonTactics = psiphonTactics,
+                        psiphonCdnIps = psiphonCdnIps,
+                        psiphonCdnSni = psiphonCdnSni,
+                        psiphonCdnSets = psiphonCdnSets,
+                        psiphonRegion = psiphonRegion,
                     )
                     onSave(name.trim(), link)
                 },
