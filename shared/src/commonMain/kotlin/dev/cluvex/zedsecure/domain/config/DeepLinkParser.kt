@@ -195,6 +195,7 @@ data class DeepLinkPreview(
             is ProfileSource.DnsTunnel -> if (source.settings.isVaydns) "VayDNS" else "DNSTT"
             is ProfileSource.Tor -> "Tor"
             is ProfileSource.Aether -> "Aether"
+            is ProfileSource.AetherSmart -> "Aether Smart"
             is ProfileSource.Ssh -> "SSH"
             is ProfileSource.MasterDns -> "MasterDNS"
             is ProfileSource.OpenConnect -> "OpenConnect"
