@@ -92,7 +92,7 @@ case "$TARGET" in
 
     # Aether is maintained as a pinned submodule, not as one of the downloadable cores.
     git -C "$ROOT" submodule update --init --recursive aether
-    "$ROOT/install-aether-libs.sh"
+    bash "$ROOT/install-aether-libs.sh"
     find "$jni" -name '*.so' -exec chmod +x {} +
     ;;
   linux|linux-x86_64|linux-arm64)
