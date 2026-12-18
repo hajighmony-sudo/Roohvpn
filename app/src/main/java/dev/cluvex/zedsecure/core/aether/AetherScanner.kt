@@ -1,0 +1,54 @@
+package dev.cluvex.zedsecure.core.aether
+
+import android.content.Context
+
+data class AetherScanResult(
+    val endpoint: AetherEndpoint,
+    val innerHop: AetherEndpoint? = null,
+    val masqueSni: String? = null,
+)
+
+object AetherScanner {
+    private const val SCAN_TIMEOUT_MS = 8 * 60_000L
+
+    private val masqueGateway = Regex("""selected MASQUE gateway (\\S+)""")
+    private val wireguardEndpoint = Regex("""selected WireGuard endpoint (\\S+)""")
+    private val goolHops = Regex("""using cloudflare edge (\\S+) \\(outer\\) and (\\S+) \\(inner\\)""")
+    private val mimHops = Regex("""masque-in-masque ready: (\\S+) \\(outer\\) and (\\S+) \\(inner\\)""")
+    private val masqueSniMove = Regex("""the scan reached gateways only with the server name ([^\\s;]+); switching to it""")
+
+    suspend fun scan(
+        context: Context,
+        profile: AetherProfile,
+        onOutput: (String) -> Unit = {},
+    ): AetherScanResult? {
+        var movedSni: String? = null
+        return AetherCoreManager.runUntil(
+            context = context,
+            arguments = AetherCoreManager.buildArguments(profile, scan = true, listenPort = 0),
+            timeoutMs = SCAN_TIMEOUT_MS,
+            onOutput = onOutput,
+            match = { line ->
+                masqueSniMove.find(line)?.let { movedSni = it.groupValues[1] }
+                parse(profile.protocol, line)?.copy(masqueSni = movedSni)
+            },
+        )
+    }
+
+    fun parse(protocol: AetherProtocol, line: String): AetherScanResult? = when (protocol) {
+        AetherProtocol.WG -> endpoint(wireguardEndpoint, line)
+        AetherProtocol.MASQUE -> endpoint(masqueGateway, line)
+        AetherProtocol.GOOL -> hops(goolHops, line)
+        AetherProtocol.MIM -> hops(mimHops, line)
+    }
+
+    private fun endpoint(regex: Regex, line: String): AetherScanResult? =
+        regex.find(line)?.groupValues?.getOrNull(1)?.let(AetherEndpoint::parse)?.let(::AetherScanResult)
+
+    private fun hops(regex: Regex, line: String): AetherScanResult? {
+        val match = regex.find(line) ?: return null
+        val outer = AetherEndpoint.parse(match.groupValues[1]) ?: return null
+        val inner = AetherEndpoint.parse(match.groupValues[2]) ?: return null
+        return AetherScanResult(outer, inner)
+    }
+}
