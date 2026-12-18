@@ -2433,12 +2433,27 @@ private fun AetherRuntimePage(
     modifier: Modifier,
 ) {
     val runtime by dev.cluvex.zedsecure.core.VpnManager.aetherRuntime.collectAsStateWithLifecycle()
+    val connection by dev.cluvex.zedsecure.core.VpnManager.status.collectAsStateWithLifecycle()
+    val activeKind by dev.cluvex.zedsecure.core.VpnManager.activeKind.collectAsStateWithLifecycle()
     val entries by dev.cluvex.zedsecure.core.LogBus.entries.collectAsStateWithLifecycle()
     val platform = LocalPlatform.current
     val recent = remember(entries) {
         entries.filter { it.source == dev.cluvex.zedsecure.core.LogSource.Aether }.takeLast(120)
     }
     val logText = remember(recent) { recent.joinToString("\n") { dev.cluvex.zedsecure.core.LogBus.render(it) } }
+    val diagnosticReport = remember(runtime, connection, activeKind, logText) {
+        buildString {
+            appendLine("Aether runtime diagnostic")
+            appendLine("Core state: ${runtime.state}")
+            appendLine("Android ABI: ${runtime.abi.ifBlank { "unknown" }}")
+            appendLine("SOCKS port: ${runtime.listenPort ?: "—"}")
+            appendLine("Core detail: ${runtime.detail}")
+            appendLine("VPN state: ${connection.state}")
+            appendLine("Active engine: ${activeKind ?: "none"}")
+            appendLine()
+            append(logText)
+        }
+    }
     SettingsPageScaffold(
         title = "Aether runtime",
         art = SettingsArts.Core,
@@ -2447,7 +2462,9 @@ private fun AetherRuntimePage(
         modifier = modifier,
     ) {
         SettingsGroup {
-            SettingsInfoRow(title = "State", body = runtime.state)
+            SettingsInfoRow(title = "Core lifecycle", body = runtime.state)
+            SettingsInfoRow(title = "VPN connection", body = connection.state.toString())
+            SettingsInfoRow(title = "Active engine", body = activeKind ?: "—")
             SettingsInfoRow(title = "Android ABI", body = runtime.abi.ifBlank { "—" })
             SettingsInfoRow(title = "SOCKS listener", body = runtime.listenPort?.toString() ?: "—")
             if (runtime.detail.isNotBlank()) SettingsInfoRow(title = "Details", body = runtime.detail)
@@ -2459,10 +2476,15 @@ private fun AetherRuntimePage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Recent output · ${recent.size}")
-                androidx.compose.material3.TextButton(
-                    enabled = logText.isNotBlank(),
-                    onClick = { platform.copyToClipboard(logText) },
-                ) { Text("Copy logs") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.TextButton(
+                        enabled = logText.isNotBlank(),
+                        onClick = { platform.copyToClipboard(logText) },
+                    ) { Text("Copy logs") }
+                    androidx.compose.material3.TextButton(
+                        onClick = { platform.copyToClipboard(diagnosticReport) },
+                    ) { Text("Copy report") }
+                }
             }
             if (recent.isEmpty()) {
                 Text("No Aether log entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
