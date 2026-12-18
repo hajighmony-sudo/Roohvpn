@@ -140,6 +140,12 @@ object AetherCoreManager {
                 profile.dns?.trim()?.takeIf { it.isNotEmpty() }?.let {
                     addAll(listOf("--dns", it))
                 }
+                profile.routeBlock.trim().takeIf { it.isNotEmpty() }?.let {
+                    addAll(listOf("--route-block", it))
+                }
+                profile.routeDirect.trim().takeIf { it.isNotEmpty() }?.let {
+                    addAll(listOf("--route-direct", it))
+                }
                 profile.masqueSni?.trim()?.takeIf { it.isNotEmpty() && protocol.overMasque }?.let {
                     addAll(listOf("--masque-sni", it))
                 }
