@@ -13,6 +13,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -40,6 +42,8 @@ object AetherCoreManager {
     private val processRef = AtomicReference<Process?>(null)
     private val readyDelivered = AtomicBoolean(false)
     private val psiphonReady = AtomicBoolean(false)
+    /** Aether probes share a Psiphon datastore and must not run beside one another. */
+    private val probeLock = Mutex()
     @Volatile private var outputThread: Thread? = null
     @Volatile private var readyThread: Thread? = null
 
@@ -206,7 +210,7 @@ object AetherCoreManager {
     ): Boolean {
         if (running.get()) stop()
         val process = try {
-            spawn(context, buildArguments(profile))
+            spawn(context, buildArguments(profile), session = true)
         } catch (e: Exception) {
             Log.e(TAG, "could not start Aether", e)
             return false
@@ -283,8 +287,9 @@ object AetherCoreManager {
         keysDir: File? = null,
         onOutput: (String) -> Unit = {},
         match: (String) -> T?,
-    ): T? = coroutineScope {
-        val process = withContext(Dispatchers.IO) { spawn(context, arguments, keysDir) }
+    ): T? = probeLock.withLock {
+        coroutineScope {
+        val process = withContext(Dispatchers.IO) { spawn(context, arguments, keysDir, session = false) }
         val lines = Channel<String>(Channel.BUFFERED)
         val reader = launch(Dispatchers.IO) {
             try {
@@ -319,6 +324,7 @@ object AetherCoreManager {
             reader.cancelAndJoin()
             lines.cancel()
         }
+        }
     }
 
     /**
@@ -331,10 +337,11 @@ object AetherCoreManager {
         timeoutMs: Long = DEFAULT_READY_TIMEOUT_MS,
         onOutput: (String) -> Unit = {},
         block: suspend (Int) -> T?,
-    ): T? = coroutineScope {
+    ): T? = probeLock.withLock {
+        coroutineScope {
         val port = withContext(Dispatchers.IO) { ServerSocket(0).use { it.localPort } }
         val process = withContext(Dispatchers.IO) {
-            spawn(context, buildArguments(profile, listenPort = port))
+            spawn(context, buildArguments(profile, listenPort = port), session = false)
         }
         val psiphonReadyForTest = AtomicBoolean(false)
         val reader = launch(Dispatchers.IO) {
@@ -369,9 +376,15 @@ object AetherCoreManager {
             }
             reader.cancelAndJoin()
         }
+        }
     }
 
-    private fun spawn(context: Context, arguments: List<String>, keysDir: File? = null): Process {
+    private fun spawn(
+        context: Context,
+        arguments: List<String>,
+        keysDir: File? = null,
+        session: Boolean,
+    ): Process {
         val binary = findBinary(context) ?: error("$BINARY_NAME is not installed for this Android ABI")
         val nativeDir = File(context.applicationInfo.nativeLibraryDir ?: error("nativeLibraryDir unavailable"))
         val workDir = AetherIdentityManager.workDir(context).apply { mkdirs() }
@@ -404,7 +417,8 @@ object AetherCoreManager {
             ).filter { File(it).isDirectory }
             if (certDirs.isNotEmpty()) put("SSL_CERT_DIR", certDirs.joinToString(":"))
 
-            val psiphonDir = File(context.filesDir, "aether-psiphon").apply { mkdirs() }
+            val psiphonDirName = if (session) "aether-psiphon" else "aether-psiphon-probe"
+            val psiphonDir = File(context.filesDir, psiphonDirName).apply { mkdirs() }
             put("AETHER_PSIPHON_DIR", psiphonDir.absolutePath)
             put("AETHER_TOR_DIR", File(workDir, "aether-tor").apply { mkdirs() }.absolutePath)
 
