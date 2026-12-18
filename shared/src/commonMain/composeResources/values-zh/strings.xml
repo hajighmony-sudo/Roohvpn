@@ -6,7 +6,8 @@
     <string name="nav_servers">服务器</string>
 
     <string name="servers_count">%1$d 个服务器</string>
-    <string name="aether_add_title">Aether 核心</string>
+    <string name="aether_add_title">普通 Aether</string>
+    <string name="aether_smart_add_title">Aether Smart</string>
     <string name="servers_add">添加服务器</string>
     <string name="servers_add_clipboard">从剪贴板导入</string>
     <string name="servers_add_manual">手动添加</string>
@@ -1002,7 +1003,7 @@
 
     <string name="add_group_import">导入</string>
     <string name="add_free_badge">免费</string>
-    <string name="add_free_hint">Psiphon、Tor 和 Cloudflare WARP 免费，无需自己的服务器。其他方式都连接到你自己的服务器或订阅。</string>
+    <string name="add_free_hint">Aether、Aether Smart、Psiphon、Tor 和 Cloudflare WARP 免费，无需自己的服务器。其他方式连接到你自己的服务器或订阅。</string>
     <string name="add_group_tunnels">隧道</string>
     <string name="add_group_dns">DNS 隧道</string>
     <string name="add_group_vpn">VPN 协议</string>

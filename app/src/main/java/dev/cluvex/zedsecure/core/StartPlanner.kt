@@ -2,6 +2,7 @@ package dev.cluvex.zedsecure.core
 
 import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.core.aether.AetherCoreManager
+import dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor
 
 import android.content.Context
 import dev.cluvex.zedsecure.R
@@ -60,14 +61,27 @@ class StartPlanner(context: Context) {
         AutoSelect.clearPrepared()
         if (chosen == null) return Plan.Failure(appContext.getString(R.string.select_config_first))
         val profile = chosen.unsealed()
-        if (profile.isAether && !AetherCoreManager.isSupported(appContext)) {
+        if ((profile.isAether || profile.isAetherSmart) && !AetherCoreManager.isSupported(appContext)) {
             return Plan.Failure("Aether is not packaged for this Android ABI (${AetherCoreManager.deviceAbi(appContext)}). Supported ABIs: ${AetherCoreManager.SUPPORTED_ANDROID_ABIS.sorted().joinToString()}.")
         }
         profile.ikev2Settings()?.let { return Plan.Ikev2(profile.name, it) }
+        // Assess the current underlying connection every time Smart is started.
+        val smartAetherProfile = if (profile.isAetherSmart) {
+            try {
+                AetherSmartAdvisor.createProfile(appContext)
+            } catch (e: Exception) {
+                return Plan.Failure(messageFor(e))
+            }
+        } else {
+            null
+        }
         val kind = engineKindOf(profile)
         val configJson = try {
-            if (kind == VpnManager.KIND_CROSS_CHAIN) buildCrossChainWrapper(profile)
-            else engineConfigOf(profile, resolveServers = kind == VpnManager.KIND_XRAY)
+            when {
+                smartAetherProfile != null -> AetherLinkParser.toShareLink(smartAetherProfile)
+                kind == VpnManager.KIND_CROSS_CHAIN -> buildCrossChainWrapper(profile)
+                else -> engineConfigOf(profile, resolveServers = kind == VpnManager.KIND_XRAY)
+            }
         } catch (e: Exception) {
             return Plan.Failure(messageFor(e))
         }
@@ -78,13 +92,16 @@ class StartPlanner(context: Context) {
             (kind == VpnManager.KIND_XRAY || kind in PROXY_ENGINES)
         return Plan.Start(
             configJson = configJson,
-            remark = if (profile.isAutoSelect) autoSelectRemark(profile) else profile.name,
+            remark = smartAetherProfile?.remark
+                ?: if (profile.isAutoSelect) autoSelectRemark(profile) else profile.name,
             kind = kind,
-            socksPort = if (profile.isAether) {
-                val link = (profile.source as? ProfileSource.Aether)?.link
-                AetherLinkParser.parse(link.orEmpty())?.listenPort ?: settings.effectiveLocalProxyPort
-            } else {
-                settings.effectiveLocalProxyPort
+            socksPort = when {
+                smartAetherProfile != null -> smartAetherProfile.listenPort
+                profile.isAether -> {
+                    val link = (profile.source as? ProfileSource.Aether)?.link
+                    AetherLinkParser.parse(link.orEmpty())?.listenPort ?: settings.effectiveLocalProxyPort
+                }
+                else -> settings.effectiveLocalProxyPort
             },
             proxyOnly = proxyOnly,
             engine = profile.engineLabel,
@@ -134,7 +151,7 @@ class StartPlanner(context: Context) {
 
     fun engineKindOf(profile: VpnProfile): String = when {
         profile.isCrossChain -> VpnManager.KIND_CROSS_CHAIN
-        profile.isAether -> VpnManager.KIND_AETHER
+        profile.isAether || profile.isAetherSmart -> VpnManager.KIND_AETHER
         profile.psiphonSettings() != null -> VpnManager.KIND_PSIPHON
         profile.dnsTunnelSettings() != null -> VpnManager.KIND_DNS_TUNNEL
         profile.masterDnsSettings() != null -> VpnManager.KIND_MASTERDNS

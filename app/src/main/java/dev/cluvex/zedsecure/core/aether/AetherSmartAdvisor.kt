@@ -51,7 +51,34 @@ object AetherSmartAdvisor {
      * Endpoint stays null; the native scanner must validate a reachable gateway.
      */
     fun createProfile(context: Context, listenPort: Int = 10819): AetherProfile {
-        return profileFor(assess(context), listenPort)
+        val assessment = assess(context)
+        val compatible = if (
+            assessment.recommendedCarrier == CarrierPath.PSIPHON &&
+            !AetherCoreManager.isPsiphonSupported(context)
+        ) {
+            if (AetherCoreManager.isTorTransportSupported(context)) {
+                assessment.copy(
+                    recommendedProtocol = AetherProtocol.MASQUE,
+                    recommendedTransport = AetherTransport.HTTP2,
+                    recommendedCarrier = CarrierPath.TOR,
+                    reason = "Psiphon is unavailable on this build; Aether Smart selected the bundled Tor transport.",
+                )
+            } else {
+                assessment.copy(
+                    recommendedProtocol = AetherProtocol.WG,
+                    recommendedTransport = AetherTransport.HTTP3,
+                    recommendedScanMode = AetherScanMode.BALANCED,
+                    recommendedCarrier = CarrierPath.PURE,
+                    preferIranianSni = false,
+                    enableFragment = false,
+                    obfuscation = null,
+                    reason = "Psiphon and Tor transports are unavailable; Aether Smart selected the standalone WireGuard path.",
+                )
+            }
+        } else {
+            assessment
+        }
+        return profileFor(compatible, listenPort)
     }
 
     internal fun profileFor(assessment: Assessment, listenPort: Int = 10819): AetherProfile {

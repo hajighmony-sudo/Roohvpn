@@ -6,7 +6,8 @@
     <string name="nav_servers">Серверы</string>
 
     <string name="servers_count">Серверов: %1$d</string>
-    <string name="aether_add_title">Ядро Aether</string>
+    <string name="aether_add_title">Обычный Aether</string>
+    <string name="aether_smart_add_title">Aether Smart</string>
     <string name="servers_add">Добавить сервер</string>
     <string name="servers_add_clipboard">Импорт из буфера обмена</string>
     <string name="servers_add_manual">Добавить вручную</string>
@@ -1002,7 +1003,7 @@
 
     <string name="add_group_import">Импорт</string>
     <string name="add_free_badge">Бесплатно</string>
-    <string name="add_free_hint">Psiphon, Tor и Cloudflare WARP бесплатны и не требуют своего сервера. Остальные способы подключаются к вашему серверу или подписке.</string>
+    <string name="add_free_hint">Aether, Aether Smart, Psiphon, Tor и Cloudflare WARP бесплатны и не требуют собственного сервера. Остальные способы подключаются к вашему серверу или подписке.</string>
     <string name="add_group_tunnels">Туннели</string>
     <string name="add_group_dns">DNS-туннели</string>
     <string name="add_group_vpn">Протоколы VPN</string>

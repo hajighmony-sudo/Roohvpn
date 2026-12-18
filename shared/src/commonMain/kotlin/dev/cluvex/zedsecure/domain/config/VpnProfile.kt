@@ -38,6 +38,10 @@ sealed interface ProfileSource {
     data class Aether(val link: String) : ProfileSource
 
     @Serializable
+    @SerialName("aether_smart")
+    data object AetherSmart : ProfileSource
+
+    @Serializable
     @SerialName("ssh")
     data class Ssh(val settings: SshProfile) : ProfileSource
 
@@ -113,6 +117,8 @@ data class VpnProfile(
 
     val isAether: Boolean get() = source is ProfileSource.Aether
 
+    val isAetherSmart: Boolean get() = source is ProfileSource.AetherSmart
+
     val isSsh: Boolean get() = source is ProfileSource.Ssh
 
     val isSniSpoof: Boolean get() = source is ProfileSource.SniSpoof
@@ -162,7 +168,7 @@ data class VpnProfile(
     fun sniSpoofSettings(): SniSpoofProfile? = (source as? ProfileSource.SniSpoof)?.settings
 
     val isManagedTunnel: Boolean
-        get() = isPsiphon || isDnsTunnel || isMasterDns || isTor || isAether || isSsh || isSniSpoof ||
+        get() = isPsiphon || isDnsTunnel || isMasterDns || isTor || isAether || isAetherSmart || isSsh || isSniSpoof ||
             isOpenConnect || isSystemIkev2 || isCrossChain || isSingBoxConfig
 
     val isDnsBasedTunnel: Boolean get() = isDnsTunnel || isMasterDns
@@ -207,7 +213,7 @@ data class VpnProfile(
     fun crossChainSettings(): Pair<String, String>? =
         (source as? ProfileSource.CrossChain)?.let { it.innerId to it.outerId }
 
-    val isEditable: Boolean get() = !isLocked
+    val isEditable: Boolean get() = !isLocked && !isAetherSmart
 
     fun runnable(): VpnProfile {
         val settings = (source as? ProfileSource.Ikev2)?.settings ?: return this
@@ -231,6 +237,7 @@ data class VpnProfile(
         is ProfileSource.DnsTunnel -> ZedLink.build(name, src)
         is ProfileSource.Tor -> ZedLink.build(name, src)
         is ProfileSource.Aether -> src.link
+        is ProfileSource.AetherSmart -> null
         is ProfileSource.Ssh -> ZedLink.build(name, src)
 
         is ProfileSource.SniSpoof -> SniSpoofLink.build(src.settings, name)
@@ -283,6 +290,7 @@ data class VpnProfile(
             else throw IllegalStateException("IKEv2 profiles do not build Xray config")
         is ProfileSource.Tor -> throw IllegalStateException("Tor profiles do not build Xray config")
         is ProfileSource.Aether -> throw IllegalStateException("Aether profiles do not build Xray config")
+        is ProfileSource.AetherSmart -> throw IllegalStateException("Aether Smart profiles do not build Xray config")
         is ProfileSource.Ssh -> throw IllegalStateException("SSH profiles do not build Xray config")
 
         is ProfileSource.ProxyChain ->
@@ -481,6 +489,21 @@ data class VpnProfile(
             )
         }
 
+        fun fromAetherSmart(
+            id: String,
+            addedAt: Long,
+            name: String = "Aether Smart",
+        ): VpnProfile = VpnProfile(
+            id = id,
+            name = name.ifBlank { "Aether Smart" },
+            protocol = "AETHER-SMART",
+            address = "auto",
+            port = 0,
+            transportLabel = "Aether · Smart / Auto",
+            source = ProfileSource.AetherSmart,
+            addedAt = addedAt,
+        )
+
         fun fromTor(id: String, addedAt: Long, name: String): VpnProfile = VpnProfile(
             id = id,
             name = name.ifBlank { "Tor" },
@@ -570,6 +593,7 @@ data class VpnProfile(
             is ProfileSource.Link -> if (SingBoxLinks.handles(src.link)) ENGINE_SINGBOX else ENGINE_XRAY
             is ProfileSource.Tor -> "Tor"
             is ProfileSource.Aether -> "Aether"
+            is ProfileSource.AetherSmart -> "Aether Smart"
             is ProfileSource.Psiphon -> "Psiphon"
             is ProfileSource.DnsTunnel -> if (src.settings.isVaydns) "VayDNS" else "DNSTT"
             is ProfileSource.MasterDns -> "MasterDNS"

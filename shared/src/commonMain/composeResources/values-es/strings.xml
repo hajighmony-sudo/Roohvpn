@@ -4,7 +4,8 @@
     <string name="nav_home">Inicio</string>
     <string name="nav_servers">Servidores</string>
     <string name="servers_count">%1$d servidores</string>
-    <string name="aether_add_title">Núcleo Aether</string>
+    <string name="aether_add_title">Aether normal</string>
+    <string name="aether_smart_add_title">Aether Smart</string>
     <string name="servers_add">Añadir servidor</string>
     <string name="servers_add_clipboard">Importar del portapapeles</string>
     <string name="servers_add_manual">Añadir manualmente</string>
@@ -961,7 +962,7 @@
     <string name="speedtest_data_note">Usa hasta %1$d MB por prueba</string>
     <string name="add_group_import">Importar</string>
     <string name="add_free_badge">Gratis</string>
-    <string name="add_free_hint">Psiphon, Tor y Cloudflare WARP son gratis y no necesitan un servidor propio. Todo lo demás se conecta a tu propio servidor o suscripción.</string>
+    <string name="add_free_hint">Aether, Aether Smart, Psiphon, Tor y Cloudflare WARP son gratis y no necesitan un servidor propio. Los demás métodos se conectan a tu servidor o suscripción.</string>
     <string name="add_group_tunnels">Túneles</string>
     <string name="add_group_dns">Túneles DNS</string>
     <string name="add_group_vpn">Protocolos VPN</string>

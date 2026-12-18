@@ -6,6 +6,7 @@
 
     <string name="servers_count">%1$d servers</string>
     <string name="aether_add_title">Aether</string>
+    <string name="aether_smart_add_title">Aether Smart</string>
     <string name="servers_add">Add server</string>
     <string name="servers_add_clipboard">Import from clipboard</string>
     <string name="servers_add_manual">Add manually</string>
@@ -1025,7 +1026,7 @@
 
     <string name="add_group_import">Import</string>
     <string name="add_free_badge">Free</string>
-    <string name="add_free_hint">Psiphon, Tor and Cloudflare WARP are free and need no server of your own. Everything else connects to your own server or subscription.</string>
+    <string name="add_free_hint">Aether, Aether Smart, Psiphon, Tor and Cloudflare WARP are free and need no server of your own. Everything else connects to your own server or subscription.</string>
     <string name="add_group_tunnels">Tunnels</string>
     <string name="add_group_dns">DNS tunnels</string>
     <string name="add_group_vpn">VPN protocols</string>

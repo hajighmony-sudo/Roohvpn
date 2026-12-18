@@ -1721,6 +1721,11 @@ fun ServersScreen(
                 showAddSheet = false
                 showAether = true
             },
+            onAetherSmart = {
+                showAddSheet = false
+                repository.addAetherSmart()
+                onServerActivated()
+            },
             onDnsTunnel = {
                 showAddSheet = false
                 showDnsTunnel = true
@@ -2689,6 +2694,7 @@ private fun AddServerSheet(
     onCustom: () -> Unit,
     onPsiphon: () -> Unit,
     onAether: () -> Unit,
+    onAetherSmart: () -> Unit,
     onDnsTunnel: () -> Unit,
     onMasterDns: () -> Unit,
     onOpenConnect: () -> Unit,
@@ -2703,7 +2709,7 @@ private fun AddServerSheet(
 ) {
     if (dev.cluvex.zedsecure.ui.noir.Noir.active) {
         dev.cluvex.zedsecure.ui.noir.NoirServersAddSheet(
-            onDismiss, onPasteLink, onImportFile, onScanQr, onScanQrImage, onManual, onCustom, onPsiphon, onAether, onDnsTunnel,
+            onDismiss, onPasteLink, onImportFile, onScanQr, onScanQrImage, onManual, onCustom, onPsiphon, onAether, onAetherSmart, onDnsTunnel,
             onMasterDns, onOpenConnect, onIkev2, onTor, onSsh, onWarp, onSniSpoof, onProxyChain, onCrossChain, onSubscription,
         )
         return
@@ -2757,7 +2763,8 @@ private fun AddServerSheet(
 
             OptionGroup(Res.string.add_group_tunnels)
             Option(Res.drawable.ic_bolt, Res.string.psiphon_add_title, onPsiphon, free = true)
-            Option(Res.drawable.ic_public, Res.string.aether_add_title, onAether)
+            Option(Res.drawable.ic_public, Res.string.aether_add_title, onAether, free = true)
+            Option(Res.drawable.ic_bolt, Res.string.aether_smart_add_title, onAetherSmart, free = true)
             Option(Res.drawable.ic_lock, Res.string.tor_add_title, onTor, free = true)
             Option(Res.drawable.ic_speed, Res.string.ssh_add_title, onSsh)
             Option(Res.drawable.ic_public, Res.string.warp_add_title, onWarp, free = true)
@@ -2826,7 +2833,8 @@ private fun GlassAddServerSheet(
         }
         dev.cluvex.zedsecure.ui.glass.GlassSheetGroup(stringResource(Res.string.add_group_tunnels)) {
             dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.psiphon_add_title), ios.green(false), icons.Bolt, onPsiphon, badge = free)
-            dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.aether_add_title), ios.blue(false), icons.Link, onAether)
+            dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.aether_add_title), ios.blue(false), icons.Link, onAether, badge = free)
+            dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.aether_smart_add_title), ios.blue(false), icons.Bolt, onAetherSmart, badge = free)
             dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.tor_add_title), ios.purple(false), icons.Layers, onTor, badge = free)
             dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.ssh_add_title), ios.gray(false), icons.Code, onSsh)
             dev.cluvex.zedsecure.ui.glass.GlassSheetRow(stringResource(Res.string.warp_add_title), ios.orange(false), icons.Cloud, onWarp, badge = free)

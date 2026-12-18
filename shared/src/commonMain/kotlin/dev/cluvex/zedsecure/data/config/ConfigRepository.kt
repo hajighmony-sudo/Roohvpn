@@ -506,6 +506,23 @@ class ConfigRepository(private val store: KeyValueStore) {
         return saved
     }
 
+    /**
+     * Add the device-local automatic Aether profile. Keep one Smart entry in the server list.
+     * Its settings are evaluated at connection time, not when this profile is created.
+     */
+    fun addAetherSmart(name: String = "Aether Smart"): VpnProfile {
+        _profiles.value.firstOrNull { it.isAetherSmart }?.let { return it }
+        val profile = VpnProfile.fromAetherSmart(
+            id = newId(),
+            addedAt = currentTimeMillis(),
+            name = name,
+        )
+        _profiles.value = listOf(profile) + _profiles.value
+        persistProfiles()
+        if (_activeId.value == null) setActive(profile.id)
+        return profile
+    }
+
     fun updateAether(id: String, link: String): Result<VpnProfile> = runCatching {
         require(AetherShareLink.isAetherLink(link)) { "not an aether:// profile" }
         val existing = profile(id) ?: throw IllegalArgumentException("unknown profile")
