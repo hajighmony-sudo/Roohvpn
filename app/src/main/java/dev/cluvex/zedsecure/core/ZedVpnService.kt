@@ -912,7 +912,14 @@ class ZedVpnService : VpnService() {
                     }
                     val selected = activeAetherSmartProfile ?: controller.profile
                     remark = selected.remark
-                    VpnManager.onConnected(remark)
+                    if (!connected) {
+                        // A fallback may be the first path that passes readiness; complete the
+                        // original connection lifecycle after the TUN bridge is already attached.
+                        VpnManager.activeSocksPort = port
+                        finishConnected()
+                    } else {
+                        VpnManager.onConnected(remark)
+                    }
                     val caps = underlyingNetwork?.let {
                         getSystemService(android.net.ConnectivityManager::class.java)?.getNetworkCapabilities(it)
                     }
@@ -957,6 +964,10 @@ class ZedVpnService : VpnService() {
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
         val caps = underlyingNetwork?.let { cm?.getNetworkCapabilities(it) }
             ?: cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        if (caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            LogBus.append("W/Aether Smart: no physical Internet underlay is available for a carrier fallback")
+            return false
+        }
         val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(
             context = this,
             failed = failedProfile,

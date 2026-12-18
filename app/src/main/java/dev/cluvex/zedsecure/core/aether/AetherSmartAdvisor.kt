@@ -360,7 +360,7 @@ object AetherSmartAdvisor {
                 noize = null
                 reason = "No validated Internet path is available; use the conservative Aether default until the network is ready."
             }
-            cellular && metered && (veryLowBandwidth || (roaming && lowBandwidth) || !internetValidated) -> {
+            cellular && metered && lowBandwidth -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
@@ -369,7 +369,7 @@ object AetherSmartAdvisor {
                 noize = if (veryLowBandwidth) "aggressive" else "medium"
                 reason = "Metered cellular link is constrained or not validated; prefer Aether's internal Psiphon path."
             }
-            !cellular && metered && (veryLowBandwidth || !internetValidated) -> {
+            !cellular && metered && veryLowBandwidth -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.FULL else AetherScanMode.BALANCED
