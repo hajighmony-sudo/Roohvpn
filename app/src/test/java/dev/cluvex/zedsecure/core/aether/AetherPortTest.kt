@@ -273,6 +273,13 @@ class AetherPortTest {
         assertEquals(original.psiphonRegion, parsed?.psiphonRegion)
     }
     
+
+    @Test
+    fun smartListenerAllocatorReturnsAValidBasePort() {
+        val port = AetherCoreManager.allocateListenPort()
+        assertTrue(port in 1024..65532)
+    }
+
     @Test
     fun endpointParserAcceptsIpv6AndRejectsInvalidPorts() {
         assertEquals(

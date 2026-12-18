@@ -278,13 +278,32 @@ object AetherCoreManager {
         return File(dir, BINARY_NAME).takeIf { it.isFile && it.canExecute() }
     }
 
-    /** Allocate a temporary base listener with room for Aether's two additional listeners. */
+    /**
+     * Find a free base listener port and verify the two adjacent ports Aether may need for
+     * its own and its internal Tor/Psiphon listeners. The temporary reservations are released
+     * before returning; spawn() still reports a bind race as a normal startup failure.
+     */
     fun allocateListenPort(): Int {
-        repeat(8) {
-            val port = ServerSocket(0).use { it.localPort }
-            if (port in 1024..65532) return port
+        repeat(32) {
+            val port = runCatching { ServerSocket(0).use { it.localPort } }.getOrNull()
+                ?: return@repeat
+            if (port !in 1024..65532) return@repeat
+
+            val reservations = mutableListOf<ServerSocket>()
+            var available = false
+            try {
+                for (candidate in port..(port + 2)) {
+                    reservations += ServerSocket(candidate)
+                }
+                available = true
+            } catch (_: Exception) {
+                // A port was claimed between the ephemeral allocation and the range check.
+            } finally {
+                reservations.forEach { socket -> runCatching { socket.close() } }
+            }
+            if (available) return port
         }
-        error("Could not allocate a loopback port with room for Aether's additional listeners")
+        error("Could not allocate three consecutive loopback ports for the Aether listeners")
     }
 
     fun socksPortIsReady(port: Int, timeoutMs: Int = 500): Boolean = try {

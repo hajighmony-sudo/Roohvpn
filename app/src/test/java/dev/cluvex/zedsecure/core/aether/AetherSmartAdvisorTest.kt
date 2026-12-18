@@ -289,6 +289,35 @@ class AetherSmartAdvisorTest {
         assertTrue(AetherSmartAdvisor.requiresReconfigure(profile, profile.copy(protocol = AetherProtocol.MASQUE)))
     }
 
+
+    @Test
+    fun roamingCellularIsTreatedAsMeteredForSmartCarrierSelection() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = false,
+            downstreamKbps = 900,
+            upstreamKbps = 250,
+            roaming = true,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, assessment.recommendedCarrier)
+        assertTrue(assessment.preferIranianSni)
+        assertTrue(assessment.enableFragment)
+    }
+
+    @Test
+    fun unknownBandwidthIsNotMisclassifiedAsSlow() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            downstreamKbps = 0,
+            upstreamKbps = 0,
+        )
+        assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
+        assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
+        assertEquals(AetherTransport.HTTP3, assessment.recommendedTransport)
+        assertFalse(assessment.enableFragment)
+    }
+
     @Test
     fun sniPoolCanStayUnsetOnCleanWifi() {
         val sni = AetherSmartSniPool.preferredSni(
