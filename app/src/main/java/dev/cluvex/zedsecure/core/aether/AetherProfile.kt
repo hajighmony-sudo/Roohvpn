@@ -1,8 +1,8 @@
 package dev.cluvex.zedsecure.core.aether
 
 /**
- * Minimal profile data needed to start an Aether core.
- * This is isolated from the main server/profile models so Stage 2 does not touch them.
+ * Settings owned by the independent Aether core. These are deliberately separate from the
+ * application's standalone Psiphon and Tor profile types.
  */
 data class AetherProfile(
     val remark: String = "Aether",
@@ -21,4 +21,6 @@ data class AetherProfile(
     val obfuscation: String? = null,
     val fragment: Boolean = false,
     val ech: Boolean = false,
+    /** Optional inner hop for GOOL (WARP-in-WARP) or MIM (MASQUE-in-MASQUE). */
+    val innerEndpoint: String? = null,
 )
