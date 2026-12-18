@@ -19,9 +19,11 @@ jobs:
         with:
           go-version: "1.25.x"
       - uses: android-actions/setup-android@v3
-      - name: Install Android NDK and native build tools
+        with:
+          packages: platform-tools
+      - name: Install Android platform, NDK and native build tools
         run: |
-          sdkmanager --install "ndk;27.2.12479018"
+          sdkmanager --install "platforms;android-37.0" "platform-tools" "ndk;27.2.12479018"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build libclang-dev
