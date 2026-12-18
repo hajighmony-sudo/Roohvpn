@@ -114,8 +114,8 @@ class ZedVpnService : VpnService() {
     @Volatile private var swappingCore = false
     @Volatile private var aetherSmartSession = false
     @Volatile private var activeAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
-    private val smartAttemptedCarriers = java.util.Collections.synchronizedSet(
-        mutableSetOf<dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.CarrierPath>(),
+    private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
+        mutableSetOf<String>(),
     )
 
     private val startLock = kotlinx.coroutines.sync.Mutex()
@@ -860,12 +860,12 @@ class ZedVpnService : VpnService() {
 
         aetherSmartSession = engineName.equals("Aether Smart", ignoreCase = true)
         activeAetherSmartProfile = profile.takeIf { aetherSmartSession }
-        smartAttemptedCarriers.clear()
+        smartAttemptedStrategies.clear()
         if (aetherSmartSession) {
             // Watch the physical underlay before the first Aether attempt so early carrier
             // failures are assessed against Wi-Fi/cellular, not the VPN network itself.
             watchUnderlyingNetwork()
-            smartAttemptedCarriers.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(profile))
+            smartAttemptedStrategies.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(profile))
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(
                 aetherSmartUnderlyingCapabilities(),
             )
@@ -1002,9 +1002,12 @@ class ZedVpnService : VpnService() {
             capabilities = caps,
         )
         for (candidate in candidates) {
-            val carrier = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(candidate)
-            if (!smartAttemptedCarriers.add(carrier)) continue
-            LogBus.append("W/Aether Smart: " + failureReason + "; trying " + candidate.remark)
+            val routeKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate)
+            if (!smartAttemptedStrategies.add(routeKey)) continue
+            LogBus.append(
+                "W/Aether Smart: " + failureReason + "; trying " + candidate.remark +
+                    "; SNI=" + (candidate.masqueSni ?: "automatic"),
+            )
             activeAetherSmartProfile = candidate
             remark = candidate.remark
             VpnManager.updateAetherRuntime(
@@ -1056,8 +1059,8 @@ class ZedVpnService : VpnService() {
                 )
                 return@launch
             }
-            smartAttemptedCarriers.clear()
-            smartAttemptedCarriers.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.carrierOf(next))
+            smartAttemptedStrategies.clear()
+            smartAttemptedStrategies.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(next))
             LogBus.append(
                 "I/Aether Smart: physical network changed; " +
                     "switching from " + current.remark + " to " + next.remark,
@@ -1285,6 +1288,10 @@ class ZedVpnService : VpnService() {
                 val previous = underlyingNetwork
                 if (smartAether) {
                     val selected = UnderlyingNetwork.bestAvailable(this@ZedVpnService)?.first ?: network
+                    if (previous != null && previous != selected) {
+                        resetAetherSmartAttempts()
+                        LogBus.append("I/Aether Smart: physical underlay changed; retry history reset")
+                    }
                     underlyingNetwork = selected
                     scheduleAetherSmartAdaptation(selected)
                     return
@@ -1313,6 +1320,7 @@ class ZedVpnService : VpnService() {
                 if (underlyingNetwork != network) return
                 underlyingNetwork = null
                 if (smartAether) {
+                    resetAetherSmartAttempts()
                     scope.launch {
                         delay(NETWORK_SETTLE_MS)
                         if (underlyingNetwork != null) return@launch
@@ -1332,6 +1340,15 @@ class ZedVpnService : VpnService() {
         UnderlyingNetwork.watch(this, callback)
             .onSuccess { underlyingWatch = callback }
             .onFailure { Log.w(TAG, "network change watch unavailable", it) }
+    }
+
+    private fun resetAetherSmartAttempts() {
+        smartAttemptedStrategies.clear()
+        activeAetherSmartProfile?.let { profile ->
+            smartAttemptedStrategies.add(
+                dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(profile),
+            )
+        }
     }
 
     private fun stopUnderlyingWatch() {
@@ -1820,7 +1837,7 @@ class ZedVpnService : VpnService() {
         aether?.stop(); aether = null
         aetherSmartSession = false
         activeAetherSmartProfile = null
-        smartAttemptedCarriers.clear()
+        smartAttemptedStrategies.clear()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
         tor?.stop(); tor = null

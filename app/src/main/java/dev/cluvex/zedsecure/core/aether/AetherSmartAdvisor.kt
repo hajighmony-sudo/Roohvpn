@@ -19,6 +19,9 @@ object AetherSmartAdvisor {
 
     enum class Access { WIFI, CELLULAR, ETHERNET, OTHER, OFFLINE }
 
+    private const val MAX_SNI_FALLBACKS = 2
+    private const val MAX_PROFILE_FALLBACKS = 6
+
     enum class CarrierPath {
         PURE,
         PSIPHON,
@@ -263,27 +266,94 @@ object AetherSmartAdvisor {
         )
     }
 
-    /** Alternative internal paths used only after a Smart path fails. */
+    /** Alternative internal paths and SNI candidates used only after a Smart path fails. */
     fun fallbackProfiles(
         context: Context,
         failed: AetherProfile,
         capabilities: NetworkCapabilities?,
     ): List<AetherProfile> {
         val base = assess(capabilities)
-        val failedCarrier = carrierOf(failed)
-        val order = fallbackOrder(failedCarrier, base.recommendedCarrier)
+        if (startBlockReason(base) != null) return emptyList()
+
         val psiphonAvailable = AetherCoreManager.isPsiphonSupported(context)
         val torAvailable = AetherCoreManager.isTorSupported(context)
-        return order.mapNotNull { carrier ->
+        val resolved = resolveAvailableCarrier(base, psiphonAvailable, torAvailable)
+        val candidates = mutableListOf<AetherProfile>()
+
+        fun enqueue(candidate: AetherProfile) {
+            if (
+                requiresReconfigure(failed, candidate) &&
+                candidates.none { strategyKey(it) == strategyKey(candidate) }
+            ) {
+                candidates += candidate
+            }
+        }
+
+        val nextSnis = AetherSmartSniPool.fallbackCandidates(
+            access = base.access,
+            metered = base.metered || base.roaming,
+            preferIranian = base.preferIranianSni,
+            currentSni = failed.masqueSni,
+        )
+
+        // If a MASQUE attempt failed, rotate the SNI before changing the internal carrier.
+        if (failed.protocol.overMasque) {
+            nextSnis.take(MAX_SNI_FALLBACKS).forEach { sni ->
+                enqueue(failed.copy(masqueSni = sni))
+            }
+        } else if (carrierOf(failed) == CarrierPath.PURE && failed.protocol == AetherProtocol.WG) {
+            // Keep the pure Aether path available as a protocol fallback before adding another
+            // process: try MASQUE/HTTP2 with a network-appropriate SNI hint.
+            val sni = nextSnis.firstOrNull()
+            if (sni != null) {
+                val veryLow = base.downstreamKbps in 1 until 1_500 ||
+                    base.upstreamKbps in 1 until 400
+                enqueue(
+                    failed.copy(
+                        remark = "Aether Smart · MASQUE fallback",
+                        protocol = AetherProtocol.MASQUE,
+                        transport = AetherTransport.HTTP2,
+                        scanMode = if (veryLow) AetherScanMode.FULL else AetherScanMode.BALANCED,
+                        masqueSni = sni,
+                        fragment = false,
+                        fragmentSize = null,
+                        fragmentDelay = null,
+                        obfuscation = "light",
+                    ),
+                )
+            }
+        }
+
+        val order = fallbackOrder(carrierOf(failed), resolved.recommendedCarrier)
+        for (carrier in order) {
             val available = when (carrier) {
                 CarrierPath.PURE -> true
                 CarrierPath.PSIPHON -> psiphonAvailable
                 CarrierPath.TOR -> torAvailable
             }
-            if (!available) return@mapNotNull null
-            profileFor(withCarrier(base, carrier, "Aether Smart fallback selected " + carrier.name), failed.listenPort)
-        }.filter { requiresReconfigure(failed, it) }
-            .distinctBy(::carrierOf)
+            if (!available) continue
+
+            val route = profileFor(
+                withCarrier(base, carrier, "Aether Smart fallback selected " + carrier.name),
+                failed.listenPort,
+            )
+            enqueue(route)
+
+            // Also retain one alternate SNI for each MASQUE-based carrier candidate. This is
+            // intentionally bounded so a bad network cannot trigger an unbounded retry sequence.
+            if (route.protocol.overMasque) {
+                val alternateSni = AetherSmartSniPool.fallbackCandidates(
+                    access = base.access,
+                    metered = base.metered || base.roaming,
+                    preferIranian = base.preferIranianSni,
+                    currentSni = route.masqueSni,
+                ).firstOrNull()
+                if (alternateSni != null) enqueue(route.copy(masqueSni = alternateSni))
+            }
+            if (candidates.size >= MAX_PROFILE_FALLBACKS) break
+        }
+
+        return candidates.take(MAX_PROFILE_FALLBACKS)
     }
 
     internal fun fallbackOrder(
@@ -305,6 +375,20 @@ object AetherSmartAdvisor {
         profile.tor != AetherTor.OFF -> CarrierPath.TOR
         else -> CarrierPath.PURE
     }
+
+    /** Stable key for deduplicating retries; cosmetic remarks are deliberately ignored. */
+    fun strategyKey(profile: AetherProfile): String = listOf(
+        profile.protocol.value,
+        profile.transport.value,
+        profile.tor.value,
+        profile.psiphon.value,
+        profile.masqueSni.orEmpty().lowercase(),
+        profile.scanMode.value,
+        profile.fragment.toString(),
+        profile.fragmentSize.orEmpty(),
+        profile.fragmentDelay.orEmpty(),
+        profile.obfuscation.orEmpty(),
+    ).joinToString("|")
 
     /** Ignore harmless bandwidth estimate changes; restart only when the actual strategy changes. */
     fun requiresReconfigure(current: AetherProfile, next: AetherProfile): Boolean =
@@ -338,11 +422,27 @@ object AetherSmartAdvisor {
         val up = if (assessment.upstreamKbps > 0) {
             (assessment.upstreamKbps / 1000).toString() + " Mbps up-estimate"
         } else "up-estimate unknown"
-        val cost = if (assessment.metered) "metered" else "unmetered"
-        val validation = if (assessment.internetValidated) "validated" else "not validated"
-        return network + " · " + cost + " · " + validation + " · " + down + " · " + up +
-            " · " + path + " · " + profile.protocol.value + "/" + profile.transport.value +
-            " · " + assessment.reason
+        val details = mutableListOf<String>()
+        details += network
+        details += if (assessment.metered) "metered" else "unmetered"
+        if (assessment.roaming) details += "roaming"
+        details += if (assessment.internetValidated) "Internet validated" else "Internet not validated"
+        details += down
+        details += up
+        details += path
+        details += profile.protocol.value + "/" + profile.transport.value
+        details += "scan=" + profile.scanMode.value
+        details += "TLS=" + profile.tlsFingerprint
+        profile.masqueSni?.takeIf { it.isNotBlank() }?.let { details += "SNI=" + it }
+        if (profile.fragment) {
+            details += "fragment=" + (profile.fragmentSize ?: "default") +
+                "/" + (profile.fragmentDelay ?: "default")
+        }
+        profile.obfuscation?.takeIf { it.isNotBlank() }?.let { details += "obfuscation=" + it }
+        if (assessment.captivePortal) details += "captive-portal"
+        if (!assessment.hasInternet) details += "no-Internet"
+        details += assessment.reason
+        return details.joinToString(" · ")
     }
 
     /**

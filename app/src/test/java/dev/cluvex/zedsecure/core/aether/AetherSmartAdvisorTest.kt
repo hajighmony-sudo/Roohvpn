@@ -361,4 +361,81 @@ class AetherSmartAdvisorTest {
         )
         assertNull(sni)
     }
+
+    @Test
+    fun sniPoolIncludesWellKnownIranianServicesAndOnlyValidUniqueHostnames() {
+        val candidates = AetherSmartSniPool.allCandidates()
+        assertTrue(candidates.contains("www.digikala.com"))
+        assertTrue(candidates.contains("www.aparat.com"))
+        assertTrue(candidates.contains("www.varzesh3.com"))
+        assertTrue(candidates.contains("www.divar.ir"))
+        assertTrue(candidates.contains("www.snapp.ir"))
+        assertEquals(candidates.size, candidates.distinct().size)
+        assertTrue(candidates.all(AetherSmartSniPool::isValidHostname))
+    }
+
+    @Test
+    fun cellularSniCandidatesPrioritizeIranianDomainsAndRotatePastCurrentSni() {
+        val first = AetherSmartSniPool.preferredSni(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            preferIranian = true,
+        )
+        assertNotNull(first)
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(first))
+
+        val fallback = AetherSmartSniPool.fallbackCandidates(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            preferIranian = true,
+            currentSni = first,
+        )
+        assertTrue(fallback.isNotEmpty())
+        assertFalse(fallback.contains(first))
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(fallback.first()))
+    }
+
+    @Test
+    fun cleanWifiKeepsInitialSniUnsetButUsesGlobalFallbackFirst() {
+        assertNull(
+            AetherSmartSniPool.preferredSni(
+                access = AetherSmartAdvisor.Access.WIFI,
+                metered = false,
+                preferIranian = false,
+            ),
+        )
+        val fallback = AetherSmartSniPool.fallbackCandidates(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            preferIranian = false,
+        )
+        assertEquals(AetherSmartSniPool.GLOBAL_FALLBACK.first(), fallback.first())
+    }
+
+    @Test
+    fun smartStrategyKeyTracksSniButIgnoresCosmeticRemark() {
+        val base = AetherSmartAdvisor.profileFor(
+            AetherSmartAdvisor.recommendFull(
+                access = AetherSmartAdvisor.Access.WIFI,
+                metered = false,
+                downstreamKbps = 80_000,
+                upstreamKbps = 20_000,
+            ),
+        )
+        val renamed = base.copy(remark = "renamed profile")
+        val sniChanged = base.copy(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP2,
+            masqueSni = "www.cloudflare.com",
+        )
+        assertEquals(
+            AetherSmartAdvisor.strategyKey(base),
+            AetherSmartAdvisor.strategyKey(renamed),
+        )
+        assertFalse(
+            AetherSmartAdvisor.strategyKey(base) ==
+                AetherSmartAdvisor.strategyKey(sniChanged),
+        )
+    }
+
 }
