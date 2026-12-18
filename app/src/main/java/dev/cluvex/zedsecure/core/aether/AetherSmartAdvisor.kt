@@ -1,9 +1,9 @@
 package dev.cluvex.zedsecure.core.aether
 
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import dev.cluvex.zedsecure.core.UnderlyingNetwork
 
 /**
  * Privacy-preserving Aether Smart decision engine.
@@ -44,11 +44,13 @@ object AetherSmartAdvisor {
         val roaming: Boolean = false,
     )
 
-    /** Evaluate Android's current default network before the VPN TUN is established. */
+    /**
+     * Evaluate the best physical Internet underlay. Do not trust activeNetwork here: once any
+     * VPN is active Android may report that VPN as the default network rather than its underlay.
+     */
     fun assess(context: Context): Assessment {
-        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = manager.activeNetwork ?: return offline()
-        return assess(manager.getNetworkCapabilities(network))
+        val physical = UnderlyingNetwork.bestAvailable(context) ?: return offline()
+        return assess(physical.second)
     }
 
     /** Evaluate a specific physical underlay reported by UnderlyingNetwork. */
