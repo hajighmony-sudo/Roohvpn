@@ -110,24 +110,28 @@ object GhostModManager {
 
     fun shouldApplyAntiDpi(): Boolean = isEnabled()
 
+    /**
+     * Report only options backed by an actual adapter.
+     * Legacy fields remain in EngineHints for binary/API compatibility, but are deliberately off.
+     */
     fun getEngineHints(): EngineHints {
         val cfg = getConfig()
         if (!cfg.enabled) return EngineHints.none()
         return EngineHints(
-            forceReality = cfg.manual.reality,
+            forceReality = false,
             forceUtls = cfg.manual.utlsMimicry,
             utlsFingerprint = cfg.manual.utlsFingerprint,
-            enableVision = cfg.manual.xtlsVision,
+            enableVision = false,
             enableFragmentation = cfg.manual.fragmentation,
-            enableIranianMorph = cfg.manual.iranianMorphing,
-            morphPercentage = cfg.manual.morphPercentage,
-            enableDecoy = cfg.manual.decoyTraffic,
-            enableCovertChannel = cfg.manual.covertChannel,
-            ephemeralTunnels = cfg.manual.ephemeralEnabled,
-            maxEphemeral = cfg.manual.maxEphemeralTunnels,
-            doubleHop = cfg.manual.doubleHop,
+            enableIranianMorph = false,
+            morphPercentage = 0,
+            enableDecoy = false,
+            enableCovertChannel = false,
+            ephemeralTunnels = false,
+            maxEphemeral = 0,
+            doubleHop = false,
             intensity = cfg.intensity,
-            level = cfg.intensityLevel()
+            level = cfg.intensityLevel(),
         )
     }
 
