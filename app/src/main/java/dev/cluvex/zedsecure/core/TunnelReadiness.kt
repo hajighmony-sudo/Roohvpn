@@ -73,13 +73,13 @@ object TunnelReadiness {
                 }
 
                 out.write(
-                    ("HEAD / HTTP/1.1\\r\\nHost: $host\\r\\nUser-Agent: ROOHVPN-Aether-Probe\\r\\nConnection: close\\r\\n\\r\\n")
+                    ("HEAD / HTTP/1.1\r\nHost: $host\r\nUser-Agent: ROOHVPN-Aether-Probe\r\nConnection: close\r\n\r\n")
                         .toByteArray(StandardCharsets.US_ASCII),
                 )
                 out.flush()
                 val statusLine = BufferedReader(InputStreamReader(input, StandardCharsets.US_ASCII)).readLine()
                     ?: return@runCatching ProbeResult(false, null, null, "empty HTTP response")
-                val status = Regex("""^HTTP/\\d(?:\\.\\d)?\\s+(\\d{3})""")
+                val status = Regex("""^HTTP/\d(?:\.\d)?\s+(\d{3})""")
                     .find(statusLine)?.groupValues?.getOrNull(1)?.toIntOrNull()
                     ?: return@runCatching ProbeResult(false, null, null, "invalid HTTP status line")
                 val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
