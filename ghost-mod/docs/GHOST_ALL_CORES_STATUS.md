@@ -17,7 +17,7 @@
 | Xray | از مسیر Fragment outbound خود Xray، با تنظیمات موجود کاربر | روی TLS/Reality با اعتبارسنجی fingerprint | TTL/Fake Packet/Desync/Decoy/Covert پیاده‌سازی نشده | آداپتور محدود |
 | SNI Spoof | همان Xray builder، در صورت سازگاری پروفایل | همان Xray builder | جعل بسته و دست‌کاری TCP وجود ندارد | آداپتور محدود |
 | sing-box | از `SingBoxTuning.apply` روی outboundهای TLS سازگار؛ برای QUIC/Naive اعمال نمی‌شود | روی outboundهای TLS سازگار | TTL/Fake Packet/Desync/Decoy/Covert پیاده‌سازی نشده | آداپتور محدود |
-| Aether / Aether Smart | فقط مسیر MASQUE روی HTTP/2؛ در صورت فعال بودن GHOST به H2 تغییر می‌کند | روی مسیر MASQUE | WireGuard خالص و MASQUE/H3 از این Fragmentation پشتیبانی نمی‌گیرند؛ Fake Packet/Desync/Decoy وجود ندارد | آداپتور محدود |
+| Aether / Aether Smart | فقط مسیر MASQUE روی HTTP/2؛ در صورت نیاز GHOST به H2 تغییر می‌کند | فقط presetهای شناخته‌شده در CLI همان Aether (`chrome`، `chrome-120`، `firefox`، `semi-python`، `go`) اعمال می‌شوند؛ preset ناشناخته تنظیم واردشده را جایگزین نمی‌کند | WireGuard خالص آداپتور TLS ندارد؛ Fake Packet/Desync/Decoy وجود ندارد | آداپتور محدود |
 | Cross-chain | برای هر عضو زنجیره، فقط اگر عضو از Xray استفاده کند | برای Xray و sing-box مطابق آداپتور همان عضو | هیچ قابلیت عمومی بین دو عضو تزریق نمی‌شود | ترکیبی و وابسته به عضو |
 | OpenConnect | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
 | Psiphon | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
