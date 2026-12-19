@@ -1,6 +1,5 @@
 package dev.cluvex.zedsecure.ui.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,14 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import dev.cluvex.zedsecure.shared.resources.Res
 import dev.cluvex.zedsecure.shared.resources.*
 import dev.cluvex.zedsecure.ui.platform.appVerticalScroll
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -96,7 +92,7 @@ internal fun GhostModEntryPage(
 }
 
 private data class IconCatalogEntry(
-    val drawable: DrawableResource, val nameFa: StringResource, val nameEn: StringResource,
+    val nameFa: StringResource, val nameEn: StringResource,
 )
 
 @Composable
@@ -104,11 +100,11 @@ internal fun AppIconsPage(
     contentPadding: androidx.compose.foundation.layout.PaddingValues, modifier: Modifier = Modifier,
 ) {
     val icons = listOf(
-        IconCatalogEntry(Res.drawable.icon_neon_iran, Res.string.icon_neon_iran_fa, Res.string.icon_neon_iran_en),
-        IconCatalogEntry(Res.drawable.icon_rainbow_neon, Res.string.icon_rainbow_neon_fa, Res.string.icon_rainbow_neon_en),
-        IconCatalogEntry(Res.drawable.icon_fluffy_orange, Res.string.icon_fluffy_orange_fa, Res.string.icon_fluffy_orange_en),
-        IconCatalogEntry(Res.drawable.icon_ghost_blue, Res.string.icon_ghost_blue_fa, Res.string.icon_ghost_blue_en),
-        IconCatalogEntry(Res.drawable.icon_crimson_hood, Res.string.icon_crimson_hood_fa, Res.string.icon_crimson_hood_en),
+        IconCatalogEntry(Res.string.icon_neon_iran_fa, Res.string.icon_neon_iran_en),
+        IconCatalogEntry(Res.string.icon_rainbow_neon_fa, Res.string.icon_rainbow_neon_en),
+        IconCatalogEntry(Res.string.icon_fluffy_orange_fa, Res.string.icon_fluffy_orange_en),
+        IconCatalogEntry(Res.string.icon_ghost_blue_fa, Res.string.icon_ghost_blue_en),
+        IconCatalogEntry(Res.string.icon_crimson_hood_fa, Res.string.icon_crimson_hood_en),
     )
     Column(modifier.fillMaxWidth().appVerticalScroll(rememberScrollState(), contentPadding).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -120,9 +116,16 @@ internal fun AppIconsPage(
                 shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Image(painter = painterResource(entry.drawable), contentDescription = stringResource(entry.nameEn),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(104.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface))
+                    Surface(
+                        modifier = Modifier.size(104.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text(stringResource(entry.nameEn).take(1), style = MaterialTheme.typography.headlineLarge,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(stringResource(entry.nameFa), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(entry.nameEn), style = MaterialTheme.typography.bodyMedium,

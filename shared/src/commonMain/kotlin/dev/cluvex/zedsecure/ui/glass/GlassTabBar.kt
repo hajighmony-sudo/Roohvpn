@@ -104,6 +104,7 @@ import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -150,7 +151,7 @@ fun GlassTabBar(
     onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
     tilt: State<Float>? = null,
-    onSettingsLongPress: () -> Unit,
+    onSettingsLongPress: () -> Unit = {},
 ) {
     ProvideSettingsLongPressTimeout {
     val mode = when {
@@ -356,6 +357,7 @@ private fun TabPill(
                 )
                 .pointerInput(tabs, rtl, tabPx, padPx) {
                     awaitEachGesture {
+                        coroutineScope {
                         val down = awaitFirstDown()
                         val downIndex = indexAt(down.position.x)
                         var cancelled = false
@@ -397,6 +399,7 @@ private fun TabPill(
                         } finally {
                             settingsLongPressJob?.cancel()
                             holding = false
+                        }
                         }
                     }
                 },

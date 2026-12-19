@@ -60,7 +60,7 @@ fun ZedNavBar(
     tabs: List<TopDestination>,
     current: TopDestination,
     onSelect: (TopDestination) -> Unit,
-    onSettingsLongPress: () -> Unit,
+    onSettingsLongPress: () -> Unit = {},
 ) {
     ProvideSettingsLongPressTimeout {
         when (style) {

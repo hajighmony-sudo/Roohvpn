@@ -287,11 +287,12 @@ private fun NavPreview(tabs: List<TopDestination>, style: NavBarStyle, bento: Bo
                 onExpand = {},
                 search = remember { dev.cluvex.zedsecure.ui.glass.GlassSearchState() },
                 onOpenSearch = {},
+                onSettingsLongPress = {},
             )
         } else if (bento && style == NavBarStyle.Dock) {
-            BentoDock(tabs = tabs, current = current, onSelect = { current = it }, visible = true)
+            BentoDock(tabs = tabs, current = current, onSelect = { current = it }, visible = true, onSettingsLongPress = {})
         } else {
-            ZedNavBar(style = style, tabs = tabs, current = current, onSelect = { current = it })
+            ZedNavBar(style = style, tabs = tabs, current = current, onSelect = { current = it }, onSettingsLongPress = {})
         }
     }
 }

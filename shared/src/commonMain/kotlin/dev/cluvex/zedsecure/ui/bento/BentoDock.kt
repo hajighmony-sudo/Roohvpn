@@ -66,7 +66,7 @@ fun BentoDock(
     current: TopDestination,
     onSelect: (TopDestination) -> Unit,
     visible: Boolean,
-    onSettingsLongPress: () -> Unit,
+    onSettingsLongPress: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Bento.colors
