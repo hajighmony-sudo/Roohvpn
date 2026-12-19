@@ -10,7 +10,11 @@ object XrayGhostAdapter {
         if (!ghost.enabled) return options
         return options.copy(
             fragmentEnabled = options.fragmentEnabled || ghost.manual.fragmentation,
-            ghostFingerprint = ghost.manual.utlsFingerprint.takeIf { ghost.manual.utlsMimicry },
+            ghostFingerprint = if (ghost.manual.utlsMimicry) {
+                ghost.manual.utlsFingerprint
+            } else {
+                options.ghostFingerprint
+            },
         )
     }
 }
