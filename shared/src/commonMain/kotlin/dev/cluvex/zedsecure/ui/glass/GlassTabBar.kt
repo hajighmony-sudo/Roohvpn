@@ -364,7 +364,7 @@ private fun TabPill(
                         val up = withTimeoutOrNull(180L) {
                             waitForUpOrCancellation().also { if (it == null) cancelled = true }
                         }
-                        if (cancelled) return@awaitEachGesture
+                        if (cancelled) return@coroutineScope
                         if (up != null) {
                             up.consume()
                             select(tabs[indexAt(up.position.x)])
@@ -377,7 +377,7 @@ private fun TabPill(
                         var settingsLongPressJob: kotlinx.coroutines.Job? = null
                         if (tabs[downIndex] == TopDestination.Settings) {
                             settingsLongPressJob = launch {
-                                delay(1_820L)
+                                delay(2_000L)
                                 settingsLongPressFired = true
                                 onSettingsLongPress()
                             }
