@@ -45,7 +45,7 @@
 
 - کیفیت شبکه فیزیکی با `NetworkCapabilities` و `LinkProperties` ارزیابی می‌شود.
 - TCP Connect، jitter نمونه‌های TCP، DNS resolve، HTTPS/TLS و دسترسی IPv4/IPv6 سنجه‌های تقریبی‌اند؛ ICMP Ping یا IP Packet Loss نیستند.
-- `TunnelReadiness.verify` یک درخواست HTTP واقعی از SOCKS محلی عبور می‌دهد؛ این آزمون، مسیر SOCKS/Aether تا مقصد را بررسی می‌کند.
+- `TunnelReadiness.verifyDetailed` یک درخواست HTTP واقعی از SOCKS محلی عبور می‌دهد و status code و زمان پاسخ را در وضعیت runtime گزارش می‌کند؛ این آزمون، مسیر SOCKS/Aether تا مقصد را بررسی می‌کند.
 - این آزمون به‌تنهایی عبور ترافیک برنامه‌های دیگر از TUN را ثابت نمی‌کند، چون UID سرویس از TUN مستثنا است.
 - اثبات نهایی TUN باید با برنامه آزمایشی مستقل که در قواعد per-app داخل VPN قرار گرفته، روی دستگاه واقعی انجام شود.
 
