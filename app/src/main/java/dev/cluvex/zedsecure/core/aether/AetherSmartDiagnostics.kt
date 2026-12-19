@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetSocketAddress
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,10 +37,12 @@ object AetherSmartDiagnostics {
         val defaultRouteCount: Int,
         val ipv4Available: Boolean,
         val ipv6Available: Boolean,
-        val dnsLatencyMs: Long?,
+        val dnsResolveDurationMs: Long?,
         val averageTcpConnectMs: Long?,
+        val httpsResponseMs: Long?,
+        val httpsReachable: Boolean?,
         val jitterMs: Long?,
-        val packetLossPercent: Int?,
+        val tcpProbeFailurePercent: Int?,
         val sampleCount: Int,
         val qualityScore: Int?,
         val measuredAtEpochMs: Long,
@@ -49,10 +53,12 @@ object AetherSmartDiagnostics {
             append("شبکه=").append(networkType)
             append(" • دانلود تخمینی=").append(downstreamKbps).append("Kbps")
             append(" • آپلود تخمینی=").append(upstreamKbps).append("Kbps")
-            append(" • DNS=").append(dnsLatencyMs?.let { "${it}ms" } ?: "نامشخص")
+            append(" • DNS-resolve=").append(dnsResolveDurationMs?.let { "${it}ms" } ?: "نامشخص").append(" (ممکن است cache باشد)")
             append(" • TCP=").append(averageTcpConnectMs?.let { "${it}ms" } ?: "نامشخص")
             append(" • Jitter=").append(jitterMs?.let { "${it}ms" } ?: "نامشخص")
-            append(" • Loss=").append(packetLossPercent?.let { "$it٪" } ?: "نامشخص")
+            append(" • TCP probe fail=").append(tcpProbeFailurePercent?.let { "$it٪" } ?: "نامشخص")
+            append(" • HTTPS/TLS=").append(httpsReachable?.let { if (it) "پاسخ معتبر" else "ناموفق" } ?: "نامشخص")
+            append(" • HTTPS time=").append(httpsResponseMs?.let { "${it}ms" } ?: "نامشخص")
             append(" • MTU=").append(mtu ?: "نامشخص")
             append(" • IPv4=").append(if (ipv4Available) "بله" else "خیر")
             append(" • IPv6=").append(if (ipv6Available) "بله" else "خیر")
@@ -88,6 +94,7 @@ object AetherSmartDiagnostics {
             if (ok) ((System.nanoTime() - dnsStart) / 1_000_000L).coerceAtLeast(1L) else null
         }
 
+        val https = httpsProbe(selected)
         val samples = buildList {
             listOf("1.1.1.1", "8.8.8.8").forEach { host ->
                 repeat(2) { add(TcpSample(host, tcpConnect(selected, host, 443, 1_400))) }
@@ -102,9 +109,9 @@ object AetherSmartDiagnostics {
             group.mapNotNull { it.latencyMs }.zipWithNext { a, b -> abs(a - b) }
         }
         val jitter = jitterSamples.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
-        val loss = if (samples.isEmpty()) null else (failures * 100.0 / samples.size).roundToInt()
-        val score = if (average == null || loss == null) null else {
-            (100.0 - loss * 0.55 -
+        val probeFailure = if (samples.isEmpty()) null else (failures * 100.0 / samples.size).roundToInt()
+        val score = if (average == null || probeFailure == null) null else {
+            (100.0 - probeFailure * 0.55 -
                 (average / 20.0).coerceAtMost(25.0) -
                 ((jitter ?: 0L) / 8.0).coerceAtMost(20.0))
                 .roundToInt().coerceIn(0, 100)
@@ -123,15 +130,39 @@ object AetherSmartDiagnostics {
             defaultRouteCount = links?.routes?.count { it.isDefaultRoute } ?: 0,
             ipv4Available = links?.linkAddresses?.any { it.address is Inet4Address } == true,
             ipv6Available = links?.linkAddresses?.any { it.address is Inet6Address } == true,
-            dnsLatencyMs = dnsLatency,
+            dnsResolveDurationMs = dnsLatency,
             averageTcpConnectMs = average,
+            httpsResponseMs = https?.first,
+            httpsReachable = https?.second,
             jitterMs = jitter,
-            packetLossPercent = loss,
+            tcpProbeFailurePercent = probeFailure,
             sampleCount = samples.size,
             qualityScore = score,
             measuredAtEpochMs = System.currentTimeMillis(),
         )
     }
+
+    /**
+     * A successful default-trust HTTPS response means TLS negotiation and certificate-chain
+     * validation completed. A failure is only an HTTPS reachability failure, not proof of DPI.
+     */
+    private fun httpsProbe(network: Network): Pair<Long, Boolean>? =
+        runCatching {
+            val started = System.nanoTime()
+            val connection = network.openConnection(URL("https://www.cloudflare.com/cdn-cgi/trace"))
+                as HttpsURLConnection
+            try {
+                connection.requestMethod = "HEAD"
+                connection.connectTimeout = 2_500
+                connection.readTimeout = 2_500
+                connection.instanceFollowRedirects = false
+                val code = connection.responseCode
+                val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                elapsed to (code in 100..599)
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
 
     private fun tcpConnect(network: Network, host: String, port: Int, timeoutMs: Int): Long? =
         runCatching {
@@ -163,10 +194,12 @@ object AetherSmartDiagnostics {
         defaultRouteCount = 0,
         ipv4Available = false,
         ipv6Available = false,
-        dnsLatencyMs = null,
+        dnsResolveDurationMs = null,
         averageTcpConnectMs = null,
+        httpsResponseMs = null,
+        httpsReachable = null,
         jitterMs = null,
-        packetLossPercent = null,
+        tcpProbeFailurePercent = null,
         sampleCount = 0,
         qualityScore = null,
         measuredAtEpochMs = System.currentTimeMillis(),
