@@ -2,6 +2,9 @@ package dev.cluvex.zedsecure.core
 
 import dev.cluvex.zedsecure.core.AppLog as Log
 import java.io.InputStream
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -14,45 +17,78 @@ object TunnelReadiness {
 
     const val DNS_TUNNEL_TIMEOUT_MS = 30_000
 
+    data class ProbeResult(
+        val connected: Boolean,
+        val elapsedMs: Long?,
+        val httpStatus: Int?,
+        val error: String? = null,
+    ) {
+        fun summaryFa(): String = if (connected) {
+            "SOCKS data-plane پاسخ HTTP $httpStatus • ${elapsedMs ?: "?"}ms"
+        } else {
+            "SOCKS data-plane ناموفق: ${error ?: "پاسخ HTTP دریافت نشد"}"
+        }
+    }
+
     fun verify(
         socksPort: Int,
         timeoutMs: Int = DNS_TUNNEL_TIMEOUT_MS,
         host: String = PROBE_HOST,
         port: Int = PROBE_PORT,
-
         attempts: Int = 1,
-    ): Boolean {
-        repeat(attempts) { i ->
-            if (attempt(socksPort, timeoutMs, host, port)) return true
-            if (i < attempts - 1) Thread.sleep(700)
+    ): Boolean = verifyDetailed(socksPort, timeoutMs, host, port, attempts).connected
+
+    fun verifyDetailed(
+        socksPort: Int,
+        timeoutMs: Int = DNS_TUNNEL_TIMEOUT_MS,
+        host: String = PROBE_HOST,
+        port: Int = PROBE_PORT,
+        attempts: Int = 1,
+    ): ProbeResult {
+        var last = ProbeResult(false, null, null, "no response")
+        repeat(attempts.coerceAtLeast(1)) { index ->
+            last = attemptDetailed(socksPort, timeoutMs, host, port)
+            if (last.connected) return last
+            if (index < attempts - 1) Thread.sleep(700)
         }
-        return false
+        return last
     }
 
-    private fun attempt(
+    private fun attemptDetailed(
         socksPort: Int,
         timeoutMs: Int,
         host: String,
         port: Int,
-    ): Boolean = runCatching {
-        Socket().use { socket ->
-            socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress("127.0.0.1", socksPort), 5_000)
-            socket.soTimeout = timeoutMs
-            val out = socket.getOutputStream()
-            val input = socket.getInputStream()
-            if (!socks5Connect(out, input, host, port)) return@runCatching false
+    ): ProbeResult {
+        val started = System.nanoTime()
+        return runCatching {
+            Socket().use { socket ->
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress("127.0.0.1", socksPort), 5_000)
+                socket.soTimeout = timeoutMs
+                val out = socket.getOutputStream()
+                val input = socket.getInputStream()
+                if (!socks5Connect(out, input, host, port)) {
+                    return@runCatching ProbeResult(false, null, null, "SOCKS5 CONNECT rejected")
+                }
 
-            out.write(
-                ("HEAD / HTTP/1.1\r\nHost: $host\r\nUser-Agent: ZedSecure\r\nConnection: close\r\n\r\n")
-                    .toByteArray(),
-            )
-            out.flush()
-            input.read() >= 0
+                out.write(
+                    ("HEAD / HTTP/1.1\\r\\nHost: $host\\r\\nUser-Agent: ROOHVPN-Aether-Probe\\r\\nConnection: close\\r\\n\\r\\n")
+                        .toByteArray(StandardCharsets.US_ASCII),
+                )
+                out.flush()
+                val statusLine = BufferedReader(InputStreamReader(input, StandardCharsets.US_ASCII)).readLine()
+                    ?: return@runCatching ProbeResult(false, null, null, "empty HTTP response")
+                val status = Regex("""^HTTP/\\d(?:\\.\\d)?\\s+(\\d{3})""")
+                    .find(statusLine)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: return@runCatching ProbeResult(false, null, null, "invalid HTTP status line")
+                val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                ProbeResult(status in 100..599, elapsed, status)
+            }
+        }.getOrElse {
+            Log.w(TAG, "readiness probe via 127.0.0.1:$socksPort failed: ${it.message}")
+            ProbeResult(false, null, null, it.message ?: "connection failed")
         }
-    }.getOrElse {
-        Log.w(TAG, "readiness probe via 127.0.0.1:$socksPort failed: ${it.message}")
-        false
     }
 
     private fun socks5Connect(out: OutputStream, input: InputStream, host: String, port: Int): Boolean {
