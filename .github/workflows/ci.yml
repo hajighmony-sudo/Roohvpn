@@ -1,0 +1,171 @@
+name: ROOHVPN Unified CI
+
+on:
+  push:
+    branches:
+      - "اتر-هوشمند"
+  pull_request:
+    branches:
+      - "اتر-هوشمند"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roohvpn-unified-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android (Aether checks, unit tests and debug APKs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+          # The repository has no root go.mod; native cores use pinned submodules.
+          cache: false
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform, NDK and native build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37.0" "platform-tools" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libclang-dev
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Fetch pinned Android cores and build Aether native dependencies
+        run: ./tools/get-cores.sh android
+
+      - name: Validate Aether and JNI native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/zedcore.aar
+
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            for lib in libtor libobfs4proxy libsnowflake libconjure libsnispoof libhev-socks5-tunnel libopenconnect libzeptun-jni; do
+              so="app/src/main/jniLibs/$abi/$lib.so"
+              if [ ! -f "$so" ]; then
+                echo "::warning::$abi/$lib.so is missing; the related protocol may be unavailable"
+                continue
+              fi
+
+              case "$lib" in
+                libhev-socks5-tunnel|libopenconnect|libzeptun-jni)
+                  if ! readelf --dyn-syms -W "$so" | grep -qE ' (JNI_OnLoad|Java_)'; then
+                    echo "::error::$abi/$lib.so has no JNI entry points"
+                    exit 1
+                  fi
+                  ;;
+              esac
+
+              case "$lib" in
+                libzeptun-jni) ;;
+                *)
+                  if readelf -d "$so" | grep -qE '\(RELR\)|0x0*6fffe000 '; then
+                    echo "::error::$so uses RELR relocations, which Android 7 and 8 cannot load"
+                    exit 1
+                  fi
+                  ;;
+              esac
+            done
+          done
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for binary in libaether.so libpsiphon-tunnel-core.so liblyrebird.so; do
+              path="app/src/main/jniLibs/$abi/$binary"
+              if [ ! -x "$path" ]; then
+                echo "::error::$abi/$binary is missing or not executable"
+                exit 1
+              fi
+            done
+          done
+
+          find app/src/main/jniLibs -type f \( -name '*.so' -o -name 'libaether.so' -o -name 'libpsiphon-tunnel-core.so' -o -name 'liblyrebird.so' \) | sort
+
+      - name: Run Android unit tests and build debug APKs
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Collect debug APKs and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -exec cp -t dist/ -- {} +
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -s "dist/app-$abi-debug.apk" || {
+              echo "::error::Missing debug APK for $abi"
+              exit 1
+            }
+          done
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Upload ARM64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROOHVPN-android-arm64-v8a-debug
+          path: dist/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload ARMv7 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROOHVPN-android-armeabi-v7a-debug
+          path: dist/app-armeabi-v7a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload x86 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROOHVPN-android-x86-debug
+          path: dist/app-x86-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROOHVPN-android-x86_64-debug
+          path: dist/app-x86_64-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload APK checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: ROOHVPN-android-debug-checksums
+          path: dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    name: Desktop (Linux, Windows and macOS)
+    uses: ./.github/workflows/desktop-release.yml
