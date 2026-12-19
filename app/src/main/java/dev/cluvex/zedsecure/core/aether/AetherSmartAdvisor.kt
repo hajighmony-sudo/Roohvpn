@@ -122,7 +122,7 @@ object AetherSmartAdvisor {
         return profileFor(compatible, listenPort)
     }
 
-    private fun resolveAvailableCarrier(
+    internal fun resolveAvailableCarrier(
         assessment: Assessment,
         psiphonAvailable: Boolean,
         torAvailable: Boolean,
