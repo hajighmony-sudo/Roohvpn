@@ -202,10 +202,38 @@ internal fun GhostModEntryPage(
                 onSelected = { value -> onUpdate { it.copy(ghostModDropPolicy = value) } },
             )
         }
-        SettingsGroup {
+        SettingsGroup("GHOST MOD • ماتریس پشتیبانی واقعی") {
             SettingsInfoRow(
-                "مرز پشتیبانی هسته‌ها",
-                "روشن‌کردن GHOST MOD به‌تنهایی به معنی اجرای Fake Packet، Desync، Decoy، Zero-Copy کرنل یا FQ-CoDel کرنل نیست. هر قابلیت باید توسط آداپتور همان هسته پیاده‌سازی و روی دستگاه تأیید شود.",
+                "Xray و SNI Spoof",
+                "آداپتور Xray: Fragmentation و uTLS به‌صورت مشروط، فقط روی outbound و transport سازگار. SNI Spoof از همان مسیر Xray استفاده می‌کند.",
+            )
+            SettingsInfoRow(
+                "sing-box",
+                "آداپتور sing-box: TLS fragmentation، record_fragment و uTLS فقط روی outboundهای TLS سازگار. QUIC و Naive از این گزینه‌ها مستثنا هستند.",
+            )
+            SettingsInfoRow(
+                "Aether و Aether Smart",
+                "آداپتور Aether: fingerprint فقط روی MASQUE و فقط presetهای شناخته‌شده در CLI؛ Fragmentation فقط روی MASQUE/HTTP2. WireGuard خالص این تنظیمات TLS را دریافت نمی‌کند.",
+            )
+            SettingsInfoRow(
+                "Cross-chain",
+                "وضعیت هر عضو زنجیره جداگانه محاسبه می‌شود؛ عضو Xray، sing-box یا Aether فقط آداپتور خودش را دریافت می‌کند. خود زنجیره آداپتور عمومی تزریق نمی‌کند.",
+            )
+            SettingsInfoRow(
+                "OpenConnect، Psiphon، Tor، SSH، DNS Tunnel و MasterDNS",
+                "فقط چرخه شروع/پایان نشست مدیریت می‌شود؛ آداپتور پیکربندی اختصاصی GHOST برای این هسته‌ها در دسترس نیست.",
+            )
+            SettingsInfoRow(
+                "IKEv2 سیستمی",
+                "از مسیر VpnService و آداپتور GHOST خارج است؛ وضعیت این مسیر «پشتیبانی‌نشده» است.",
+            )
+            SettingsInfoRow(
+                "قابلیت‌های پیاده‌سازی‌نشده",
+                "Fake Packet، TTL/sequence/checksum manipulation، Desync، Decoy/Morphing، Covert Channel، Zero-Copy کرنل، eBPF و FQ-CoDel واقعی و TCP/UDP batch سراسری اجرا نمی‌شوند.",
+            )
+            SettingsInfoRow(
+                "معنی وضعیت‌ها",
+                "«پشتیبانی مشروط» یعنی فقط با پروتکل سازگار؛ «فقط چرخه نشست» یعنی تنظیمات موتور تغییر نمی‌کند؛ «واگذارشده» یعنی Cross-chain از آداپتور عضو استفاده می‌کند. روشن بودن یک گزینه به معنی اجرای آن نیست.",
             )
         }
         SettingsGroup("GHOST ZX • تشخیص و تطبیق") {
