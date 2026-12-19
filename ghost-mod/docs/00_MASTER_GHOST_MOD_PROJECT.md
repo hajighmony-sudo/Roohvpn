@@ -2,6 +2,15 @@
 
 GHOST MOD یک لایه سیاست مشترک برای نشست VPN است. تنظیمات آن از AppSettings خوانده می‌شود و پیش از ساخت config هسته آماده می‌شود. اجرای واقعی هر قابلیت فقط از طریق آداپتور مخصوص همان هسته معتبر است.
 
+## آداپتورهای واقعی و مستقل
+
+- `XrayGhostAdapter`: Fragment outbound و uTLS fingerprint با پشتیبانی شرطی پروفایل
+- `SingBoxGhostAdapter`: TLS fragment، record_fragment و uTLS با override محدود و حذف ویژگی‌های ممنوع در QUIC/Naive
+- `AetherGhostAdapter`: MASQUE uTLS با allow-list fingerprint و Fragmentation فقط MASQUE/HTTP2
+- آداپتورهای lifecycle-only مستقل برای OpenConnect، Psiphon، Tor، SSH، DNS Tunnel، MasterDNS و IKEv2؛ فقط profile را بدون تغییر عبور می‌دهند و گزارش عدم‌پشتیبانی ثبت می‌کنند
+- `CrossChainGhostAdapter`: هر عضو را جداگانه به آداپتور موتور خودش تحویل می‌دهد
+- `GhostCoreAdapterCatalog`: گزارش وضعیت هر قابلیت براساس هسته، مستقل از تنظیم UI
+
 ## بخش‌های موجود
 1. UI تنظیمات GHOST MOD: حالت خودکار/دستی، شدت، قفل شدت، Fragmentation، uTLS و سیاست‌های عملکرد/صف
 2. ذخیره‌سازی تنظیمات و همگام‌سازی با GhostModManager
@@ -28,3 +37,9 @@ Fake Packet، TTL manipulation، sequence/checksum manipulation، Desync، Decoy
 در `app/build.gradle.kts` کل درخت `ghost-mod/android/src/main/java` به source set اپ اضافه شده است؛ در نتیجه سورس Kotlin مربوط به GHOST MOD و GHOST ZX در build خود اپ کامپایل می‌شود. `zedcore.aar` همچنان dependency موتورهای native/Go است و از release پین‌شدهٔ `zedcore-r12` گرفته می‌شود؛ اسکریپت سازندهٔ AAR کلاس‌های Kotlin مربوط به GHOST را تولید نمی‌کند.
 
 این اتصال source-set به‌تنهایی اثبات موفقیت build یا اجرای آداپتور روی دستگاه نیست. CI باید کامپایل را تأیید کند و هر آداپتور باید جداگانه با ترافیک آزمایشی end-to-end آزمایش شود. برای تغییرات در خود موتورهای Go، چرخهٔ انتشار AAR همچنان مستقل و لازم است.
+
+## Aether Smart و پایداری
+
+چرخهٔ Aether Smart شامل شناسایی شبکهٔ فیزیکی، block کردن captive portal و شبکهٔ unvalidated، سنجش محدود کیفیت، انتخاب پروفایل، پروب واقعی SOCKS، تطبیق مسیر و fallback است. آخرین پروفایل موفق در پروب SOCKS ذخیره می‌شود و در شکست یک adaptation بعدی، پیش از fallbackهای دیگر برای همان جفت مسیر یک بار دوباره امتحان می‌شود.
+
+پروب‌ها زمان دیواری و CPU-time فرایند اپ را ثبت می‌کنند. BatteryManager فقط وضعیت کل دستگاه را می‌خواند؛ این اعداد مصرف اختصاصی موتور Aether نیستند. اثبات نهایی مسیر TUN و انرژی موتور به ابزار تست مستقل و دستگاه واقعی نیاز دارد.
