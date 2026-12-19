@@ -752,6 +752,8 @@ object XrayJsonBuilder {
         val muxEnabled: Boolean = false,
         val muxConcurrency: Int = 8,
         val fragmentEnabled: Boolean = false,
+        /** Optional app-wide GHOST uTLS fingerprint; null preserves the imported server setting. */
+        val ghostFingerprint: String? = null,
         val fragmentPackets: String = "tlshello",
         val fragmentLength: String = "10-20",
         val fragmentInterval: String = "10-20",
@@ -1766,7 +1768,8 @@ private fun statsPolicy(slowUpstream: Boolean = false) = buildJsonObject {
     ) = buildJsonObject {
         if (serverName != null) put("serverName", serverName)
         if (fingerprint) {
-            s.tls.fingerprint?.lowercase()?.takeIf { fp -> fp == "unsafe" || fp in PRESET_FINGERPRINTS || fp.startsWith("hello") }
+            (options.ghostFingerprint ?: s.tls.fingerprint)?.lowercase()
+                ?.takeIf { fp -> fp == "unsafe" || fp in PRESET_FINGERPRINTS || fp.startsWith("hello") }
                 ?.let { put("fingerprint", it) }
         }
         val pinned = s.pinnedCertSha256?.takeIf { it.isNotBlank() }
@@ -1922,7 +1925,7 @@ private fun statsPolicy(slowUpstream: Boolean = false) = buildJsonObject {
             val serverName = s.tls.sni?.takeIf { it.isNotBlank() }
                 ?: hostHeader?.split(",")?.firstOrNull()?.takeIf { it.isNotBlank() }
 
-            val fingerprint = s.tls.fingerprint?.lowercase()?.takeIf { fp ->
+            val fingerprint = (options.ghostFingerprint ?: s.tls.fingerprint)?.lowercase()?.takeIf { fp ->
                 if (sec == "reality") {
                     fp != "unsafe" && fp != "hellogolang" && (fp in PRESET_FINGERPRINTS || fp.startsWith("hello"))
                 } else {
