@@ -134,6 +134,10 @@ class ZedVpnService : VpnService() {
     private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
         mutableSetOf<String>(),
     )
+    /** A last-known-good route may be retried once per failed-route → rollback-route pair. */
+    private val smartRollbackAttempts = java.util.Collections.synchronizedSet(
+        mutableSetOf<String>(),
+    )
 
     private val startLock = kotlinx.coroutines.sync.Mutex()
 
@@ -908,6 +912,7 @@ class ZedVpnService : VpnService() {
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
+        smartRollbackAttempts.clear()
         if (aetherSmartSession) {
             // Watch the physical underlay before the first Aether attempt so early carrier
             // failures are assessed against Wi-Fi/cellular, not the VPN network itself.
@@ -1084,9 +1089,15 @@ class ZedVpnService : VpnService() {
         ).map { AetherGhostAdapter.apply(it, com.roohvpn.ghost.global.GhostModManager.getConfig()) }
         for (candidate in candidates) {
             val routeKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate)
-            if (!smartAttemptedStrategies.add(routeKey)) continue
-            val isRollback = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate) ==
-                lastKnownGoodAetherSmartProfile?.let(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor::strategyKey)
+            val failedKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(failedProfile)
+            val isRollback = routeKey == lastKnownGoodAetherSmartProfile
+                ?.let(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor::strategyKey)
+            val shouldAttempt = if (isRollback) {
+                smartRollbackAttempts.add("$failedKey->$routeKey")
+            } else {
+                smartAttemptedStrategies.add(routeKey)
+            }
+            if (!shouldAttempt) continue
             LogBus.append(
                 "W/Aether Smart: " + failureReason + "; " +
                     (if (isRollback) "restoring last verified route " else "trying fallback ") +
@@ -1534,6 +1545,7 @@ class ZedVpnService : VpnService() {
 
     private fun resetAetherSmartAttempts() {
         smartAttemptedStrategies.clear()
+        smartRollbackAttempts.clear()
         activeAetherSmartProfile?.let { profile ->
             smartAttemptedStrategies.add(
                 dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(profile),
@@ -2050,6 +2062,7 @@ class ZedVpnService : VpnService() {
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
+        smartRollbackAttempts.clear()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
         tor?.stop(); tor = null
