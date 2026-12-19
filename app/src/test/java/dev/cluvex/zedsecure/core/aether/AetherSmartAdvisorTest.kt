@@ -379,7 +379,7 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
-    fun smartBlocksOnlyOfflineAndCaptivePortalNetworks() {
+    fun smartBlocksOfflineCaptiveAndUnvalidatedNetworks() {
         val offline = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.OFFLINE,
             metered = true,
@@ -409,11 +409,11 @@ class AetherSmartAdvisorTest {
             hasInternet = true,
             internetValidated = false,
         )
-        assertNull(AetherSmartAdvisor.startBlockReason(unvalidatedButInternetCapable))
+        assertNotNull(AetherSmartAdvisor.startBlockReason(unvalidatedButInternetCapable))
     }
 
     @Test
-    fun unvalidatedInternetCapableCellularSelectsInternalPsiphonAndIranianSni() {
+    fun unvalidatedCellularCanBeAssessedButMustWaitBeforeStarting() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.CELLULAR,
             metered = true,
@@ -422,7 +422,7 @@ class AetherSmartAdvisorTest {
             hasInternet = true,
             internetValidated = false,
         )
-        assertNull(AetherSmartAdvisor.startBlockReason(assessment))
+        assertNotNull(AetherSmartAdvisor.startBlockReason(assessment))
         assertEquals(AetherSmartAdvisor.CarrierPath.PSIPHON, assessment.recommendedCarrier)
         assertTrue(assessment.preferIranianSni)
         val profile = AetherSmartAdvisor.profileFor(assessment)
@@ -432,7 +432,7 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
-    fun unvalidatedMeteredWifiCanSelectAetherInternalTor() {
+    fun unvalidatedMeteredWifiCanBeAssessedButMustWaitBeforeStarting() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.WIFI,
             metered = true,
@@ -441,7 +441,7 @@ class AetherSmartAdvisorTest {
             hasInternet = true,
             internetValidated = false,
         )
-        assertNull(AetherSmartAdvisor.startBlockReason(assessment))
+        assertNotNull(AetherSmartAdvisor.startBlockReason(assessment))
         assertEquals(AetherSmartAdvisor.CarrierPath.TOR, assessment.recommendedCarrier)
         val profile = AetherSmartAdvisor.profileFor(assessment)
         assertEquals(AetherTor.INSIDE, profile.tor)
@@ -450,7 +450,7 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
-    fun unvalidatedUnmeteredWifiUsesMasqueWithoutStartingAnotherCarrier() {
+    fun unvalidatedUnmeteredWifiCanBeAssessedButMustWaitBeforeStarting() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.WIFI,
             metered = false,
@@ -459,6 +459,7 @@ class AetherSmartAdvisorTest {
             hasInternet = true,
             internetValidated = false,
         )
+        assertNotNull(AetherSmartAdvisor.startBlockReason(assessment))
         assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
         assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
         assertTrue(assessment.preferIranianSni)
