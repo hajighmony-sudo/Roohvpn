@@ -55,6 +55,8 @@ object GhostZxStatusManager {
     @Volatile private var lastCountryReport: GhostZxCountryProbe.CountryReport? = null
     @Volatile private var lastDnsReport: GhostZxDnsHealth.Report? = null
     @Volatile private var lastExitAdvice: GhostZxExitAdvisor.Advice? = null
+    @Volatile private var observedDownloadBytes = 0L
+    @Volatile private var observedUploadBytes = 0L
 
     fun current(): GhostZxStatus = status
     fun lastCountryReport() = lastCountryReport
@@ -65,14 +67,21 @@ object GhostZxStatusManager {
         currentProfileId = profileId
         consecutiveFailures = 0
         currentLayer = GhostLayer.SOFT
-        status = GhostZxStatus(enabled = true, activeProfile = profileId, visibility = VisibilityState.ADAPTING, message = "Ghost Mode در حال راه‌اندازی…")
+        observedDownloadBytes = 0L
+        observedUploadBytes = 0L
+        status = GhostZxStatus(
+            enabled = true,
+            activeProfile = profileId,
+            visibility = VisibilityState.ADAPTING,
+            message = "Ghost Mode در حال راه‌اندازی…",
+        )
         tick()
         startAutoTuneLoop()
     }
 
     fun onDisabled() {
         loopJob?.cancel(); loopJob = null
-        status = GhostZxStatus(enabled = false, message = "Ghost Mode خاموش")
+        status = status.copy(enabled = false, message = "Ghost Mode خاموش")
         consecutiveFailures = 0
         currentLayer = GhostLayer.SOFT
     }
@@ -86,6 +95,22 @@ object GhostZxStatusManager {
                 if (status.enabled) runCatching { tick() }
             }
         }
+    }
+
+    /**
+     * Receives byte deltas measured by the VPN service itself. This is observational only:
+     * GHOST does not generate, duplicate, or modify user traffic.
+     */
+    @Synchronized
+    fun recordTunnelTraffic(downloadDeltaBytes: Long, uploadDeltaBytes: Long) {
+        if (!status.enabled || (downloadDeltaBytes <= 0L && uploadDeltaBytes <= 0L)) return
+        observedDownloadBytes += downloadDeltaBytes.coerceAtLeast(0L)
+        observedUploadBytes += uploadDeltaBytes.coerceAtLeast(0L)
+        status = status.copy(
+            observedDownloadBytes = observedDownloadBytes,
+            observedUploadBytes = observedUploadBytes,
+            lastTunnelTrafficEpochMs = System.currentTimeMillis(),
+        )
     }
 
     suspend fun tick(): GhostZxStatus {
