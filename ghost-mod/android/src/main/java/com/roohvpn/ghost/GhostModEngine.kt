@@ -68,7 +68,7 @@ class GhostModEngine(private val context: Context) {
     fun start() {
         if (!config.enabled) return
         Log.i(tag, "start intensity=${config.intensity} level=${config.intensityLevel()} zc=${config.manual.zeroCopyLevel}")
-        // Native start is optional; policy still applies via interceptors.
+        // Native start is optional; only features with a concrete per-core adapter are applied.
     }
 
     fun stop() {
