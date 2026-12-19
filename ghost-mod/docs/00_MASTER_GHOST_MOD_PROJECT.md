@@ -23,8 +23,8 @@ Fake Packet، TTL manipulation، sequence/checksum manipulation، Desync، Decoy
 
 برای جزئیات دقیق، `GHOST_ALL_CORES_STATUS.md` و `FINAL_CHECKLIST.md` مرجع‌اند.
 
-## مرز build اندروید
+## اتصال build اندروید
 
-سورس GHOST MOD در این شاخه و کد باینری مورد استفادهٔ اپ باید هم‌نسخه باشند. اپ در `app/build.gradle.kts`، `app/libs/zedcore.aar` را مصرف می‌کند و `tools/get-cores.sh` آن را از release پین‌شدهٔ `zedcore` در `tools/cores.txt` می‌گیرد؛ در حال حاضر pin روی `zedcore-r12` است. Gradle اپ فقط سورس GHOST ZX را به source set اضافه می‌کند و کل درخت `ghost-mod/android` را کامپایل نمی‌کند.
+در `app/build.gradle.kts` کل درخت `ghost-mod/android/src/main/java` به source set اپ اضافه شده است؛ در نتیجه سورس Kotlin مربوط به GHOST MOD و GHOST ZX در build خود اپ کامپایل می‌شود. `zedcore.aar` همچنان dependency موتورهای native/Go است و از release پین‌شدهٔ `zedcore-r12` گرفته می‌شود؛ اسکریپت سازندهٔ AAR کلاس‌های Kotlin مربوط به GHOST را تولید نمی‌کند.
 
-بنابراین اصلاح کلاس‌های GHOST MOD در این درخت، تا زمان ادغام در سورس سازندهٔ zedcore و انتشار AAR جدید با checksum و تغییر pin، وارد APK نمی‌شود. این مرز باید در تمام گزارش‌های پیشرفت و انتشار شفاف بماند.
+این اتصال source-set به‌تنهایی اثبات موفقیت build یا اجرای آداپتور روی دستگاه نیست. CI باید کامپایل را تأیید کند و هر آداپتور باید جداگانه با ترافیک آزمایشی end-to-end آزمایش شود. برای تغییرات در خود موتورهای Go، چرخهٔ انتشار AAR همچنان مستقل و لازم است.
