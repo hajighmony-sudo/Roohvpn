@@ -3,12 +3,14 @@ package com.roohvpn.ghost
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.telephony.TelephonyManager
 import android.util.Log
 
 /**
- * High-level facade for GHOST MOD v2.2.
- * Holds config, runs automatic analysis, exposes start/stop for native core.
+ * High-level facade for GHOST MOD.
+ *
+ * Automatic analysis uses coarse Android network hints only. It does not identify DPI,
+ * packet loss, a mobile operator, or filtering technology. Only a concrete per-core
+ * adapter may apply a setting to a running engine.
  */
 class GhostModEngine(private val context: Context) {
 
@@ -23,7 +25,7 @@ class GhostModEngine(private val context: Context) {
             Log.i(tag, "native ghost_core loaded")
         } catch (t: Throwable) {
             nativeReady = false
-            Log.w(tag, "native core not loaded — pure Kotlin policy mode: ${t.message}")
+            Log.w(tag, "native core not loaded — Kotlin policy mode: ${t.message}")
         }
     }
 
@@ -67,60 +69,46 @@ class GhostModEngine(private val context: Context) {
 
     fun start() {
         if (!config.enabled) return
-        Log.i(tag, "start intensity=${config.intensity} level=${config.intensityLevel()} zc=${config.manual.zeroCopyLevel}")
-        // Native start is optional; only features with a concrete per-core adapter are applied.
+        Log.i(
+            tag,
+            "session started; intensity=${config.intensity} level=${config.intensityLevel()} nativeReady=$nativeReady",
+        )
+        // Per-core adapters own actual configuration. No generic native packet engine is assumed.
     }
 
     fun stop() {
-        Log.i(tag, "stop")
+        Log.i(tag, "session stopped")
     }
 
     /**
-     * Automatic mode: fill intensity / decoy / queue hints from network context.
+     * Automatic mode offers a conservative intensity hint from coarse transport/bandwidth.
+     * It never turns on Decoy, Morphing, Zero-Copy, batching, or kernel queue options.
      */
     fun runAutomaticAnalysis() {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val net = cm?.activeNetwork
-        val caps = net?.let { cm.getNetworkCapabilities(it) }
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        val network = cm?.activeNetwork
+        val caps = network?.let { cm.getNetworkCapabilities(it) }
 
         val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val downstream = caps?.linkDownstreamBandwidthKbps ?: 0
 
-        var intensity = config.intensity
-        var manual = config.manual
+        val suggestedIntensity = when {
+            cellular -> maxOf(config.intensity, 50)
+            wifi && downstream in 1 until 3_000 -> maxOf(config.intensity, 55)
+            else -> config.intensity
+        }.coerceIn(0, 100)
 
-        if (cellular) {
-            intensity = maxOf(intensity, 50)
-            manual = manual.copy(
-                iranianDecoyEnabled = true,
-                iranianDecoyPercentage = maxOf(manual.iranianDecoyPercentage, 60),
-                hybridDecoy = true,
-            )
-        }
-        if (wifi && downstream > 0 && downstream < 3_000) {
-            // restricted / slow wifi — prefer CDN-style decoy path
-            intensity = maxOf(intensity, 55)
-            manual = manual.copy(decoyCdnEnabled = true, decoyCdnMode = "auto", hybridDecoy = true)
-        }
-        if (downstream >= 20_000) {
-            manual = manual.copy(zeroCopyEnabled = true, zeroCopyLevel = "auto", udpBatchIo = true)
-        }
+        config = config.copy(
+            intensity = if (config.intensityLock) config.intensity else suggestedIntensity,
+            mode = GhostModConfig.Mode.AUTOMATIC,
+        )
 
-        // Operator hint (best-effort)
-        runCatching {
-            val op = tm?.networkOperatorName?.lowercase().orEmpty()
-            if (op.contains("mci") || op.contains("irancell") || op.contains("rightel") || op.contains("همراه") || op.contains("ایرانسل")) {
-                manual = manual.copy(iranianMorphing = true, iranianDecoyEnabled = true, reality = true)
-            }
-        }
-
-        if (!config.intensityLock) {
-            config = config.copy(intensity = intensity.coerceIn(0, 100), manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
-        } else {
-            config = config.copy(manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
-        }
-        Log.i(tag, "auto analysis done intensity=${config.intensity} cellular=$cellular wifi=$wifi")
+        Log.i(
+            tag,
+            "automatic network hint complete; cellular=$cellular wifi=$wifi " +
+                "downstreamKbps=$downstream intensity=${config.intensity}; " +
+                "this is not DPI detection and does not enable unsupported features",
+        )
     }
 }
