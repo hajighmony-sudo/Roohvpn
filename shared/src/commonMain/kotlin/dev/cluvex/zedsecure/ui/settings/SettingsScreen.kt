@@ -370,7 +370,9 @@ private fun Modifier.statusBarScrim(color: androidx.compose.ui.graphics.Color, h
 
 private fun pageDepth(page: SettingsPage): Int = when (page) {
     SettingsPage.Root -> 0
-    SettingsPage.TorBridges, SettingsPage.NavBar, SettingsPage.NoirStyle -> 2
+    SettingsPage.AdvancedHub -> 1
+    SettingsPage.TorBridges, SettingsPage.NavBar, SettingsPage.NoirStyle,
+    SettingsPage.GhostMod, SettingsPage.Icons -> 2
     else -> 1
 }
 

@@ -104,6 +104,8 @@ import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Stable
 class GlassSearchState {
