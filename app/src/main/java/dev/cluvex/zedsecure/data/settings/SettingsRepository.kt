@@ -283,6 +283,9 @@ class SettingsRepository(context: Context) {
             ghostModMode = prefs.str("ghost_mod_mode", d.ghostModMode),
             ghostModIntensity = prefs.getInt("ghost_mod_intensity", d.ghostModIntensity).coerceIn(0, 100),
             ghostModIntensityLock = prefs.getBoolean("ghost_mod_intensity_lock", d.ghostModIntensityLock),
+            ghostModFragmentationEnabled = prefs.getBoolean("ghost_mod_fragmentation", d.ghostModFragmentationEnabled),
+            ghostModUtlsEnabled = prefs.getBoolean("ghost_mod_utls", d.ghostModUtlsEnabled),
+            ghostModUtlsFingerprint = prefs.str("ghost_mod_utls_fingerprint", d.ghostModUtlsFingerprint),
             ghostModZeroCopyEnabled = prefs.getBoolean("ghost_mod_zero_copy", d.ghostModZeroCopyEnabled),
             ghostModZeroCopyLevel = prefs.str("ghost_mod_zero_copy_level", d.ghostModZeroCopyLevel),
             ghostModFqCodelEnabled = prefs.getBoolean("ghost_mod_fq_codel", d.ghostModFqCodelEnabled),
@@ -526,6 +529,9 @@ class SettingsRepository(context: Context) {
             putString("ghost_mod_mode", s.ghostModMode)
             putInt("ghost_mod_intensity", s.ghostModIntensity.coerceIn(0, 100))
             putBoolean("ghost_mod_intensity_lock", s.ghostModIntensityLock)
+            putBoolean("ghost_mod_fragmentation", s.ghostModFragmentationEnabled)
+            putBoolean("ghost_mod_utls", s.ghostModUtlsEnabled)
+            putString("ghost_mod_utls_fingerprint", s.ghostModUtlsFingerprint)
             putBoolean("ghost_mod_zero_copy", s.ghostModZeroCopyEnabled)
             putString("ghost_mod_zero_copy_level", s.ghostModZeroCopyLevel)
             putBoolean("ghost_mod_fq_codel", s.ghostModFqCodelEnabled)
