@@ -1,67 +1,77 @@
-# Aether Smart
+# اتر هوشمند (Aether Smart)
 
-Aether Smart is a separate, free server profile alongside ordinary Aether. It is not a replacement for, wrapper around, or paid tier of ordinary Aether.
+Aether Smart یک پروفایل **بدون کانفیگ دستی** است که کنار اتر معمولی قرار می‌گیرد.
 
-## Runtime ownership
+## وضعیت این شاخه
 
-Aether Smart creates a fresh `AetherProfile` for each connection attempt and starts it through `AetherController` and `AetherCoreManager`.
+| جزء | وضعیت |
+|-----|--------|
+| `AetherSmartAdvisor.kt` | کامل — نردبان تصمیم، ضد DPI، fallback، hysteresis |
+| `AetherSmartSniPool.kt` | کامل — SNI ایرانی گروه‌بندی‌شده + Cloudflare |
+| `AetherSmartSetupSheet.kt` | کامل — شیت یک‌ضرب فارسی |
+| `ConfigRepository.addAetherSmart` | موجود |
+| `StartPlanner` مسیر Smart | موجود |
+| `ServersScreen` دکمه ورود | **باید از main بازگردانده و پچ Smart اعمال شود** |
 
-- Pure mode runs the Aether core without an internal carrier.
-- Aether + Psiphon uses the Psiphon runtime bundled for Aether and the Aether CLI's internal Psiphon mode.
-- Aether + Tor uses the Arti/Tor runtime bundled with Aether and the Aether CLI's internal Tor mode.
+اگر `ServersScreen.kt` فقط حاوی `TOO_LARGE_USE_ALTERNATE` است، از `main` بازیابی کنید و پچ زیر را اعمال کنید (یا فایل کامل را از artifact محلی جایگزین کنید).
 
-The standalone `PsiphonController` and `TorController` are separate products. They are not invoked by the Aether engine path. The app-facing SOCKS listener is attached to the existing Android TUN; a Smart route change restarts the Aether process on that same listener instead of replacing the TUN.
+## مالکیت زمان اجرا
 
-## Automatic inputs
+- هر تلاش اتصال یک `AetherProfile` تازه می‌سازد و از طریق `AetherController` / `AetherCoreManager` شروع می‌شود.
+- Pure / Psiphon داخلی / Tor داخلی / Psiphon+Tor — نه کنترلرهای جداگانه اپ.
 
-The decision engine reads the active physical underlay's Android network capabilities:
+## ورودی‌های خودکار (حریم خصوصی)
 
-- Network transport: Wi-Fi, cellular, Ethernet, or other.
-- Internet availability, Android validation state, and captive-portal state.
-- Metered and roaming indicators.
-- Android's estimated downstream and upstream link bandwidth.
+فقط `NetworkCapabilities` فیزیکی: transport، metered/roaming، validated/captive، bandwidth تخمینی.
 
-Bandwidth values are estimates supplied by Android, not a live speed test. Zero means unknown and is not treated as evidence of a slow connection.
+**هرگز:** شماره، IMSI، ICCID، مخاطبین، لوکیشن، حساب اپراتور.
 
-For privacy, Smart does not read or store the phone number, IMSI, ICCID, SIM serial, contacts, location, or carrier-account details. Cellular transport, metered status, and roaming are enough to distinguish many mobile-data conditions without requesting SIM-identifying permissions.
+## نردبان تصمیم
 
-## Decision policy
+| underlay | انتخاب اولیه |
+|----------|----------------|
+| بدون اینترنت / captive | preflight؛ تونل شروع نمی‌شود |
+| موبایل متره خیلی ضعیف (هر دو BW پایین) | MASQUE/H2 + **Psiphon+Tor** + IRONCLAD + fragment aggressive |
+| موبایل متره محدود / unvalidated | MASQUE/H2 + **Psiphon** + FULL/IRONCLAD |
+| موبایل متره با BW قابل قبول | MASQUE/H2 **Pure** + fragment + **SNI ایرانی** |
+| لینک متره غیرسلولی ضعیف | MASQUE/H2 + **Tor** |
+| Wi‑Fi / Ethernet سالم | **WireGuard/HTTP3** Pure |
 
-| Underlay condition | Initial Smart choice |
-|---|---|
-| No Internet or captive portal | Smart preflight explains that the network must be connected/signed in before a tunnel can start |
-| Extremely constrained metered/roaming cellular with both bandwidth estimates known | Aether MASQUE/HTTP2 with internal Psiphon and internal Tor started together |
-| Other constrained metered/roaming cellular | Aether MASQUE/HTTP2 with internal Psiphon |
-| Metered non-cellular network with very low estimated bandwidth | Aether MASQUE/HTTP2 with internal Tor |
-| Other constrained network | Pure Aether with MASQUE/HTTP2 and a deeper scan |
-| Metered cellular with adequate or unknown bandwidth | Pure Aether with a lighter MASQUE path |
-| Healthy Wi-Fi or Ethernet | Pure Aether with WireGuard/HTTP3 |
-| Unknown network | Conservative pure Aether fallback |
+`endpoint` همیشه `null`؛ اسکنر native peer پیدا می‌کند.
 
-The recommended carrier set is checked against the binaries actually packaged in the build. If the combined Psiphon+Tor mode is requested but only one internal runtime is packaged, Smart selects that available single carrier; if neither is available, it falls back to pure Aether.
+## API
 
-When both internal modes are selected, the pinned Aether CLI starts two concurrent in-tunnel exit services from the same Aether/WARP session. The Android TUN uses the Psiphon SOCKS listener as its primary path; Tor has a separate loopback SOCKS listener. This is not a serial Psiphon-through-Tor chain. The native Aether process supervises both internal chains, so if either one exits the process reports failure; Smart then retries Psiphon-only, Tor-only and pure Aether in bounded order.
+```kotlin
+val assessment = AetherSmartAdvisor.assess(context)
+AetherSmartAdvisor.startBlockReason(assessment)?.let { /* UI message */ }
+val profile = AetherSmartAdvisor.createProfile(context, assessment)
+// repository.addAetherSmart() از UI
+val next = AetherSmartAdvisor.fallbackProfiles(context, failed, capabilities)
+```
 
-## Recovery and network changes
+## UI
 
-1. Smart preflight rejects a missing Internet underlay or captive portal with a clear message; an unvalidated but Internet-capable network is still allowed to try.
-2. Smart validates the selected path through the Aether SOCKS listener and a tunnel connectivity check.
-3. If the path fails, Smart tries the remaining eligible Aether-internal carrier paths and pure Aether. Each path is attempted at most once per network decision.
-4. When the physical network changes, Smart waits for the network to settle, reassesses capabilities, and can reconfigure while the initial connection is still starting as well as after Connected.
-5. The combined Psiphon+Tor mode has extra hysteresis: a single noisy bandwidth estimate cannot turn off one worker while metered cellular remains critically weak; it steps down after both directions recover with margin or the underlay leaves metered cellular.
-6. Internal-carrier readiness deadlines reflect the native bootstrap windows: Psiphon gets more than its 180-second bootstrap allowance, while Tor and combined mode allow for direct probing and bridge bootstrap.
-7. The listener port and Android TUN remain stable during reconfiguration.
-8. The physical network watcher filters out VPN networks. On older Android versions it ranks available physical Internet networks rather than mistaking the VPN itself for the underlay.
-9. Diagnostics are refreshed even when a new network does not require a different carrier or protocol.
+`AetherSmartSetupSheet` — مراحل: بررسی شبکه → مسیر ضدسانسور → ضد DPI → ساخت پروفایل → افزودن به لیست.
 
-The SNI, protocol, transport, scan mode, fragment settings, obfuscation hint, and internal carrier fields are generated by the advisor. The endpoint remains unset for the Aether scanner to discover and validate.
+### پچ حداقلی `ServersScreen` (بعد از بازیابی از main)
 
-## Free and independent profiles
+1. state: `var showAetherSmart by remember { mutableStateOf(false) }`
+2. در `AddServerSheet` / `GlassAddServerSheet`: پارامتر `onAetherSmart` و ردیف `Res.string.aether_smart_add_title`
+3. بلوک:
+```kotlin
+if (showAetherSmart) {
+    AetherSmartSetupSheet(
+        onDismiss = { showAetherSmart = false },
+        onComplete = {
+            repository.addAetherSmart()
+            onServerActivated()
+        },
+    )
+}
+```
 
-Both **Aether** and **Aether Smart** are free, separately selectable entries in the server-add menus. The Smart profile is managed by the app and has no manual endpoint editor; ordinary Aether retains its existing full profile editor and behavior.
+## تست
 
-## Validation checklist
-
-- Unit tests cover the decision matrix, unknown bandwidth, roaming, captive portals, single/combined carrier availability, and fallback order.
-- Aether CLI tests cover internal listener-port layout, concurrent Tor+Psiphon flags, separate SOCKS ports, and readiness of each selected internal carrier.
-- Android CI runs unit tests and assembles debug APKs for the configured ABI matrix.
+```bash
+./gradlew :app:testDebugUnitTest --tests "dev.cluvex.zedsecure.core.aether.AetherSmartAdvisorTest"
+```

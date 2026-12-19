@@ -1,0 +1,54 @@
+--- a/shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt
++++ b/shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt
+@@ -376,6 +376,8 @@
+     var qrTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+     var showCustomJson by remember { mutableStateOf(false) }
+     var showPsiphon by remember { mutableStateOf(false) }
++    var showAether by remember { mutableStateOf(false) }
++    var showAetherSmart by remember { mutableStateOf(false) }
+     var showDnsTunnel by remember { mutableStateOf(false) }
+
+@@ -1716,6 +1718,14 @@
+                 showAddSheet = false
+                 showPsiphon = true
+             },
++            onAether = {
++                showAddSheet = false
++                showAether = true
++            },
++            onAetherSmart = {
++                showAddSheet = false
++                showAetherSmart = true
++            },
+             onDnsTunnel = {
+
+@@ -1884,6 +1894,27 @@
+         )
+     }
+
++    if (showAether) {
++        AetherEditorSheet(
++            onDismiss = { showAether = false },
++            onSave = { name, link ->
++                showAether = false
++                repository.addAether(link, name = name)
++                onServerActivated()
++            },
++        )
++    }
++
++    if (showAetherSmart) {
++        AetherSmartSetupSheet(
++            onDismiss = { showAetherSmart = false },
++            onComplete = {
++                repository.addAetherSmart()
++                onServerActivated()
++            },
++        )
++    }
++
+     if (showPsiphon) {
+
+# Also add onAether / onAetherSmart parameters to AddServerSheet and GlassAddServerSheet
+# and Option / GlassSheetRow entries for aether_add_title and aether_smart_add_title
+# (see full local artifact ServersScreen.kt for complete wiring).
