@@ -539,6 +539,21 @@ data class AppSettings(
     val ghostZxContentGuardEnabled: Boolean = false,
     val ghostZxCommand: String = "",
     val ghostZxCommandId: Long = 0L,
+
+    // GHOST MOD policy settings. These describe requested policy, not proof that every core
+    // implements packet-level features.
+    val ghostModEnabled: Boolean = false,
+    val ghostModMode: String = "AUTOMATIC",
+    val ghostModIntensity: Int = 55,
+    val ghostModIntensityLock: Boolean = false,
+    val ghostModZeroCopyEnabled: Boolean = true,
+    val ghostModZeroCopyLevel: String = "auto",
+    val ghostModFqCodelEnabled: Boolean = true,
+    val ghostModFqCodelMode: String = "auto",
+    val ghostModTcpNoDelay: Boolean = true,
+    val ghostModUdpBatchIo: Boolean = true,
+    val ghostModMaxBacklogMs: Int = 50,
+    val ghostModDropPolicy: String = "codel_like",
 ) {
     val useHevTun: Boolean get() = true
 
