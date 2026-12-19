@@ -875,6 +875,8 @@ class AetherSmartAdvisorTest {
         defaultRouteCount = 1,
         ipv4Available = true,
         ipv6Available = true,
+        ipv4Reachable = true,
+        ipv6Reachable = true,
         dnsResolveDurationMs = 12,
         averageTcpConnectMs = tcpMs,
         httpsResponseMs = 90,
