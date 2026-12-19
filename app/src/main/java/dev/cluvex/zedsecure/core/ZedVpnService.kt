@@ -129,6 +129,7 @@ class ZedVpnService : VpnService() {
     @Volatile private var aetherSmartSession = false
     @Volatile private var activeAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
     @Volatile private var lastAetherSmartDiagnostics: dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.Snapshot? = null
+    @Volatile private var lastAetherSocksProbe: TunnelReadiness.ProbeResult? = null
     private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
         mutableSetOf<String>(),
     )
@@ -914,6 +915,7 @@ class ZedVpnService : VpnService() {
         aetherSmartSession = engineName.equals("Aether Smart", ignoreCase = true)
         activeAetherSmartProfile = profile.takeIf { aetherSmartSession }
         lastAetherSmartDiagnostics = null
+        lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
         if (aetherSmartSession) {
             // Watch the physical underlay before the first Aether attempt so early carrier
@@ -959,6 +961,7 @@ class ZedVpnService : VpnService() {
                             "running",
                             listenPort = port,
                             detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment) +
+                                (lastAetherSocksProbe?.let { " • " + it.summaryFa() } ?: "") +
                                 (lastAetherSmartDiagnostics?.let { " • " + it.summaryFa() } ?: ""),
                         )
                         // Do the first quality-based adaptation only after the SOCKS core and TUN
@@ -1028,6 +1031,7 @@ class ZedVpnService : VpnService() {
      */
     private fun verifyAetherTunnelPath(port: Int): Boolean {
         val probe = TunnelReadiness.verifyDetailed(port, timeoutMs = 8_000, attempts = 4)
+        lastAetherSocksProbe = probe
         if (!probe.connected) {
             LogBus.append("E/Aether: " + probe.summaryFa() + " after the TUN bridge started")
             return false
@@ -2039,6 +2043,7 @@ class ZedVpnService : VpnService() {
         aetherSmartSession = false
         activeAetherSmartProfile = null
         lastAetherSmartDiagnostics = null
+        lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
