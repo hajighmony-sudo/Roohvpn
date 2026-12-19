@@ -1,56 +1,22 @@
-# تنظیمات پیشرفته + بخش آیکون‌ها
+# تنظیمات پیشرفته + آیکون‌ها
 
-## مسیر آیکون‌ها
-**تنظیمات → رابط کاربری → آیکون‌ها**
+## بخش رابط کاربری › آیکون‌ها
 
-| نام فارسی | نام انگلیسی | فایل |
-|-----------|-------------|------|
-| سپر سه‌رنگ | Neon Iran | icon_neon_iran.png |
-| طیف نئون | Rainbow Neon | icon_rainbow_neon.png |
-| مخملی نارنجی | Fluffy Orange | icon_fluffy_orange.png |
-| روح آبی | Ghost Blue | icon_ghost_blue.png |
-| سایه سرخ | Crimson Hood | icon_crimson_hood.jpg |
+۸ آیکون لانچر ROOHVPN:
 
----
+1. مخملی نارنجی  
+2. نئون آبی  
+3. سپر سه‌رنگ  
+4. نشان کهربایی  
+5. روح آبی  
+6. سایه سرخ  
+7. طیف نئون  
+8. شبح سرخ‌طلایی  
 
-## قابلیت‌های تنظیمات پیشرفته
+کد:
+- `AppIconCatalog` — لیست و نام‌ها
+- `AppIconApplier` — اعمال با activity-alias
+- `AppIconsSettingsSection` — کلیک در تنظیمات
+- `ui/icons/ANDROID_MANIFEST_ALIASES.xml.snippet` — نمونه Manifest
 
-### ۱. هسته و موتور
-- موتور پیش‌فرض: Xray / sing-box / Aether / Auto
-- هسته سفارشی
-- Chain چند موتور
-- Timeout و retry
-- Keep-alive / Heartbeat
-
-### ۲. شبکه و تونل
-- MTU سفارشی
-- IPv6
-- DNS خصوصی + DoH/DoT
-- Bypass LAN / Apps
-- Per-app proxy
-- Always-on VPN + Kill Switch
-
-### ۳. ضد DPI و GHOST
-- تمام تیک‌های دستی GHOST MOD
-- سطح Kernel Assist (Userspace / Netfilter Mark / eBPF)
-- شدت پیش‌فرض روی Connect
-- اجبار GHOST روی همه پروفایل‌ها
-- لاگ packet manipulation
-
-### ۴. مسیریابی
-- routing rules دستی
-- GeoIP / Geosite
-- Domain strategy
-- Sniffing / Override destination
-
-### ۵. امنیت
-- رمزنگاری پروفایل (Keystore)
-- پاک‌سازی لاگ
-- مخفی کردن اعلان VPN
-- قفل بیومتریک
-
-### ۶. آزمایشی
-- Fake DNS
-- Allow insecure
-- سطح لاگ Debug/Trace
-- Export diagnostics
+با زدن هر آیکون در تنظیمات، لانچر عوض می‌شود (ممکن است چند ثانیه طول بکشد تا لانچر رفرش شود).

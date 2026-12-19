@@ -1,11 +1,16 @@
-# آیکون‌ها — تنظیمات → رابط کاربری → آیکون‌ها
+# کاتالوگ آیکون اپ — تنظیمات › رابط کاربری › آیکون‌ها
 
-| نام فارسی | نام انگلیسی | فایل |
-|-----------|-------------|------|
-| سپر سه‌رنگ | Neon Iran | icon_neon_iran.png |
-| طیف نئون | Rainbow Neon | icon_rainbow_neon.png |
-| مخملی نارنجی | Fluffy Orange | icon_fluffy_orange.png |
-| روح آبی | Ghost Blue | icon_ghost_blue.png |
-| سایه سرخ | Crimson Hood | icon_crimson_hood.jpg |
+همه آیتم‌ها در UI قابل انتخاب‌اند؛ با انتخاب، `AppIconApplier` آیکون لانچر را عوض می‌کند (activity-alias).
 
-آیکون «روح آبی» برای حالت فعال GHOST پیشنهاد می‌شود.
+| id | نام فارسی | نام EN | فایل drawable پیشنهادی | توضیح |
+|----|-----------|--------|-------------------------|--------|
+| `fluffy_orange` | مخملی نارنجی | Fluffy Orange | `ic_launcher_fluffy_orange` | سپر پشمالو سفید/نارنجی |
+| `neon_blue` | نئون آبی | Neon Blue | `ic_launcher_neon_blue` | سپر قفل نئون آبی |
+| `tricolor_iran` | سپر سه‌رنگ | Tricolor Iran | `ic_launcher_tricolor` | نئون سبز/سفید/قرمز |
+| `amber_badge` | نشان کهربایی | Amber Badge | `ic_launcher_amber_badge` | ROOH + VPN badge نارنجی |
+| `ghost_blue` | روح آبی | Ghost Blue | `ic_launcher_ghost_blue` | شبح + Rooh VPN |
+| `crimson_shadow` | سایه سرخ | Crimson Shadow | `ic_launcher_crimson_shadow` | هودی قرمز چشم‌سوز |
+| `rainbow_neon` | طیف نئون | Rainbow Neon | `ic_launcher_rainbow_neon` | سپر رنگین‌کمانی |
+| `crimson_gold` | شبح سرخ‌طلایی | Crimson Gold | `ic_launcher_crimson_gold` | هودی + قفل طلایی |
+
+پیش‌فرض: `tricolor_iran` یا آخرین انتخاب کاربر در prefs.
