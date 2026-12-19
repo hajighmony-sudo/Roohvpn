@@ -1,16 +1,62 @@
 {
   "ghost_mod": {
-    "version": "2.0",
+    "version": "2.1",
     "enabled": false,
     "mode": "automatic",
     "intensity": 55,
     "intensity_lock": false,
-    "ui": { "long_press_ms": 2000, "trigger_button": "bottom_nav_settings", "smart_settings_bento": true },
+    "ui": {
+      "long_press_ms": 2000,
+      "trigger_button": "bottom_nav_settings",
+      "smart_settings_bento": true
+    },
     "manual": {
-      "packet_manipulation": { "fragmentation": { "enabled": true }, "ttl_fake_packets": { "enabled": true }, "desynchronization": true },
-      "protocol_obfuscation": { "utls_mimicry": { "enabled": true }, "reality": { "enabled": true }, "xtls_vision": true },
-      "iranian_morphing": { "enabled": true, "target_services": ["rubika", "digikala", "neshan", "torob", "shad"], "morph_percentage": 70 },
-      "wormhole": { "covert_channel": true, "ephemeral_tunnels": { "enabled": true, "lifetime_seconds": 90, "max_concurrent": 4 } }
+      "packet_manipulation": {
+        "fragmentation": { "enabled": true },
+        "ttl_fake_packets": { "enabled": true },
+        "desynchronization": true
+      },
+      "protocol_obfuscation": {
+        "utls_mimicry": { "enabled": true },
+        "reality": { "enabled": true },
+        "xtls_vision": true
+      },
+      "iranian_morphing": {
+        "enabled": true,
+        "target_services": ["rubika", "digikala", "neshan", "torob", "shad"],
+        "morph_percentage": 70
+      },
+      "wormhole": {
+        "covert_channel": true,
+        "ephemeral_tunnels": {
+          "enabled": true,
+          "lifetime_seconds": 90,
+          "max_concurrent": 4
+        }
+      },
+      "decoy": {
+        "cdn_path": {
+          "enabled": false,
+          "mode": "auto",
+          "address": "",
+          "server_name": "",
+          "rotate": true
+        },
+        "iranian_apps": {
+          "enabled": true,
+          "apps": ["rubika", "digikala", "neshan", "torob", "shad", "snapp", "divar"],
+          "percentage": 65,
+          "depth": "medium",
+          "timing_profile": "mobile_burst",
+          "decoy_traffic": true
+        },
+        "hybrid": true
+      }
+    },
+    "automatic": {
+      "prefer_iranian_decoy_on_mobile": true,
+      "prefer_cdn_decoy_on_restricted_wifi": true,
+      "raise_intensity_on_high_dpi": true
     }
   }
 }
