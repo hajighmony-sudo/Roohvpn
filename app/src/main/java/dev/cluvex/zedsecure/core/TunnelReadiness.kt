@@ -29,47 +29,6 @@ object TunnelReadiness {
         return false
     }
 
-    /**
-     * Verify ordinary app traffic through Android's TUN, not directly through the local SOCKS
-     * listener. This socket is intentionally NOT protected or bound to the physical Network.
-     * Call only when the app UID is included in the VPN route.
-     */
-    fun verifyThroughTun(
-        timeoutMs: Int = 8_000,
-        attempts: Int = 2,
-    ): Boolean {
-        val targets = listOf(
-            Triple("connectivitycheck.gstatic.com", 80, "/generate_204"),
-            Triple("cp.cloudflare.com", 80, "/"),
-        )
-        repeat(attempts.coerceIn(1, 4)) { index ->
-            if (targets.any { (host, port, path) -> attemptThroughTun(host, port, path, timeoutMs) }) {
-                return true
-            }
-            if (index < attempts - 1) Thread.sleep(500)
-        }
-        return false
-    }
-
-    private fun attemptThroughTun(host: String, port: Int, path: String, timeoutMs: Int): Boolean =
-        runCatching {
-            Socket().use { socket ->
-                socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(host, port), timeoutMs.coerceIn(1_000, 10_000))
-                socket.soTimeout = timeoutMs.coerceIn(1_000, 10_000)
-                val out = socket.getOutputStream()
-                out.write(
-                    ("HEAD $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: ROOHVPN-TUN-check\r\nConnection: close\r\n\r\n")
-                        .toByteArray(),
-                )
-                out.flush()
-                socket.getInputStream().read() >= 0
-            }
-        }.getOrElse {
-            Log.w(TAG, "ordinary TUN traffic probe via $host failed: ${it.message}")
-            false
-        }
-
     private fun attempt(
         socksPort: Int,
         timeoutMs: Int,
