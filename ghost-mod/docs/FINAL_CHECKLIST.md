@@ -28,6 +28,11 @@
 - [ ] Decoy Traffic، Iranian Morphing، Covert Channel و Ephemeral Tunnel اجرایی
 - [ ] اثبات end-to-end عبور ترافیک TUN برای هر هسته روی دستگاه واقعی
 
+## مانع یکپارچه‌سازی باینری
+- [ ] ادغام اصلاحات GHOST MOD در سورس سازندهٔ zedcore
+- [ ] انتشار AAR جدید با checksum و تغییر pin `tools/cores.txt` از `zedcore-r12` به نسخهٔ جدید
+- [ ] تأیید اینکه APK ساخته‌شده همان AAR جدید را مصرف می‌کند
+
 ## معیار انتشار
 - [ ] CI اندروید سبز
 - [ ] تست‌های واحد Xray و sing-box adapter اضافه و اجرا شوند
