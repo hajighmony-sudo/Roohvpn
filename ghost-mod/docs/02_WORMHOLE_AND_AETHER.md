@@ -1,19 +1,16 @@
-# Wormhole · Aether · GHOST (کامل)
+# Wormhole + اتر هوشمند (به‌روز با PattNG/ArasClient)
 
-## اتر چیست در ROOHVPN
-هسته بومی اندروید: WireGuard، MASQUE (H3/H2)، GOOL/MIM، WG-over-MASQUE، اسکن endpoint، لینک aether://، حالت‌های کمکی Psiphon/Tor، و **Aether Smart**.
+## عبور تونل
+اپ → TUN → (GHOST policy) → libaether (wg/masque/gool/mim) → اینترنت
 
-## GHOST روی اتر
-- همیشه از `GhostMultiCoreBridge` + `AetherGhostBridge` عبور می‌کند
-- fingerprint فقط از presetهای پشتیبانی‌شده اتر
-- intensity بالا → ترجیح MASQUE H2 و در صورت نیاز underlay
-- queue/zero-copy به‌صورت hint مسیر تونل
-- Decoy ایرانی/CDN = متادیتای سیاست برای Smart/UI نه ادعای morph بسته‌ای داخل باینری
+## قابلیت‌های گسترش‌یافته
+جزئیات: `12_AETHER_SMART_EXPANSION.md`
 
-## Wormhole
-مدل سیاستی ephemeral/covert در GHOST؛ اجرای واقعی وابسته به پشتیبانی موتور است و در ماتریس وضعیت هسته‌ها گزارش می‌شود.
-
-## ترتیب Smart
-شبکه فیزیکی → GHOST plan → Advisor → Scanner/Route/Underlay → پروب SOCKS → runtime status
-
-جزئیات کامل: `09_GHOST_ALL_CORES_AND_AETHER_COMPLETE.md`
+- پروتکل‌ها: wg, masque, gool, mim, wiw
+- dialMode: oob / ttl / Decoy222
+- Smart MASQUE SNI AUTO/MANUAL
+- Psiphon/Tor underlay
+- Scan + last-good endpoint
+- Exit node / chain entry hop
+- Smart Connect وزن‌دار با DPI یاب
+- AetherSmartPolicy + AetherGhostBridge

@@ -1,12 +1,13 @@
-# GHOST + DPI یاب · اتر-هوشمند (بر اساس ZX port + گسترش)
+# تکمیل · اتر-هوشمند + GHOST + DPI یاب
 
-## GHOST روشن/خاموش
-مثل ZX: setEnabled → start/stop + اختیاری GhostZxStatusManager.onEnabled/onDisabled
-نردبان ۶ لایه ZX + Decoy ایرانی + CDN + Zero-Copy + FQ-CoDel + همه هسته‌ها + تونل اتر
+## اتر هوشمند (PattNG + ArasClient)
+پروتکل‌های wg/masque/gool/mim · dialMode decoy · SNI manager · Psiphon/Tor · scan · exit node · Smart Connect · پل GHOST
+
+کد: `aether/AetherSmartPolicy.kt` · `AetherGhostBridge.kt`
+سند: `docs/12_AETHER_SMART_EXPANSION.md`
+
+## GHOST
+روشن/خاموش ZX-style · همه هسته‌ها · Decoy ایرانی · Zero-Copy · FQ-CoDel
 
 ## DPI یاب
-DpiYabEngine: latency suite، IP/اپراتور، رادیو API، TrafficStats، score و شدت پیشنهادی GHOST
-کاشی تنظیمات همه تم‌ها
-
-## فایل ZX پورت (موجود)
-ghost/zx/* · flasher · ZX_PORT_INTEGRATION.md
+DpiYabEngine + کاشی تنظیمات
