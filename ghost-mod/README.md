@@ -29,11 +29,13 @@ Automatic mode may adjust the session's intensity hint using coarse Android tran
 
 GHOST ZX is a separate feature and must not be presented as GHOST MOD.
 
-## Android build integration boundary
+## Android source/build integration
 
-The Android app consumes app/libs/zedcore.aar. tools/get-cores.sh downloads that AAR from the pinned zedcore release in tools/cores.txt (currently zedcore-r12). The app Gradle file adds the GHOST ZX source folder, but does not add the complete ghost-mod/android/src/main/java tree as an app source set.
+The Android app adds the complete `ghost-mod/android/src/main/java` tree to its application source set in `app/build.gradle.kts`, so the Kotlin GHOST MOD runtime and GHOST ZX extension are compiled as app sources. The app also depends on `androidx.localbroadcastmanager:localbroadcastmanager` for the existing GHOST state hooks.
 
-Therefore, updates to GHOST MOD Kotlin sources in this repository are source-side changes until the matching implementation is built and published in a new zedcore AAR release, and the pin in tools/cores.txt is updated. Do not treat those source edits as included in an APK while the app still fetches the old AAR.
+The pinned `zedcore-r12` AAR downloaded by `tools/get-cores.sh` provides the native Go engine bindings (Xray, sing-box, Psiphon, DNS tunnel and related packages); it does not supply these GHOST Kotlin classes. A new AAR release is not required merely to include the GHOST Kotlin source in the app. AAR republishing is still required for changes made inside the native Go engines themselves.
+
+Source inclusion is not the same as a successful compile or verified runtime behavior. Android CI must pass, then every adapter still needs separate end-to-end testing on a real device.
 
 ## Verification required before release
 
