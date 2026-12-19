@@ -331,9 +331,7 @@ object GhostCoreAdapterCatalog {
             if (Feature.TLS_FRAGMENTATION !in configured) {
                 put(Feature.TLS_FRAGMENTATION, "MASQUE از Fragmentation فقط روی HTTP/2 پشتیبانی می‌کند.")
             }
-            if (Feature.TLS_FINGERPRINT !in configured) {
-                put(Feature.TLS_FINGERPRINT, "MASQUE از fingerprint پشتیبانی می‌کند، اما مقدار فعلی در allow-list این Aether CLI نیست.")
-            }
+
         }
         return reportFromConfig(
             coreNameFa = "Aether / MASQUE",
