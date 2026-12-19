@@ -1714,6 +1714,9 @@ class ZedVpnService : VpnService() {
                 }
                 totalDown += down
                 totalUp += up
+                if (ghostZxEnabledForSession && (down > 0L || up > 0L)) {
+                    GhostZxStatusManager.recordTunnelTraffic(down, up)
+                }
                 if (down > 0L || up > 0L) {
                     scope.launch(Dispatchers.IO) {
                         runCatching { flasher.onTrafficObserved(down, up) }
