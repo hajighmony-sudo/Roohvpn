@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.cluvex.zedsecure.ui.platform.appVerticalScroll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 private enum class SmartSetupPhase {
@@ -94,9 +95,12 @@ fun AetherSmartSetupSheet(
     var activeStep by remember { mutableIntStateOf(-1) }
     var statusLine by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var setupRun by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(phase) {
-        if (phase != SmartSetupPhase.Running) return@LaunchedEffect
+    // Key this effect by an explicit run token, not by phase. Updating phase to Done must not
+    // cancel the coroutine that is responsible for finishing the setup and dismissing the sheet.
+    LaunchedEffect(setupRun) {
+        if (setupRun == 0) return@LaunchedEffect
         errorMessage = null
         try {
             val statusHints = listOf(
@@ -111,13 +115,18 @@ fun AetherSmartSetupSheet(
                 statusLine = statusHints.getOrNull(index)
                 delay(if (index == 0) 480L else 640L)
             }
-            onComplete()
             activeStep = steps.lastIndex
             statusLine = "پروفایل اتر هوشمند آماده و به فهرست اضافه شد."
             phase = SmartSetupPhase.Done
+            // onComplete may update parent state or remove this sheet from composition.
+            // No Compose state is written after this callback.
+            onComplete()
             delay(900L)
             onDismiss()
-        } catch (t: Throwable) {
+        } catch (cancelled: CancellationException) {
+            // Leaving composition is normal cancellation; never convert it into a UI failure.
+            throw cancelled
+        } catch (t: Exception) {
             errorMessage = t.message?.takeIf { it.isNotBlank() }
                 ?: "ساخت پروفایل اتر هوشمند ناموفق بود."
             statusLine = null
@@ -199,7 +208,11 @@ fun AetherSmartSetupSheet(
             when (phase) {
                 SmartSetupPhase.Idle -> {
                     Button(
-                        onClick = { phase = SmartSetupPhase.Running },
+                        onClick = {
+                            errorMessage = null
+                            phase = SmartSetupPhase.Running
+                            setupRun += 1
+                        },
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                     ) {
@@ -230,7 +243,11 @@ fun AetherSmartSetupSheet(
                 }
                 SmartSetupPhase.Failed -> {
                     Button(
-                        onClick = { phase = SmartSetupPhase.Running },
+                        onClick = {
+                            errorMessage = null
+                            phase = SmartSetupPhase.Running
+                            setupRun += 1
+                        },
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                     ) {
