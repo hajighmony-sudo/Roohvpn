@@ -1,0 +1,19 @@
+[package]
+name = "ghost_core"
+version = "0.2.0"
+edition = "2021"
+description = "GHOST MOD core engine – anti-DPI logic for Roohvpn / Aether"
+
+[lib]
+name = "ghost_core"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+once_cell = "1"
+parking_lot = "0.12"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
