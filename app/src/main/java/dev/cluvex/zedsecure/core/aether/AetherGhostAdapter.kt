@@ -19,7 +19,12 @@ object AetherGhostAdapter {
         return profile.copy(
             transport = transport,
             fragment = wantsFragmentation && transport == AetherTransport.HTTP2,
-            tlsFingerprint = if (manual.utlsMimicry) manual.utlsFingerprint else profile.tlsFingerprint,
+            // Do not pretend a preset is active when this Aether CLI build has no matching arguments.
+            tlsFingerprint = if (manual.utlsMimicry && AetherTlsFingerprint.supports(manual.utlsFingerprint)) {
+                manual.utlsFingerprint
+            } else {
+                profile.tlsFingerprint
+            },
         )
     }
 }
