@@ -306,7 +306,7 @@ class ZedVpnService : VpnService() {
                     if (profile != null) {
                         GhostCoreAdapterCatalog.forAetherProfile(profile).summaryFa()
                     } else {
-                        GhostCoreAdapterCatalog.forKind(memberKind).summaryFa()
+                        GhostCoreAdapterCatalog.unknownReport("Aether", "aether-profile-unreadable").summaryFa()
                     }
                 }
                 VpnManager.KIND_XRAY ->
@@ -331,7 +331,9 @@ class ZedVpnService : VpnService() {
                         wrapper.optString("outer"),
                     )
                     "Cross-chain • عضو داخلی: $inner • عضو بیرونی: $outer"
-                }.getOrElse { GhostCoreAdapterCatalog.forKind(kind).summaryFa() }
+                }.getOrElse {
+                    GhostCoreAdapterCatalog.unknownReport("Cross-chain", "chain-wrapper-unreadable").summaryFa()
+                }
                 else -> GhostCoreAdapterCatalog.forKind(kind).summaryFa()
             }
             LogBus.append(
