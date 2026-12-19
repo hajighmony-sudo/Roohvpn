@@ -1,0 +1,16 @@
+{
+  "ghost_mod": {
+    "version": "2.0",
+    "enabled": false,
+    "mode": "automatic",
+    "intensity": 55,
+    "intensity_lock": false,
+    "ui": { "long_press_ms": 2000, "trigger_button": "bottom_nav_settings", "smart_settings_bento": true },
+    "manual": {
+      "packet_manipulation": { "fragmentation": { "enabled": true }, "ttl_fake_packets": { "enabled": true }, "desynchronization": true },
+      "protocol_obfuscation": { "utls_mimicry": { "enabled": true }, "reality": { "enabled": true }, "xtls_vision": true },
+      "iranian_morphing": { "enabled": true, "target_services": ["rubika", "digikala", "neshan", "torob", "shad"], "morph_percentage": 70 },
+      "wormhole": { "covert_channel": true, "ephemeral_tunnels": { "enabled": true, "lifetime_seconds": 90, "max_concurrent": 4 } }
+    }
+  }
+}
