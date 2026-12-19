@@ -8,9 +8,9 @@ GHOST MOD is a shared session policy and a set of **limited, per-core configurat
 |---|---|
 | Xray / SNI Spoof | Xray Fragment outbound and supported TLS fingerprint settings |
 | sing-box | TLS fragmentation, record fragmentation and uTLS on compatible TLS outbounds; not QUIC/Naive |
-| Aether | MASQUE uTLS; fragmentation only when MASQUE is configured for HTTP/2 |
+| Aether | MASQUE uTLS using CLI-supported fingerprints; fragmentation only when MASQUE is configured for HTTP/2 |
 | Cross-chain | The adapter for each compatible member is applied while building that member's configuration |
-| OpenConnect, Psiphon, Tor, SSH, DNS Tunnel, MasterDNS | Session lifecycle only; no GHOST-specific engine adapter |
+| OpenConnect, Psiphon, Tor, SSH, DNS Tunnel, MasterDNS | Explicit lifecycle-only adapter object; preserves the original profile and reports no core-level GHOST tuning |
 | Android system IKEv2 | Not supported by the GHOST adapter path |
 
 A setting is active only when its adapter is present and the selected protocol supports it. An option in the UI, config model, generic hint map, or native source folder is not proof of runtime execution.
@@ -44,3 +44,7 @@ Source inclusion is not the same as a successful compile or verified runtime beh
 3. Test each adapter on a real device with a separate app traffic probe.
 4. Verify fallback, reconnect, battery and data consumption.
 5. Show per-core adapter state in the app, not just the user's selected settings.
+
+## Aether Smart telemetry limits
+
+The diagnostics record probe wall time and the app process CPU-time delta while probes run. Android BatteryManager readings are device-wide capacity/current/charge-counter snapshots; the interval delta cannot attribute battery use to the Aether child process. Do not report either as Aether-only energy or CPU measurements.
