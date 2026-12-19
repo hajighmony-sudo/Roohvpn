@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.roohvpn.ghost.GhostModConfig
 import com.roohvpn.ghost.GhostModEngine
+import dev.cluvex.zedsecure.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,33 @@ object GhostModManager {
 
     fun init(context: Context) {
         if (engine == null) engine = GhostModEngine(context.applicationContext)
+    }
+
+    fun syncFromSettings(context: Context) {
+        init(context)
+        val settings = SettingsRepository(context.applicationContext).settings.value
+        val current = getConfig()
+        val mode = runCatching { GhostModConfig.Mode.valueOf(settings.ghostModMode) }
+            .getOrDefault(GhostModConfig.Mode.AUTOMATIC)
+        val next = current.copy(
+            enabled = settings.ghostModEnabled,
+            mode = mode,
+            intensity = settings.ghostModIntensity.coerceIn(0, 100),
+            intensityLock = settings.ghostModIntensityLock,
+            manual = current.manual.copy(
+                zeroCopyEnabled = settings.ghostModZeroCopyEnabled,
+                zeroCopyLevel = settings.ghostModZeroCopyLevel,
+                fqCodelEnabled = settings.ghostModFqCodelEnabled,
+                fqCodelMode = settings.ghostModFqCodelMode,
+                tcpNodelay = settings.ghostModTcpNoDelay,
+                udpBatchIo = settings.ghostModUdpBatchIo,
+                maxBacklogMs = settings.ghostModMaxBacklogMs.coerceIn(10, 500),
+                dropPolicy = settings.ghostModDropPolicy,
+            ),
+        )
+        engine?.applyConfig(next)
+        _isActive.value = next.enabled
+        refreshFlow()
     }
 
     fun getConfig(): GhostModConfig = engine?.getConfig() ?: GhostModConfig()
