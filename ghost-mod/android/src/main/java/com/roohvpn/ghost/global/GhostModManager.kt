@@ -50,7 +50,23 @@ object GhostModManager {
             ),
         )
         engine?.applyConfig(next)
-        _isActive.value = next.enabled
+        refreshFlow()
+    }
+
+    fun startSession(context: Context) {
+        syncFromSettings(context)
+        if (!isEnabled()) {
+            _isActive.value = false
+            return
+        }
+        engine?.start()
+        _isActive.value = true
+        publish(context)
+    }
+
+    fun stopSession() {
+        engine?.stop()
+        _isActive.value = false
         refreshFlow()
     }
 
