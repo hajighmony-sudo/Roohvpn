@@ -110,6 +110,8 @@ object AetherSmartAdvisor {
             "Aether Smart needs an active Internet connection. Connect to Wi-Fi or mobile data, then try again."
         assessment.captivePortal ->
             "A captive portal is active. Complete the network login page first, then start Aether Smart."
+        !assessment.internetValidated ->
+            "Android has not validated Internet access on this network yet. Wait for the connection to become available, then retry."
         else -> null
     }
 
