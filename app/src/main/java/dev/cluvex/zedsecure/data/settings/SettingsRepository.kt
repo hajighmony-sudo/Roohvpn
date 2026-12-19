@@ -273,6 +273,9 @@ class SettingsRepository(context: Context) {
             detectServerLocation = prefs.getBoolean("detect_server_location", d.detectServerLocation),
             localProxyAuth = prefs.getBoolean("local_proxy_auth", d.localProxyAuth),
             reconnectOnNetworkChange = prefs.getBoolean("reconnect_on_network_change", d.reconnectOnNetworkChange),
+            ghostZxEnabled = prefs.getBoolean("ghost_zx_enabled", d.ghostZxEnabled),
+            ghostZxProfileId = prefs.str("ghost_zx_profile_id", d.ghostZxProfileId),
+            ghostZxContentGuardEnabled = prefs.getBoolean("ghost_zx_content_guard", d.ghostZxContentGuardEnabled),
 
             ai = prefs.getString("ai_settings", null)
                 ?.let { runCatching { aiJson.decodeFromString(AiSettings.serializer(), it) }.getOrNull() }
@@ -498,6 +501,9 @@ class SettingsRepository(context: Context) {
             putBoolean("detect_server_location", s.detectServerLocation)
             putBoolean("local_proxy_auth", s.localProxyAuth)
             putBoolean("reconnect_on_network_change", s.reconnectOnNetworkChange)
+            putBoolean("ghost_zx_enabled", s.ghostZxEnabled)
+            putString("ghost_zx_profile_id", s.ghostZxProfileId)
+            putBoolean("ghost_zx_content_guard", s.ghostZxContentGuardEnabled)
             putString("ai_settings", aiJson.encodeToString(AiSettings.serializer(), s.ai))
         }.apply()
     }

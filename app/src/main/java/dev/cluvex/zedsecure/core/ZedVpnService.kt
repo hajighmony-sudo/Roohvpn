@@ -50,9 +50,8 @@ class ZedVpnService : VpnService() {
     private var lastTotalUp = 0L
     private var remark: String = ""
     private val notifications by lazy { VpnNotifications(this) }
-    private val settingsRepository by lazy { SettingsRepository(this) }
     private val flasher by lazy {
-        FlasherController(this, appSettings = { settingsRepository.settings.value })
+        FlasherController(this, appSettings = { SettingsRepository(this).settings.value })
     }
     private var ghostZxEnabledForSession = false
     private var ghostZxProfileForSession = "auto"
@@ -276,7 +275,7 @@ class ZedVpnService : VpnService() {
             VpnManager.onDisconnected(keepError = true)
             return
         }
-        val settings = settingsRepository.settings.value
+        val settings = SettingsRepository(this).settings.value
         flasher.onTunnelStarting()
         ghostZxEnabledForSession = settings.ghostZxEnabled
         ghostZxProfileForSession = settings.ghostZxProfileId
@@ -1316,7 +1315,7 @@ class ZedVpnService : VpnService() {
         if (underlyingWatch != null ||
             (kind != VpnManager.KIND_XRAY && kind != VpnManager.KIND_CROSS_CHAIN && !smartAether)
         ) return
-        val rebuilds = kind == VpnManager.KIND_XRAY && settingsRepository.settings.value.reconnectOnNetworkChange
+        val rebuilds = kind == VpnManager.KIND_XRAY && SettingsRepository(this).settings.value.reconnectOnNetworkChange
         underlyingNetwork = null
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
