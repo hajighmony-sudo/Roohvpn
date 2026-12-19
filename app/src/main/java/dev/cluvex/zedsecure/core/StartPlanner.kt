@@ -227,6 +227,9 @@ class StartPlanner(context: Context) {
                     } else {
                         baseTuning.utlsFingerprint
                     },
+                    // An explicit GHOST request must win over conflicting false/custom TLS values
+                    // in an imported profile. Other user tunings keep the import-preserving default.
+                    overrideTlsOptions = ghost.manual.fragmentation || ghost.manual.utlsMimicry,
                 )
             } else {
                 baseTuning
