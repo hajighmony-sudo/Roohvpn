@@ -234,6 +234,15 @@ class GhostCoreAdapterCatalogTest {
     }
 
     @Test
+    fun unreadableEngineConfigsAreReportedAsUnknown() {
+        val xray = GhostCoreAdapterCatalog.forXrayConfig("not-json")
+        val singBox = GhostCoreAdapterCatalog.forSingBoxConfig("{}")
+
+        assertTrue(xray.features.all { it.state == GhostCoreAdapterCatalog.State.UNKNOWN })
+        assertTrue(singBox.features.all { it.state == GhostCoreAdapterCatalog.State.UNKNOWN })
+    }
+
+    @Test
     fun crossChainDelegatesCapabilityToEachMember() {
         val report = GhostCoreAdapterCatalog.forKind("cross-chain")
         assertTrue(report.features.all { it.state == GhostCoreAdapterCatalog.State.DELEGATED })
