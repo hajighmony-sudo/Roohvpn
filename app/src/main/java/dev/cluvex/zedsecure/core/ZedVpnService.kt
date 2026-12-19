@@ -1072,36 +1072,25 @@ class ZedVpnService : VpnService() {
             LogBus.append("W/Aether Smart: no usable physical Internet underlay is available for a carrier fallback")
             return false
         }
-        // Roll back to the last route that passed the SOCKS data-plane check before exploring
-        // new strategies. This is a recovery candidate, not an assumption that it remains healthy.
-        val knownGood = lastKnownGoodAetherSmartProfile
-        if (knownGood != null) {
-            val goodKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(knownGood)
-            val failedKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(failedProfile)
-            if (goodKey != failedKey && smartAttemptedStrategies.add(goodKey)) {
-                LogBus.append("W/Aether Smart: restoring last verified route " + knownGood.remark)
-                activeAetherSmartProfile = knownGood
-                remark = knownGood.remark
-                VpnManager.updateAetherRuntime(
-                    "reconnecting",
-                    listenPort = knownGood.listenPort,
-                    detail = "Aether Smart rollback: retrying last verified route " + knownGood.remark,
-                )
-                if (controller.reconfigure(knownGood)) return true
-            }
-        }
-
-        val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(
+        val rawCandidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(
             context = this,
             failed = failedProfile,
             capabilities = caps,
+        )
+        val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.recoveryCandidates(
+            lastVerified = lastKnownGoodAetherSmartProfile,
+            failed = failedProfile,
+            fallbacks = rawCandidates,
         ).map { AetherGhostAdapter.apply(it, com.roohvpn.ghost.global.GhostModManager.getConfig()) }
         for (candidate in candidates) {
             val routeKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate)
             if (!smartAttemptedStrategies.add(routeKey)) continue
+            val isRollback = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate) ==
+                lastKnownGoodAetherSmartProfile?.let(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor::strategyKey)
             LogBus.append(
-                "W/Aether Smart: " + failureReason + "; trying " + candidate.remark +
-                    "; SNI=" + (candidate.masqueSni ?: "automatic"),
+                "W/Aether Smart: " + failureReason + "; " +
+                    (if (isRollback) "restoring last verified route " else "trying fallback ") +
+                    candidate.remark + "; SNI=" + (candidate.masqueSni ?: "automatic"),
             )
             activeAetherSmartProfile = candidate
             remark = candidate.remark
