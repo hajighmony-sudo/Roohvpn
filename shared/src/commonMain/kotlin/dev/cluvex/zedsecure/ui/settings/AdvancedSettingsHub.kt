@@ -139,6 +139,10 @@ internal fun GhostModEntryPage(
                 enabled = settings.ghostModEnabled && settings.ghostModUtlsEnabled,
                 onSelected = { value -> onUpdate { it.copy(ghostModUtlsFingerprint = value) } },
             )
+            SettingsInfoRow(
+                "سازگاری Aether",
+                "در هسته Aether فقط presetهای Chrome و Firefox و presetهای داخلی همان هسته اعمال می‌شوند؛ Safari، Android و Edge در این نسخه به‌صورت خودکار به Chrome تبدیل نمی‌شوند و تنظیم پروفایل Aether حفظ می‌شود.",
+            )
         }
         SettingsGroup("GHOST MOD • عملکرد و صف") {
             SettingsSwitchRow(
