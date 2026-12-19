@@ -59,7 +59,7 @@ object TunnelReadiness {
                 socket.soTimeout = timeoutMs.coerceIn(1_000, 10_000)
                 val out = socket.getOutputStream()
                 out.write(
-                    ("HEAD $path HTTP/1.1\\r\\nHost: $host\\r\\nUser-Agent: ROOHVPN-TUN-check\\r\\nConnection: close\\r\\n\\r\\n")
+                    ("HEAD $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: ROOHVPN-TUN-check\r\nConnection: close\r\n\r\n")
                         .toByteArray(),
                 )
                 out.flush()
