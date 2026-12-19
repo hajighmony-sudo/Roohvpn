@@ -1,7 +1,8 @@
 package com.roohvpn.ghost
 
 /**
- * GHOST MOD config v2.2 — anti-DPI, Decoy, Iranian apps, zero-copy, FQ-CoDel queue.
+ * GHOST MOD configuration. Unsupported native features default to off until a real
+ * adapter and end-to-end test are shipped for the selected core.
  */
 data class GhostModConfig(
     val enabled: Boolean = false,
@@ -20,39 +21,39 @@ data class GhostModConfig(
 
     data class Manual(
         val fragmentation: Boolean = true,
-        val ttlFakePackets: Boolean = true,
-        val desynchronization: Boolean = true,
+        val ttlFakePackets: Boolean = false,
+        val desynchronization: Boolean = false,
         val utlsMimicry: Boolean = true,
         val utlsFingerprint: String = "chrome",
-        val reality: Boolean = true,
-        val xtlsVision: Boolean = true,
-        val protocolWrapping: Boolean = true,
-        val junkShape: Boolean = true,
+        val reality: Boolean = false,
+        val xtlsVision: Boolean = false,
+        val protocolWrapping: Boolean = false,
+        val junkShape: Boolean = false,
         val doubleHop: Boolean = false,
-        val iranianMorphing: Boolean = true,
-        val morphPercentage: Int = 70,
+        val iranianMorphing: Boolean = false,
+        val morphPercentage: Int = 0,
         val morphServices: List<String> = listOf("rubika", "digikala", "neshan", "torob", "shad"),
-        val decoyTraffic: Boolean = true,
-        val covertChannel: Boolean = true,
-        val ephemeralEnabled: Boolean = true,
-        val maxEphemeralTunnels: Int = 4,
+        val decoyTraffic: Boolean = false,
+        val covertChannel: Boolean = false,
+        val ephemeralEnabled: Boolean = false,
+        val maxEphemeralTunnels: Int = 0,
         val decoyCdnEnabled: Boolean = false,
         val decoyCdnMode: String = "auto",
         val decoyCdnAddress: String = "",
         val decoyCdnServerName: String = "",
-        val iranianDecoyEnabled: Boolean = true,
+        val iranianDecoyEnabled: Boolean = false,
         val iranianDecoyApps: List<String> = listOf(
             "rubika", "digikala", "neshan", "torob", "shad", "snapp", "divar"
         ),
-        val iranianDecoyPercentage: Int = 65,
+        val iranianDecoyPercentage: Int = 0,
         val iranianDecoyDepth: String = "medium",
-        val hybridDecoy: Boolean = true,
-        val zeroCopyEnabled: Boolean = true,
+        val hybridDecoy: Boolean = false,
+        val zeroCopyEnabled: Boolean = false,
         val zeroCopyLevel: String = "auto",
-        val fqCodelEnabled: Boolean = true,
+        val fqCodelEnabled: Boolean = false,
         val fqCodelMode: String = "auto",
-        val tcpNodelay: Boolean = true,
-        val udpBatchIo: Boolean = true,
+        val tcpNodelay: Boolean = false,
+        val udpBatchIo: Boolean = false,
         val maxBacklogMs: Int = 50,
         val dropPolicy: String = "codel_like",
     )
