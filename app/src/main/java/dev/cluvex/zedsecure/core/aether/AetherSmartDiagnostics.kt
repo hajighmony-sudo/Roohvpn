@@ -123,7 +123,7 @@ object AetherSmartDiagnostics {
             averageTcpConnectMs = average,
             jitterMs = jitter,
             packetLossPercent = loss,
-            sampleCount = successful.size,
+            sampleCount = samples.size,
             qualityScore = score,
             measuredAtEpochMs = System.currentTimeMillis(),
         )
