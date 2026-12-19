@@ -4,7 +4,6 @@ import com.roohvpn.ghost.GhostModConfig
 import dev.cluvex.zedsecure.domain.config.SingBoxTuning
 import dev.cluvex.zedsecure.domain.config.XrayJsonBuilder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,7 +38,7 @@ class GhostCoreAdaptersTest {
 
         assertTrue(adapted.fragmentEnabled)
         assertEquals("firefox", adapted.ghostFingerprint)
-        assertFalse(adapted.ghostZxContentGuardRules.isNotEmpty())
+        assertTrue(adapted.ghostZxContentGuardRules.isEmpty())
     }
 
     @Test
@@ -120,7 +119,7 @@ class GhostCoreAdaptersTest {
     @Test
     fun lifecycleOnlyAdaptersLeaveTheirProfilesUnchangedAndReportUnsupported() {
         val profile = "imported-profile"
-        val adapters = listOf(
+        val adapters: List<LifecycleOnlyGhostAdapter> = listOf(
             OpenConnectGhostAdapter,
             PsiphonGhostAdapter,
             TorGhostAdapter,
