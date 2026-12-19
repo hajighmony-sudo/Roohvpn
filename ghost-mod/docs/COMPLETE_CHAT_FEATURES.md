@@ -1,19 +1,21 @@
-# GHOST MOD — تکمیل نهایی چت (v2.2) · اتر-هوشمند
+# تکمیل نهایی — GHOST همه هسته‌ها + اتر
 
-## UI
-Long-press ۲ث تنظیمات · Bento · دستی/خودکار · شدت · آیکون‌ها · ServersScreen banner/filter
+## اصل
+GHOST MOD برای **تمام هسته‌ها** است: Xray، SNI Spoof، sing-box، Aether/Smart، Cross-chain، WG، OpenConnect، Psiphon، Tor، SSH، DNS، …
+هر هسته آداپتور خودش را دارد (CONFIGURED / CONDITIONAL / LIFECYCLE_ONLY / DELEGATED / NOT_SUPPORTED).
 
-## Anti-DPI
-Fragment · TTL · Desync · uTLS · Reality · Vision · Wrapping · Junk · Multi-hop · Morph ایرانی · Wormhole
+## اتر تکمیل‌شده در لایه GHOST
+- پل `AetherGhostBridge` (fingerprint، MASQUE H2، underlay bias، Smart meta)
+- ادغام با Advisor/Scanner/Underlay از نظر ترتیب نشست
+- مرزهای صادقانه آزمون و حریم خصوصی Smart
 
-## Decoy
-CDN path · Iranian apps (روبیکا/دیجیکالا/نشان/ترب/شاد/اسنپ/دیوار/…) · Hybrid · decoy traffic
+## اسناد
+- `09_GHOST_ALL_CORES_AND_AETHER_COMPLETE.md`
+- `GHOST_ALL_CORES_STATUS.md` (وضعیت اجرای واقعی)
+- `08_KERNEL_ZEROCOPY_AND_QUEUE.md`
+- `07_DECOY_AND_IRANIAN_APPS.md`
 
-## Perf / Kernel
-Zero-Copy lean/socket/kernel · FQ-CoDel userspace/kernel · TCP/UDP buffer · backlog · drop policy
-
-## کد روی شاخه
-Manager · ConnectInterceptor · EngineInterceptor · VpnHooks · Config v2.2 · Engine auto-analysis · Rust kernel policy · C FFI · ZX modules · schema · docs 00–08 + FINAL_CHECKLIST
-
-## کار باقی‌مانده در اپ اصلی (نه در پوشه ghost-mod)
-Wire واقعی Connect UI → interceptor · bind extras به هسته · نمایش بنر داخل ServersScreen.kt اصلی
+## کد
+- `core/GhostMultiCoreBridge.kt`
+- `core/AetherGhostBridge.kt`
+- Manager / ConnectInterceptor / EngineInterceptor / VpnHooks

@@ -1,16 +1,19 @@
-# Wormhole و ارتباط با Aether
+# Wormhole · Aether · GHOST (کامل)
 
-## Wormhole در GHOST
-- تونل‌های ephemeral کوتاه‌عمر
-- ادغام/شکافت مسیر برای کانال کنترل مخفی/نیمه‌مخفی (covert)
-- خودترمیمی در صورت قطع مسیر
+## اتر چیست در ROOHVPN
+هسته بومی اندروید: WireGuard، MASQUE (H3/H2)، GOOL/MIM، WG-over-MASQUE، اسکن endpoint، لینک aether://، حالت‌های کمکی Psiphon/Tor، و **Aether Smart**.
 
-## Aether
-هسته Aether در Roohvpn/PattNG مسئول حمل واقعی (WARP/MASQUE/… و مسیرهای کمکی) است.
-GHOST به Aether **پارامتر سیاست** می‌دهد (decoy, intensity, zero-copy, queue)؛ منطق بسته داخل Aether/Xray می‌ماند.
+## GHOST روی اتر
+- همیشه از `GhostMultiCoreBridge` + `AetherGhostBridge` عبور می‌کند
+- fingerprint فقط از presetهای پشتیبانی‌شده اتر
+- intensity بالا → ترجیح MASQUE H2 و در صورت نیاز underlay
+- queue/zero-copy به‌صورت hint مسیر تونل
+- Decoy ایرانی/CDN = متادیتای سیاست برای Smart/UI نه ادعای morph بسته‌ای داخل باینری
 
-## ترتیب
-1. کاربر Connect می‌زند
-2. GHOST ConnectionPlan ساخته می‌شود
-3. Aether/Xray/sing-box با extras راه‌اندازی می‌شوند
-4. در حین اتصال، تغییر شدت از Manager به hooks می‌رسد
+## Wormhole
+مدل سیاستی ephemeral/covert در GHOST؛ اجرای واقعی وابسته به پشتیبانی موتور است و در ماتریس وضعیت هسته‌ها گزارش می‌شود.
+
+## ترتیب Smart
+شبکه فیزیکی → GHOST plan → Advisor → Scanner/Route/Underlay → پروب SOCKS → runtime status
+
+جزئیات کامل: `09_GHOST_ALL_CORES_AND_AETHER_COMPLETE.md`
