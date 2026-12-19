@@ -48,6 +48,16 @@ object AetherSmartDiagnostics {
         val sampleCount: Int,
         val qualityScore: Int?,
         val measuredAtEpochMs: Long,
+        /** Wall time for this bounded probe sequence. */
+        val measurementDurationMs: Long = 0L,
+        /** Process CPU-time delta while the probes ran; not Aether-core-only CPU. */
+        val processCpuTimeMs: Long? = null,
+        /** Device-wide BatteryManager snapshots; these do not attribute energy to Aether. */
+        val batteryCapacityPercent: Int? = null,
+        val batteryChargeCounterUah: Int? = null,
+        val batteryCurrentAverageUa: Int? = null,
+        /** Previous device charge counter minus current counter, measured between snapshots. */
+        val deviceChargeDeltaSincePreviousUah: Long? = null,
     ) {
         val hasMeasurements: Boolean get() = sampleCount > 0
 
@@ -67,16 +77,53 @@ object AetherSmartDiagnostics {
             append(" • IPv4 reachability=").append(ipv4Reachable?.let { if (it) "OK" else "ناموفق" } ?: "نامشخص")
             append(" • IPv6 reachability=").append(ipv6Reachable?.let { if (it) "OK" else "ناموفق" } ?: "نامشخص")
             append(" • امتیاز تقریبی=").append(qualityScore?.let { "$it/100" } ?: "نامشخص")
+            append(" • زمان پروب=").append(measurementDurationMs).append("ms")
+            append(" • CPU فرایند هنگام پروب=").append(processCpuTimeMs?.let { "${it}ms" } ?: "نامشخص")
+            append(" • باتری دستگاه=").append(batteryCapacityPercent?.let { "$it٪" } ?: "نامشخص")
+            append(" • شارژ شمارنده دستگاه=").append(batteryChargeCounterUah?.let { "${it}µAh" } ?: "نامشخص")
+            append(" • جریان متوسط دستگاه=").append(batteryCurrentAverageUa?.let { "${it}µA" } ?: "نامشخص")
+            append(" • تغییر شارژ از نمونه قبل=").append(deviceChargeDeltaSincePreviousUah?.let { "${it}µAh" } ?: "نامشخص")
+            append(" (سنجه کل دستگاه؛ نه سهم اختصاصی Aether)")
         }
     }
 
     private data class TcpSample(val host: String, val latencyMs: Long?)
+
+    private data class BatterySample(
+        val capacityPercent: Int?,
+        val chargeCounterUah: Int?,
+        val currentAverageUa: Int?,
+    )
+
+    private fun batterySample(context: Context): BatterySample {
+        val manager = runCatching {
+            context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        }.getOrNull()
+        fun read(property: Int): Int? = manager?.let {
+            runCatching { it.getIntProperty(property) }.getOrNull()
+                ?.takeUnless { value -> value == Int.MIN_VALUE }
+        }
+        return BatterySample(
+            capacityPercent = read(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                ?.takeIf { it in 0..100 },
+            chargeCounterUah = read(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+                ?.takeIf { it > 0 },
+            currentAverageUa = read(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE),
+        )
+    }
+
+    internal fun deviceChargeDeltaUah(previousUah: Int?, currentUah: Int?): Long? {
+        if (previousUah == null || currentUah == null || previousUah <= 0 || currentUah <= 0) return null
+        return previousUah.toLong() - currentUah.toLong()
+    }
 
     /**
      * Samples DNS and two fixed TCP/443 destinations through the supplied physical network.
      * The short bounded test is intended for network changes, not continuous polling.
      */
     suspend fun measure(context: Context, network: Network?): Snapshot = withContext(Dispatchers.IO) {
+        val wallStartedAtMs = android.os.SystemClock.elapsedRealtime()
+        val cpuStartedAtMs = android.os.Process.getElapsedCpuTime()
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val selected = network ?: runCatching {
             cm?.allNetworks?.firstOrNull { candidate ->
@@ -129,6 +176,7 @@ object AetherSmartDiagnostics {
                 .roundToInt().coerceIn(0, 100)
         }
 
+        val battery = batterySample(context)
         Snapshot(
             networkType = networkType(caps),
             metered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true,
@@ -153,6 +201,11 @@ object AetherSmartDiagnostics {
             sampleCount = samples.size,
             qualityScore = score,
             measuredAtEpochMs = System.currentTimeMillis(),
+            measurementDurationMs = (android.os.SystemClock.elapsedRealtime() - wallStartedAtMs).coerceAtLeast(0L),
+            processCpuTimeMs = (android.os.Process.getElapsedCpuTime() - cpuStartedAtMs).coerceAtLeast(0L),
+            batteryCapacityPercent = battery.capacityPercent,
+            batteryChargeCounterUah = battery.chargeCounterUah,
+            batteryCurrentAverageUa = battery.currentAverageUa,
         )
     }
 
