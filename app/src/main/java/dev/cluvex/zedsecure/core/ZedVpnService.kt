@@ -120,6 +120,7 @@ class ZedVpnService : VpnService() {
     @Volatile private var underlyingNetwork: android.net.Network? = null
     private var underlyingJob: kotlinx.coroutines.Job? = null
     private var networkTypeJob: Job? = null
+    private var aetherSmartQualityJob: Job? = null
     @Volatile private var builtNetworkType: String? = null
     @Volatile private var swappingCore = false
     @Volatile private var aetherSmartSession = false
@@ -900,7 +901,7 @@ class ZedVpnService : VpnService() {
                 if (established.compareAndSet(false, true)) {
                     LogBus.append("I/Aether: core ready; attaching SOCKS listener 127.0.0.1:$port to Android TUN")
                     if (!bridge(descriptor, port, tunMtu, pipeline = true)) return@establishedCallback
-                    if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
+                    if (!verifyAetherTunnelPath(port)) {
                         val reason = "Aether SOCKS listener is up but the tunnel did not pass the connectivity check"
                         if (aetherSmartSession && tryAetherSmartFallback(controller, profile, reason)) {
                             return@establishedCallback
@@ -926,7 +927,7 @@ class ZedVpnService : VpnService() {
                         underlyingNetwork?.let(::scheduleAetherSmartAdaptation)
                     }
                 } else if (aetherSmartSession) {
-                    if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
+                    if (!verifyAetherTunnelPath(port)) {
                         val failed = activeAetherSmartProfile ?: controller.profile
                         val reason = "Aether Smart changed route but the new path failed its connectivity check"
                         if (!tryAetherSmartFallback(controller, failed, reason)) onTunnelFailed(reason)
@@ -977,6 +978,31 @@ class ZedVpnService : VpnService() {
             }
             stopEverything()
         }
+    }
+
+    /**
+     * Check both halves of Aether's data path:
+     * 1) the local Aether SOCKS listener is reachable;
+     * 2) a normal, unprotected app socket can traverse Android's TUN.
+     *
+     * With per-app routing enabled, this service UID may intentionally be outside the VPN,
+     * so the self-originated TUN probe is skipped rather than reported as a false failure.
+     */
+    private fun verifyAetherTunnelPath(port: Int): Boolean {
+        if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
+            LogBus.append("E/Aether: local SOCKS readiness check failed")
+            return false
+        }
+        if (appGuard != null) {
+            LogBus.append("I/Aether: SOCKS is ready; self-originated TUN probe skipped because per-app routing is active")
+            return true
+        }
+        val passed = TunnelReadiness.verifyThroughTun(timeoutMs = 8_000, attempts = 2)
+        LogBus.append(
+            if (passed) "I/Aether: ordinary TUN traffic probe passed"
+            else "E/Aether: SOCKS is ready but ordinary traffic did not pass through the Android TUN",
+        )
+        return passed
     }
 
     /**
@@ -1307,11 +1333,29 @@ class ZedVpnService : VpnService() {
         watchNotificationSettings()
         VpnManager.onConnected(remark)
         startGhostZxForSession()
+        if (aetherSmartSession) startAetherSmartQualityLoop()
         notify(connectedNotification(0, 0, 0, 0))
         ZedWidgetProvider.refresh(this, force = true)
         startStatsLoop()
         watchNetworkType()
         watchUnderlyingNetwork()
+    }
+
+    /**
+     * Aether Smart periodically samples the physical underlay, not the VPN's virtual network.
+     * The bounded probe is deliberately infrequent to avoid unnecessary battery/data use.
+     */
+    private fun startAetherSmartQualityLoop() {
+        if (!aetherSmartSession || aetherSmartQualityJob?.isActive == true) return
+        aetherSmartQualityJob = scope.launch {
+            while (isActive && aetherSmartSession && !userStop) {
+                delay(AETHER_SMART_QUALITY_INTERVAL_MS)
+                if (!connected || !aetherSmartSession || userStop || killSwitchActive) continue
+                val best = UnderlyingNetwork.bestAvailable(this@ZedVpnService) ?: continue
+                underlyingNetwork = best.first
+                scheduleAetherSmartAdaptation(best.first)
+            }
+        }
     }
 
     private fun watchGhostZxCommands() {
@@ -1917,6 +1961,8 @@ class ZedVpnService : VpnService() {
     }
 
     private fun stopEngines() {
+        aetherSmartQualityJob?.cancel()
+        aetherSmartQualityJob = null
         GhostZxStatusManager.onDisabled()
         ghostZxStarted = false
         ghostZxEnabledForSession = false
@@ -1953,6 +1999,8 @@ class ZedVpnService : VpnService() {
     private fun resetSessionState() {
         statsJob?.cancel()
         statsJob = null
+        aetherSmartQualityJob?.cancel()
+        aetherSmartQualityJob = null
         connected = false
         connectWhen = 0L
         crossInnerKind = null
@@ -2581,6 +2629,7 @@ class ZedVpnService : VpnService() {
         )
 
         private const val ZEPTUN_PROOF_MS = 6_000L
+        private const val AETHER_SMART_QUALITY_INTERVAL_MS = 120_000L
 
         private const val TEARDOWN_WAIT_MS = 15_000L
 
