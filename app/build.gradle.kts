@@ -76,7 +76,7 @@ android {
     }
 
     // Compile the GHOST MOD runtime, adapters and GHOST ZX extension as app sources.
-    // zedcore.aar contains the native Go engine bindings; it does not package these Kotlin classes.
+    // Keep the whole tree: zedcore.aar provides native Go bindings, not these Kotlin app classes.
     sourceSets.getByName("main").java.srcDir(
         rootProject.file("ghost-mod/android/src/main/java"),
     )
