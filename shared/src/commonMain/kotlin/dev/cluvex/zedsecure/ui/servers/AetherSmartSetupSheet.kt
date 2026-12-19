@@ -127,9 +127,10 @@ fun AetherSmartSetupSheet(
             // may navigate away from ServersScreen (homeAfterSelect), removing this sheet.
             delay(900L)
             sheetState.hide()
-            onDismiss()
+            // This callback can navigate away and remove the sheet from composition.
+            // Keep it after the animation, and do not suspend or write UI state after it.
             onComplete()
-            // Nothing suspends or touches Compose state after onComplete().
+            onDismiss()
         } catch (cancelled: CancellationException) {
             // Leaving composition is normal cancellation; never convert it into a UI failure.
             throw cancelled
