@@ -356,6 +356,21 @@ object AetherSmartAdvisor {
         return (preferredCandidates + secondary).distinct().filterNot { it == failed }
     }
 
+    /**
+     * Recovery order: last verified route first, then newly generated fallbacks.
+     * The currently failed route and duplicate strategies are removed.
+     */
+    fun recoveryCandidates(
+        lastVerified: AetherProfile?,
+        failed: AetherProfile,
+        fallbacks: List<AetherProfile>,
+    ): List<AetherProfile> {
+        val failedKey = strategyKey(failed)
+        return (listOfNotNull(lastVerified?.takeIf { strategyKey(it) != failedKey }) + fallbacks)
+            .distinctBy { strategyKey(it) }
+            .filterNot { strategyKey(it) == failedKey }
+    }
+
     fun carrierOf(profile: AetherProfile): CarrierPath = when {
         profile.psiphon != AetherPsiphon.OFF && profile.tor != AetherTor.OFF -> CarrierPath.PSIPHON_TOR
         profile.psiphon != AetherPsiphon.OFF -> CarrierPath.PSIPHON
