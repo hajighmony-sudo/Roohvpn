@@ -64,29 +64,30 @@ private data class SmartSetupStep(
 @Composable
 fun AetherSmartSetupSheet(
     onDismiss: () -> Unit,
+    onSave: () -> Unit,
     onComplete: () -> Unit,
 ) {
     val steps = remember {
         listOf(
             SmartSetupStep(
                 title = "بررسی شبکه دستگاه",
-                detail = "نوع اتصال (وای‌فای / موبایل / اترنت)، متره‌بودن، رومینگ و پهنای‌باند گزارش‌شده خوانده می‌شود — بدون دسترسی به سیم‌کارت، موقعیت یا شناسه دستگاه.",
+                detail = "در زمان اتصال، نوع شبکه، اعتبار اینترنت، metered، رومینگ و پهنای‌باندِ قابل‌دسترسی ارزیابی می‌شود؛ نیازی به شناسه یا موقعیت دستگاه نیست.",
             ),
             SmartSetupStep(
                 title = "انتخاب مسیر ضدسانسور",
-                detail = "بین اتر خالص، اتر+سایفون داخلی یا اتر+تور (و در محدودیت شدید هر دو) بر اساس محدودیت واقعی شبکه تصمیم‌گیری می‌شود.",
+                detail = "Aether Smart Advisor هنگام اتصال بر اساس وضعیت واقعی شبکه، مسیر Aether خالص یا carrierهای داخلی را انتخاب می‌کند.",
             ),
             SmartSetupStep(
                 title = "تقویت ضد DPI",
-                detail = "در شبکه محدود: MASQUE/H2، fragment کوچک‌تر، noize قوی‌تر، ECH، اسکن IRONCLAD/FULL و اولویت SNI ایرانی فعال می‌شود.",
+                detail = "transport، روش اسکن و گزینه‌های سازگار با مسیر از روی ارزیابی واقعی انتخاب می‌شوند؛ این مرحله پیش از اتصال اجرا نمی‌شود.",
             ),
             SmartSetupStep(
                 title = "ساخت پروفایل هوشمند",
-                detail = "پروفایل بدون کانفیگ دستی آماده می‌شود؛ endpoint را اسکنر native هنگام اتصال پیدا می‌کند و در صورت شکست، SNI و carrier به‌صورت خودکار چرخش می‌کنند.",
+                detail = "هستهٔ native هنگام اتصال endpoint را پیدا می‌کند و listener محلی SOCKS5 و آماده‌بودن تونل بررسی می‌شود.",
             ),
             SmartSetupStep(
                 title = "افزودن به فهرست سرورها",
-                detail = "پروفایل «Aether Smart» در فهرست ذخیره و برای اتصال آماده می‌شود. با یک ضربه بعدی تونل بالا می‌آید.",
+                detail = "با تأیید شما فقط پروفایل محلی Aether Smart در فهرست ذخیره می‌شود؛ ذخیرهٔ پروفایل به معنی موفقیت اتصال نیست.",
             ),
         )
     }
@@ -109,11 +110,11 @@ fun AetherSmartSetupSheet(
         errorMessage = null
         try {
             val statusHints = listOf(
-                "در حال خواندن NetworkCapabilities…",
-                "ارزیابی مسیر سایفون / تور / خالص…",
-                "اعمال fragment، noize، ECH و SNI ایرانی…",
-                "پر کردن فیلدهای AetherProfile…",
-                "ذخیره در فهرست سرورها…",
+                "مرور معیارهای ارزیابی شبکه در زمان اتصال…",
+                "مرور منطق انتخاب مسیر Aether Smart…",
+                "مرور تنظیمات سازگار با مسیر انتخاب‌شده…",
+                "آماده‌سازی نمایهٔ محلی Aether Smart…",
+                "نمایه برای افزودن به فهرست آماده است…",
             )
             for (index in steps.indices) {
                 activeStep = index
@@ -121,16 +122,10 @@ fun AetherSmartSetupSheet(
                 delay(if (index == 0) 480L else 640L)
             }
             activeStep = steps.lastIndex
-            statusLine = "پروفایل اتر هوشمند آماده و به فهرست اضافه شد."
+            statusLine = "راهنمای اتر هوشمند آماده است؛ ارزیابی شبکه هنگام اتصال واقعی انجام می‌شود."
             phase = SmartSetupPhase.Done
-            // Close the modal while its composition is still alive. The completion callback
-            // may navigate away from ServersScreen (homeAfterSelect), removing this sheet.
-            delay(900L)
-            sheetState.hide()
-            // First mark the sheet dismissed, then invoke the callback that may navigate
-            // away from ServersScreen. Both callbacks are synchronous; do not suspend after.
-            onDismiss()
-            onComplete()
+            // Do not navigate or dismiss from this composition-owned effect. The user confirms
+            // profile creation in the Done state, outside the coroutine lifecycle of this sheet.
         } catch (cancelled: CancellationException) {
             // Leaving composition is normal cancellation; never convert it into a UI failure.
             throw cancelled
@@ -240,11 +235,32 @@ fun AetherSmartSetupSheet(
                 }
                 SmartSetupPhase.Done -> {
                     Text(
-                        text = "آماده است. می‌توانید از فهرست سرورها وصل شوید.",
+                        text = "پروفایل هنوز ذخیره نشده است. با تأیید، آن را به فهرست سرورها اضافه کنید. ارزیابی شبکه و تلاش برای اتصال فقط هنگام زدن دکمهٔ اتصال انجام می‌شود.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Button(
+                        onClick = {
+                            errorMessage = null
+                            try {
+                                onSave()
+                                // These callbacks are synchronous. Dismiss before navigating so
+                                // no sheet coroutine continues after its owner leaves Composition.
+                                onDismiss()
+                                onComplete()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (t: Exception) {
+                                errorMessage = t.message?.takeIf { it.isNotBlank() }
+                                    ?: "ذخیرهٔ پروفایل اتر هوشمند ناموفق بود."
+                                phase = SmartSetupPhase.Failed
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                    ) {
+                        Text("افزودن پروفایل به فهرست سرورها", fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 SmartSetupPhase.Failed -> {
                     Button(
