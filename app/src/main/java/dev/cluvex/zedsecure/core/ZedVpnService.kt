@@ -985,28 +985,21 @@ class ZedVpnService : VpnService() {
     }
 
     /**
-     * Check both halves of Aether's data path:
-     * 1) the local Aether SOCKS listener is reachable;
-     * 2) a normal, unprotected app socket can traverse Android's TUN.
-     *
-     * With per-app routing enabled, this service UID may intentionally be outside the VPN,
-     * so the self-originated TUN probe is skipped rather than reported as a false failure.
+     * The service UID is intentionally excluded from the VPN route to prevent recursive
+     * engine traffic. Therefore a socket created here cannot truthfully prove app TUN forwarding.
+     * bridge() has already confirmed that the selected native TUN bridge started successfully;
+     * this check validates the Aether SOCKS path separately.
      */
     private fun verifyAetherTunnelPath(port: Int): Boolean {
         if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
-            LogBus.append("E/Aether: local SOCKS readiness check failed")
+            LogBus.append("E/Aether: SOCKS connectivity check failed after the TUN bridge started")
             return false
         }
-        if (appGuard != null) {
-            LogBus.append("I/Aether: SOCKS is ready; self-originated TUN probe skipped because per-app routing is active")
-            return true
-        }
-        val passed = TunnelReadiness.verifyThroughTun(timeoutMs = 8_000, attempts = 2)
         LogBus.append(
-            if (passed) "I/Aether: ordinary TUN traffic probe passed"
-            else "E/Aether: SOCKS is ready but ordinary traffic did not pass through the Android TUN",
+            "I/Aether: SOCKS connectivity passed; native TUN bridge start was acknowledged; " +
+                "app-UID traffic probe is skipped because the service UID is excluded from the VPN",
         )
-        return passed
+        return true
     }
 
     /**
