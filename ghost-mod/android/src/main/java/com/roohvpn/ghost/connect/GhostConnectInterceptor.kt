@@ -24,12 +24,14 @@ object GhostConnectInterceptor {
             intensity = hints.intensity,
             level = hints.level,
             engineExtras = extras,
-            applyKernelAssist = hints.intensity >= 40,
-            spawnEphemeral = hints.ephemeralTunnels,
-            maxEphemeral = hints.maxEphemeral,
-            enableCovert = hints.enableCovertChannel,
-            enableDecoy = hints.enableDecoy,
-            morphPercentage = hints.morphPercentage
+            // No generic kernel/ephemeral/decoy implementation is connected to this plan.
+            // Keep legacy fields off until the selected core exposes a tested adapter.
+            applyKernelAssist = false,
+            spawnEphemeral = false,
+            maxEphemeral = 0,
+            enableCovert = false,
+            enableDecoy = false,
+            morphPercentage = 0
         )
     }
 
