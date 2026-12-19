@@ -1072,6 +1072,7 @@ class ZedVpnService : VpnService() {
             caps == null ||
             !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
             !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
+            !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
             caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
         ) {
             LogBus.append("W/Aether Smart: no usable physical Internet underlay is available for a carrier fallback")
@@ -1126,7 +1127,7 @@ class ZedVpnService : VpnService() {
             if (!aetherSmartSession || killSwitchActive || reconnecting || userStop) return@launch
             if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return@launch
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
-            if (!assessment.hasInternet || assessment.captivePortal) {
+            if (!assessment.hasInternet || assessment.captivePortal || !assessment.internetValidated) {
                 VpnManager.updateAetherRuntime(
                     "waiting",
                     listenPort = current.listenPort,
