@@ -37,6 +37,8 @@ object AetherSmartDiagnostics {
         val defaultRouteCount: Int,
         val ipv4Available: Boolean,
         val ipv6Available: Boolean,
+        val ipv4Reachable: Boolean?,
+        val ipv6Reachable: Boolean?,
         val dnsResolveDurationMs: Long?,
         val averageTcpConnectMs: Long?,
         val httpsResponseMs: Long?,
@@ -62,6 +64,8 @@ object AetherSmartDiagnostics {
             append(" • MTU=").append(mtu ?: "نامشخص")
             append(" • IPv4=").append(if (ipv4Available) "بله" else "خیر")
             append(" • IPv6=").append(if (ipv6Available) "بله" else "خیر")
+            append(" • IPv4 reachability=").append(ipv4Reachable?.let { if (it) "OK" else "ناموفق" } ?: "نامشخص")
+            append(" • IPv6 reachability=").append(ipv6Reachable?.let { if (it) "OK" else "ناموفق" } ?: "نامشخص")
             append(" • امتیاز تقریبی=").append(qualityScore?.let { "$it/100" } ?: "نامشخص")
         }
     }
@@ -94,6 +98,7 @@ object AetherSmartDiagnostics {
             if (ok) ((System.nanoTime() - dnsStart) / 1_000_000L).coerceAtLeast(1L) else null
         }
 
+        val ipv6Available = links?.linkAddresses?.any { it.address is Inet6Address } == true
         val https = httpsProbe(selected)
         val samples = buildList {
             listOf("1.1.1.1", "8.8.8.8").forEach { host ->
@@ -101,6 +106,13 @@ object AetherSmartDiagnostics {
             }
         }
         val successful = samples.mapNotNull { it.latencyMs }
+        val ipv4Reachable = successful.isNotEmpty()
+        val ipv6Reachable = if (ipv6Available) {
+            listOf("2606:4700:4700::1111", "2001:4860:4860::8888")
+                .any { host -> tcpConnect(selected, host, 443, 1_200) != null }
+        } else {
+            null
+        }
         val failures = samples.size - successful.size
         val average = successful.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
         // Compare repeat samples to the same endpoint; cross-endpoint latency differences
@@ -129,7 +141,9 @@ object AetherSmartDiagnostics {
             routeCount = links?.routes?.size ?: 0,
             defaultRouteCount = links?.routes?.count { it.isDefaultRoute } ?: 0,
             ipv4Available = links?.linkAddresses?.any { it.address is Inet4Address } == true,
-            ipv6Available = links?.linkAddresses?.any { it.address is Inet6Address } == true,
+            ipv6Available = ipv6Available,
+            ipv4Reachable = ipv4Reachable,
+            ipv6Reachable = ipv6Reachable,
             dnsResolveDurationMs = dnsLatency,
             averageTcpConnectMs = average,
             httpsResponseMs = https?.first,
@@ -194,6 +208,8 @@ object AetherSmartDiagnostics {
         defaultRouteCount = 0,
         ipv4Available = false,
         ipv6Available = false,
+        ipv4Reachable = null,
+        ipv6Reachable = null,
         dnsResolveDurationMs = null,
         averageTcpConnectMs = null,
         httpsResponseMs = null,
