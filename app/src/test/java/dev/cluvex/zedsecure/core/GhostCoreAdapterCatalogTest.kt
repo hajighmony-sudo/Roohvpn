@@ -81,12 +81,155 @@ class GhostCoreAdapterCatalogTest {
             supported.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FRAGMENTATION }.state,
         )
         assertEquals(
-            GhostCoreAdapterCatalog.State.CONDITIONAL,
+            GhostCoreAdapterCatalog.State.CONFIGURED,
             supported.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
         )
         assertEquals(
             GhostCoreAdapterCatalog.State.NOT_SUPPORTED,
             unsupportedFingerprint.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
+        )
+    }
+
+    @Test
+    fun xrayConfigReportsConfiguredFragmentAndFingerprint() {
+        val config = """
+            {
+              "outbounds": [
+                {
+                  "tag": "fragment",
+                  "protocol": "freedom",
+                  "settings": { "fragment": { "packets": "tlshello", "length": "10-20", "interval": "10-20" } }
+                },
+                {
+                  "tag": "proxy",
+                  "protocol": "vless",
+                  "streamSettings": {
+                    "network": "tcp",
+                    "security": "tls",
+                    "tlsSettings": { "serverName": "example.test", "fingerprint": "chrome" }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val report = GhostCoreAdapterCatalog.forXrayConfig(config)
+
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONFIGURED,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FRAGMENTATION }.state,
+        )
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONFIGURED,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
+        )
+        assertTrue(report.features.filter {
+            it.feature == GhostCoreAdapterCatalog.Feature.PACKET_DESYNCHRONIZATION ||
+                it.feature == GhostCoreAdapterCatalog.Feature.DECOY_OR_MORPHING
+        }.all { it.state == GhostCoreAdapterCatalog.State.NOT_SUPPORTED })
+    }
+
+    @Test
+    fun sniSpoofWrapperReadsNestedXrayConfig() {
+        val config = """
+            {
+              "xray": {
+                "outbounds": [
+                  {
+                    "tag": "proxy",
+                    "protocol": "vless",
+                    "streamSettings": {
+                      "network": "tcp",
+                      "security": "reality",
+                      "realitySettings": { "fingerprint": "firefox" }
+                    }
+                  }
+                ]
+              },
+              "sni": { "fakeSni": "front.example", "cleanIp": "192.0.2.1" }
+            }
+        """.trimIndent()
+
+        val report = GhostCoreAdapterCatalog.forXrayConfig(config, sniSpoof = true)
+
+        assertEquals("SNI Spoof / Xray", report.coreNameFa)
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONFIGURED,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
+        )
+    }
+
+    @Test
+    fun singBoxConfigReportsOnlyTlsCapableOutboundFeatures() {
+        val config = """
+            {
+              "outbounds": [
+                {
+                  "type": "vless",
+                  "tls": {
+                    "enabled": true,
+                    "server_name": "example.test",
+                    "fragment": true,
+                    "record_fragment": true,
+                    "utls": { "enabled": true, "fingerprint": "chrome" }
+                  }
+                },
+                {
+                  "type": "tuic",
+                  "tls": {
+                    "enabled": true,
+                    "fragment": true,
+                    "record_fragment": true,
+                    "utls": { "enabled": true, "fingerprint": "chrome" }
+                  }
+                },
+                {
+                  "type": "naive",
+                  "tls": {
+                    "enabled": true,
+                    "fragment": true,
+                    "record_fragment": true,
+                    "utls": { "enabled": true, "fingerprint": "chrome" }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val report = GhostCoreAdapterCatalog.forSingBoxConfig(config)
+
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONFIGURED,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FRAGMENTATION }.state,
+        )
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONFIGURED,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
+        )
+    }
+
+    @Test
+    fun singBoxConfigWithCompatibleTlsButNoGhostOptionsReportsConditional() {
+        val config = """
+            {
+              "outbounds": [
+                {
+                  "type": "trojan",
+                  "tls": { "enabled": true, "server_name": "example.test" }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val report = GhostCoreAdapterCatalog.forSingBoxConfig(config)
+
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONDITIONAL,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FRAGMENTATION }.state,
+        )
+        assertEquals(
+            GhostCoreAdapterCatalog.State.CONDITIONAL,
+            report.features.first { it.feature == GhostCoreAdapterCatalog.Feature.TLS_FINGERPRINT }.state,
         )
     }
 
