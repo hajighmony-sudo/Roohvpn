@@ -1,0 +1,46 @@
+name: Assemble ServersScreen
+on:
+  push:
+    branches:
+      - 'اتر-هوشمند'
+    paths:
+      - 'shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt.part*'
+      - '.github/workflows/assemble-servers-screen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: اتر-هوشمند
+      - name: Concatenate parts
+        run: |
+          set -euo pipefail
+          dest="shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt"
+          parts=(shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt.part*)
+          if [ ${#parts[@]} -eq 0 ]; then
+            echo "No parts found"; exit 1
+          fi
+          cat "${parts[@]}" > "$dest"
+          wc -c "$dest"
+          head -5 "$dest"
+          grep -q "AetherSmartSetupSheet" "$dest"
+          grep -q "showAetherSmart" "$dest"
+          rm -f "${parts[@]}"
+      - name: Commit assembled file
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "fix(ui): assemble ServersScreen.kt with Aether Smart one-tap entry"
+          git push
