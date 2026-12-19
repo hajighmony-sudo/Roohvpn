@@ -29,6 +29,24 @@ class GhostModEngine(private val context: Context) {
 
     fun getConfig(): GhostModConfig = config
 
+    fun applyConfig(next: GhostModConfig) {
+        config = next.copy(
+            intensity = next.intensity.coerceIn(0, 100),
+            manual = next.manual.copy(
+                morphPercentage = next.manual.morphPercentage.coerceIn(0, 100),
+                maxEphemeralTunnels = next.manual.maxEphemeralTunnels.coerceIn(0, 16),
+                maxBacklogMs = next.manual.maxBacklogMs.coerceIn(10, 500),
+                zeroCopyLevel = next.manual.zeroCopyLevel.lowercase()
+                    .takeIf { it in setOf("auto", "off", "lean", "socket_hint", "kernel") } ?: "auto",
+                fqCodelMode = next.manual.fqCodelMode.lowercase()
+                    .takeIf { it in setOf("auto", "off", "userspace", "kernel_qdisc") } ?: "auto",
+                dropPolicy = next.manual.dropPolicy.lowercase()
+                    .takeIf { it in setOf("fifo", "fair", "codel_like") } ?: "codel_like",
+            ),
+        )
+        Log.i(tag, "configuration synchronized enabled=${config.enabled} mode=${config.mode} intensity=${config.intensity}")
+    }
+
     fun setEnabled(enabled: Boolean) {
         config = config.copy(enabled = enabled)
         Log.i(tag, "enabled=$enabled")
