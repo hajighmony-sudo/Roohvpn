@@ -99,6 +99,11 @@ fun AetherSmartSetupSheet(
 
     // Key this effect by an explicit run token, not by phase. Updating phase to Done must not
     // cancel the coroutine that is responsible for finishing the setup and dismissing the sheet.
+    val sheetState = rememberBottomSheetState(
+        SheetValue.Hidden,
+        setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+
     LaunchedEffect(setupRun) {
         if (setupRun == 0) return@LaunchedEffect
         errorMessage = null
@@ -118,11 +123,13 @@ fun AetherSmartSetupSheet(
             activeStep = steps.lastIndex
             statusLine = "پروفایل اتر هوشمند آماده و به فهرست اضافه شد."
             phase = SmartSetupPhase.Done
-            // onComplete may update parent state or remove this sheet from composition.
-            // No Compose state is written after this callback.
-            onComplete()
+            // Close the modal while its composition is still alive. The completion callback
+            // may navigate away from ServersScreen (homeAfterSelect), removing this sheet.
             delay(900L)
+            sheetState.hide()
             onDismiss()
+            onComplete()
+            // Nothing suspends or touches Compose state after onComplete().
         } catch (cancelled: CancellationException) {
             // Leaving composition is normal cancellation; never convert it into a UI failure.
             throw cancelled
@@ -138,10 +145,7 @@ fun AetherSmartSetupSheet(
         onDismissRequest = {
             if (phase != SmartSetupPhase.Running) onDismiss()
         },
-        sheetState = rememberBottomSheetState(
-            SheetValue.Hidden,
-            setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
+        sheetState = sheetState,
     ) {
         Column(
             Modifier

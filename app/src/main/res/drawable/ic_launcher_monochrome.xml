@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/rooh_monochrome"
-    android:gravity="fill" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,12 C44,20 31,26 17,28 L17,51 C17,71 33,87 54,98 C75,87 91,71 91,51 L91,28 C77,26 64,20 54,12 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41,46 L41,37 C41,20 67,20 67,37 L67,46"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,43 L69,43 C72,43 74,45 74,48 L74,69 C74,72 72,75 69,75 L39,75 C36,75 34,72 34,69 L34,48 C34,45 36,43 39,43 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,50 C50,50 47,53 47,57 C47,60 49,62 51,63 L49,69 L59,69 L57,63 C59,62 61,60 61,57 C61,53 58,50 54,50 Z" />
+</vector>
