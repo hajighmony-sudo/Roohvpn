@@ -1,35 +1,36 @@
-# چک‌لیست نهایی تکمیل GHOST MOD روی اتر-هوشمند
+# چک‌لیست واقعی GHOST MOD — شاخه اتر-هوشمند
 
-## UI
-- [x] Long-press ۲ث روی تنظیمات
-- [x] Smart Settings Bento
-- [x] دستی / خودکار + شدت
-- [x] کاتالوگ آیکون‌ها
-- [x] بنر و فیلتر روی ServersScreen (extras)
+این چک‌لیست بین UI، سیاست پیکربندی، آداپتور موتور و اجرای واقعی تفکیک می‌کند. علامت ✓ فقط برای کاری است که کد آن در مخزن وجود دارد؛ اجرای موفق روی دستگاه یا CI باید جداگانه تأیید شود.
 
-## سیاست ضد DPI
-- [x] Fragment / TTL / Desync / uTLS / Reality / Vision / Wrapping / Junk / Multi-hop
-- [x] Iranian Morphing
-- [x] Wormhole + ephemeral
-- [x] اعمال سراسری روی Connect
+## انجام‌شده در کد
+- [x] تنظیمات پایدار GHOST MOD در AppSettings و SettingsRepository
+- [x] UI حالت خودکار/دستی، شدت، قفل شدت، Fragmentation، uTLS و گزینه‌های عملکرد
+- [x] همگام‌سازی تنظیمات قبل از ساخت config هسته
+- [x] اتصال چرخه شروع/پایان GHOST به نشست‌های VpnService-managed
+- [x] آداپتور Xray برای Fragment outbound و TLS fingerprint
+- [x] آداپتور sing-box برای TLS fragment / record_fragment / uTLS در outboundهای سازگار
+- [x] آداپتور Aether برای fingerprint در MASQUE و Fragmentation در MASQUE/HTTP2
+- [x] حفظ سیاست Aether در fallback و adaptation هوشمند
+- [x] تست واحد مرزهای آداپتور Aether (تست نوشته شده؛ اجرای CI جداگانه لازم است)
+- [x] ماتریس پشتیبانی و محدودیت هر هسته در GHOST_ALL_CORES_STATUS.md
 
-## Decoy v2.1
-- [x] CDN path decoy
-- [x] Iranian apps decoy list + percentage + depth
-- [x] Hybrid
+## محدودیت‌های صریح
+- [ ] آداپتور اجرایی GHOST برای OpenConnect
+- [ ] آداپتور اجرایی GHOST برای Psiphon
+- [ ] آداپتور اجرایی GHOST برای Tor
+- [ ] آداپتور اجرایی GHOST برای SSH
+- [ ] آداپتور اجرایی GHOST برای DNS Tunnel و MasterDNS
+- [ ] پشتیبانی GHOST در IKEv2 سیستمی
+- [ ] اتصال واقعی Zero-Copy به مسیر TUN/socket
+- [ ] پیاده‌سازی صف‌بندی FQ-CoDel در userspace یا qdisc
+- [ ] TCP_NODELAY و UDP batch I/O واقعی در همه موتورهای native
+- [ ] موتور Native Fake Packet / TTL / sequence / checksum / Desync
+- [ ] Decoy Traffic، Iranian Morphing، Covert Channel و Ephemeral Tunnel اجرایی
+- [ ] اثبات end-to-end عبور ترافیک TUN برای هر هسته روی دستگاه واقعی
 
-## Perf / Kernel v2.2
-- [x] Zero-Copy levels + auto fallback
-- [x] FQ-CoDel userspace/kernel policy
-- [x] TCP/UDP buffering + drop policy
-
-## کد
-- [x] GhostModManager / ConnectInterceptor / Config / Engine
-- [x] EngineInterceptor / VpnHooks
-- [x] native rust kernel mod + FFI header
-- [x] ZX probes/status (موجود در شاخه)
-
-## یکپارچه‌سازی باقی‌مانده در اپ اصلی (کار توسعه)
-- صدا زدن interceptor در مسیر واقعی Connect اپ
-- نمایش بنر GHOST در ServersScreen composable اصلی
-- bind پارامترهای zero_copy/queue به VpnService / هسته Aether-Xray
+## معیار انتشار
+- [ ] CI اندروید سبز
+- [ ] تست‌های واحد Xray و sing-box adapter اضافه و اجرا شوند
+- [ ] تست میدانی همه هسته‌ها با برنامه آزمایشی مستقل
+- [ ] سنجش باتری، مصرف داده، پایداری و latency
+- [ ] UI وضعیت واقعی هر آداپتور را نشان دهد؛ نه فقط مقدار تنظیمات را
