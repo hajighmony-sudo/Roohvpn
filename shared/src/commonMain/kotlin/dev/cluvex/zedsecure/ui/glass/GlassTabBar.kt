@@ -12,10 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,6 +98,10 @@ import dev.cluvex.zedsecure.shared.resources.action_clear
 import dev.cluvex.zedsecure.shared.resources.action_search
 import dev.cluvex.zedsecure.ui.navigation.TopDestination
 import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -350,60 +351,69 @@ private fun TabPill(
                         Modifier.glassChrome(c, shape)
                     },
                 )
-                .pointerInput(tabs, rtl, tabPx, padPx) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        val downIndex = indexAt(down.position.x)
-                        var settingsLongPressFired = false
+                .pointerInput(tabs, rtl, tabPx, padPx, onSettingsLongPress) {
+                    // Keep the timeout Job inside pointerInput's own coroutine. It is cancelled
+                    // with this modifier when the bar leaves Composition, so no stale scope can
+                    // deliver a long-press callback after navigation.
+                    val pointerScope = this
+                    val touchSlop = pointerScope.viewConfiguration.touchSlop
+                    coroutineScope {
+                        while (true) {
+                            val down = pointerScope.awaitPointerEventScope { awaitFirstDown() }
+                            val isSettings = tabs.getOrNull(indexAt(down.position.x)) == TopDestination.Settings
+                            var settingsLongPressFired = false
+                            var visualHoldStarted = false
 
-                        if (tabs[downIndex] == TopDestination.Settings) {
-                            // Use Compose's gesture-scope long-press detector. It owns its timeout
-                            // inside AwaitPointerEventScope, so no child Job can outlive pointerInput.
-                            val longPress = awaitLongPressOrCancellation(down.id)
-                            if (longPress != null) {
-                                longPress.consume()
-                                settingsLongPressFired = true
-                                onSettingsLongPress()
-                            } else {
-                                val ended = currentEvent.changes.firstOrNull { it.id == down.id }
-                                if (ended != null && !ended.pressed) {
-                                    ended.consume()
-                                    select(tabs[indexAt(ended.position.x)])
-                                    return@awaitEachGesture
+                            holdX = down.position.x
+                            val holdTimeout = launch {
+                                delay(if (isSettings) 2_000L else 180L)
+                                if (isSettings) {
+                                    settingsLongPressFired = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSettingsLongPress()
+                                } else {
+                                    visualHoldStarted = true
+                                    holding = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
-                                // A drag cancelled the long-press detector. Continue below so the
-                                // existing tab-swipe interaction remains available.
                             }
-                        } else {
-                            var cancelled = false
-                            val up = withTimeoutOrNull(180L) {
-                                waitForUpOrCancellation().also { if (it == null) cancelled = true }
-                            }
-                            if (cancelled) return@awaitEachGesture
-                            if (up != null) {
-                                up.consume()
-                                select(tabs[indexAt(up.position.x)])
-                                return@awaitEachGesture
-                            }
-                        }
 
-                        holdX = down.position.x
-                        holding = true
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        try {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
-                                    change.consume()
-                                    if (!settingsLongPressFired) select(tabs[indexAt(change.position.x)])
-                                    break
+                            try {
+                                while (true) {
+                                    val event = pointerScope.awaitPointerEventScope { awaitPointerEvent() }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        holdTimeout.cancel()
+                                        if (!settingsLongPressFired) {
+                                            select(tabs[indexAt(change.position.x)])
+                                        }
+                                        break
+                                    }
+
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (!settingsLongPressFired && !visualHoldStarted &&
+                                        dx * dx + dy * dy > touchSlop * touchSlop
+                                    ) {
+                                        // Moving away from the original tab cancels its hold gesture
+                                        // but keeps the existing drag-to-select navigation behavior.
+                                        holdTimeout.cancel()
+                                        visualHoldStarted = true
+                                        holding = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+
+                                    if (visualHoldStarted) {
+                                        holdX = change.position.x
+                                        change.consume()
+                                    }
                                 }
-                                holdX = change.position.x
-                                change.consume()
+                            } finally {
+                                holdTimeout.cancelAndJoin()
+                                holding = false
                             }
-                        } finally {
-                            holding = false
                         }
                     }
                 },
