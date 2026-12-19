@@ -921,6 +921,9 @@ class ZedVpnService : VpnService() {
                             listenPort = port,
                             detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment),
                         )
+                        // Do the first quality-based adaptation only after the SOCKS core and TUN
+                        // bridge have both passed the real connectivity check.
+                        underlyingNetwork?.let(::scheduleAetherSmartAdaptation)
                     }
                 } else if (aetherSmartSession) {
                     if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
@@ -1064,7 +1067,9 @@ class ZedVpnService : VpnService() {
                 return@launch
             }
             val controller = aether ?: return@launch
-            if (!controller.isRunning) return@launch
+            // A running process is not enough: adapting before the core is ready can restart
+            // Aether while its first SOCKS listener is still bootstrapping.
+            if (!controller.isRunning || !controller.isReady) return@launch
             val recommended = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
                 context = this@ZedVpnService,
                 assessment = assessment,
