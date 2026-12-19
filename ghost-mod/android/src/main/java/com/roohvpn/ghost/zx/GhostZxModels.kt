@@ -33,6 +33,9 @@ data class GhostZxStatus(
     val message: String = "",
     val trafficBeforeBytes: Long = 0L,
     val trafficAfterBytes: Long = 0L,
+    val observedDownloadBytes: Long = 0L,
+    val observedUploadBytes: Long = 0L,
+    val lastTunnelTrafficEpochMs: Long = 0L,
 ) {
     fun isHealthy(): Boolean = enabled && visibility == VisibilityState.INVISIBLE
 }
