@@ -26,7 +26,7 @@ object AetherTlsFingerprint {
     )
 
     fun supports(value: String?): Boolean =
-        value?.trim()?.lowercase() in supportedFingerprints
+        value?.trim()?.lowercase()?.let { it in supportedFingerprints } == true
 
     fun arguments(value: String?): List<String> = when (value?.trim()?.lowercase()) {
         null, "", "chrome" -> chrome()
