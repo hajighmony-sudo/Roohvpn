@@ -31,7 +31,7 @@ object SingBoxGhostAdapter {
             } else {
                 base.utlsFingerprint
             },
-            overrideTlsOptions = ghost.manual.fragmentation || ghost.manual.utlsMimicry,
+            overrideTlsOptions = base.overrideTlsOptions || ghost.manual.fragmentation || ghost.manual.utlsMimicry,
         )
     }
 }
