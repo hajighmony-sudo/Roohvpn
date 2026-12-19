@@ -1,6 +1,6 @@
 {
   "ghost_mod": {
-    "version": "2.1",
+    "version": "2.2",
     "enabled": false,
     "mode": "automatic",
     "intensity": 55,
@@ -51,12 +51,53 @@
           "decoy_traffic": true
         },
         "hybrid": true
+      },
+      "zero_copy": {
+        "enabled": true,
+        "level": "auto",
+        "prefer_udp_paths": true,
+        "fallback_on_error": true
+      },
+      "queue": {
+        "fq_codel": {
+          "enabled": true,
+          "mode": "auto",
+          "target_ms": 5,
+          "interval_ms": 100,
+          "flows": 1024,
+          "quantum": 1514
+        },
+        "tcp": {
+          "send_buffer_kb": 0,
+          "recv_buffer_kb": 0,
+          "congestion": "auto",
+          "nodelay": true,
+          "fast_open": "auto"
+        },
+        "udp": {
+          "send_buffer_kb": 0,
+          "recv_buffer_kb": 0,
+          "gso_gro_hint": true,
+          "batch_io": true
+        },
+        "buffering": {
+          "tunnel_queue_packets": 0,
+          "max_backlog_ms": 50,
+          "drop_policy": "codel_like"
+        }
       }
     },
     "automatic": {
       "prefer_iranian_decoy_on_mobile": true,
       "prefer_cdn_decoy_on_restricted_wifi": true,
-      "raise_intensity_on_high_dpi": true
+      "raise_intensity_on_high_dpi": true,
+      "prefer_zero_copy_on_high_bandwidth": true,
+      "prefer_fq_codel_on_bufferbloat": true
+    },
+    "runtime_caps": {
+      "has_root": false,
+      "supports_msg_zerocopy": "unknown",
+      "supports_kernel_qdisc": false
     }
   }
 }

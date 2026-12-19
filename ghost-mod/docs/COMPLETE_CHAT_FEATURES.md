@@ -1,33 +1,40 @@
-# خلاصه کامل قابلیت‌ها — GHOST MOD + Decoy (اتر-هوشمند)
+# GHOST MOD — فهرست کامل (v2.2) · شاخه اتر-هوشمند
 
-## GHOST MOD
-- Long-press ۲ث روی تنظیمات → Smart Settings Bento
-- دستی / خودکار + شدت کم/متوسط/زیاد
+## هسته ضد DPI
+- Long-press ۲ث → Smart Settings Bento
+- دستی / خودکار + شدت
 - Fragment, uTLS, Reality, Vision, Wrapping, Junk, Double-hop
 - Iranian Morphing + Wormhole + Ephemeral
-- اعمال خودکار روی Connect برای تمام تونل‌ها
-- Kernel assist در صورت دسترسی
+- اعمال روی همه تونل‌ها در Connect
 
-## Decoy (جدید در v2.1)
-### CDN / whitelist-style path
-- decoy dial: address + server_name + mode auto/manual
-- مناسب شبکه‌هایی که مسیر CDN را باز می‌گذارند
+## Decoy
+- CDN / whitelist-style path (address + server_name + auto)
+- Iranian Apps: روبیکا، دیجیکالا، نشان، ترب، شاد، اسنپ، دیوار، …
+- Hybrid + decoy traffic
 
-### Iranian Apps Decoy
-- روبیکا، دیجیکالا، نشان، ترب، شاد، اسنپ، دیوار، آپارات، کافه‌بازار
-- درصد استتار + عمق + timing موبایل
-- decoy traffic طعمه‌ای
+## عملکرد کرنل / صف (جدید v2.2)
+### Zero-Copy
+- L0 Off · L1 Userspace lean · L2 Socket hint (MSG_ZEROCOPY در صورت پشتیبانی) · L3 Kernel (روت/دسکتاپ)
+- auto + fallback اجباری روی اندروید غیروت
 
-### Hybrid
-- ترکیب مسیر CDN-style با رفتار اپ ایرانی + لایه‌های قبلی GHOST
+### FQ-CoDel و Queue
+- userspace CoDel-like روی تونل
+- kernel qdisc فقط با دسترسی
+- target/interval/flows قابل تنظیم
 
-## تنظیمات پیشرفته
-هسته/موتور، شبکه/تونل، ضد DPI و GHOST، مسیریابی، امنیت، آزمایشی
+### TCP · UDP · Buffering
+- بافر send/recv (auto یا دستی)
+- TCP_NODELAY / fast open hint
+- UDP batch I/O + GSO/GRO hint
+- max_backlog_ms + drop_policy: fifo | fair | codel_like
 
-## آیکون‌ها
-سپر سه‌رنگ، طیف نئون، مخملی نارنجی، روح آبی، سایه سرخ
+## UI
+گروه «عملکرد و صف» داخل کاشی GHOST + وضعیت زنده ZC/Queue
 
 ## ServersScreen
-GhostServersBanner + فیلتر DPI-ready + EmptyState تقویت‌شده
+Banner + فیلتر ضد DPI/Decoy + badge
 
-جزئیات Decoy: `docs/07_DECOY_AND_IRANIAN_APPS.md`
+## اسناد
+- `07_DECOY_AND_IRANIAN_APPS.md`
+- `08_KERNEL_ZEROCOPY_AND_QUEUE.md`
+- `config/GHOST_MOD_CONFIG_SCHEMA.json` v2.2
