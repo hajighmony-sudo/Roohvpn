@@ -131,13 +131,7 @@ class ZedVpnService : VpnService() {
     @Volatile private var lastKnownGoodAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
     @Volatile private var lastAetherSmartDiagnostics: dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.Snapshot? = null
     @Volatile private var lastAetherSocksProbe: TunnelReadiness.ProbeResult? = null
-    private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
-        mutableSetOf<String>(),
-    )
-    /** A last-known-good route may be retried once per failed-route → rollback-route pair. */
-    private val smartRollbackAttempts = java.util.Collections.synchronizedSet(
-        mutableSetOf<String>(),
-    )
+    private val smartRecoveryLedger = dev.cluvex.zedsecure.core.aether.AetherSmartRecoveryLedger()
 
     private val startLock = kotlinx.coroutines.sync.Mutex()
 
@@ -911,13 +905,11 @@ class ZedVpnService : VpnService() {
         lastKnownGoodAetherSmartProfile = null
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
-        smartAttemptedStrategies.clear()
-        smartRollbackAttempts.clear()
+        smartRecoveryLedger.reset(profile.takeIf { aetherSmartSession })
         if (aetherSmartSession) {
             // Watch the physical underlay before the first Aether attempt so early carrier
             // failures are assessed against Wi-Fi/cellular, not the VPN network itself.
             watchUnderlyingNetwork()
-            smartAttemptedStrategies.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(profile))
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(
                 aetherSmartUnderlyingCapabilities(),
             )
@@ -1090,15 +1082,9 @@ class ZedVpnService : VpnService() {
         ).map { AetherGhostAdapter.apply(it, com.roohvpn.ghost.global.GhostModManager.getConfig()) }
         for (candidate in candidates) {
             val routeKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate)
-            val failedKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(failedProfile)
             val isRollback = routeKey == lastKnownGoodAetherSmartProfile
                 ?.let(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor::strategyKey)
-            val shouldAttempt = if (isRollback) {
-                smartRollbackAttempts.add("$failedKey->$routeKey")
-            } else {
-                smartAttemptedStrategies.add(routeKey)
-            }
-            if (!shouldAttempt) continue
+            if (!smartRecoveryLedger.shouldAttempt(failedProfile, candidate, lastKnownGoodAetherSmartProfile)) continue
             LogBus.append(
                 "W/Aether Smart: " + failureReason + "; " +
                     (if (isRollback) "restoring last verified route " else "trying fallback ") +
@@ -1181,8 +1167,7 @@ class ZedVpnService : VpnService() {
                 )
                 return@launch
             }
-            smartAttemptedStrategies.clear()
-            smartAttemptedStrategies.add(dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(next))
+            smartRecoveryLedger.reset(next)
             LogBus.append(
                 "I/Aether Smart: physical network changed; " +
                     "switching from " + current.remark + " to " + next.remark,
@@ -1545,13 +1530,7 @@ class ZedVpnService : VpnService() {
     }
 
     private fun resetAetherSmartAttempts() {
-        smartAttemptedStrategies.clear()
-        smartRollbackAttempts.clear()
-        activeAetherSmartProfile?.let { profile ->
-            smartAttemptedStrategies.add(
-                dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(profile),
-            )
-        }
+        smartRecoveryLedger.reset(activeAetherSmartProfile)
     }
 
     private fun stopUnderlyingWatch() {
@@ -2062,8 +2041,7 @@ class ZedVpnService : VpnService() {
         lastKnownGoodAetherSmartProfile = null
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
-        smartAttemptedStrategies.clear()
-        smartRollbackAttempts.clear()
+        smartRecoveryLedger.reset()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
         tor?.stop(); tor = null
