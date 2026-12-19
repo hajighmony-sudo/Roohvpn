@@ -37,7 +37,7 @@ object ServersGhostSupport {
     )
 
     fun isAntiDpiFriendly(profile: VpnProfile): Boolean {
-        val blob = (profile.name + " " + profile.type.name).lowercase()
+        val blob = (profile.name + " " + profile.protocol).lowercase()
         return friendlyKeywords.any { it in blob }
     }
 
@@ -51,7 +51,7 @@ object ServersGhostSupport {
         val n = needle.trim().lowercase()
         if (n in listOf("ghost", "dpi", "reality", "decoy")) return isAntiDpiFriendly(profile)
         if (n in listOf("ایرانی", "روبیکا", "iran", "morph")) return looksIranianDecoyTagged(profile) || isAntiDpiFriendly(profile)
-        return n in (profile.name + " " + profile.type.name).lowercase()
+        return n in (profile.name + " " + profile.protocol).lowercase()
     }
 }
 
