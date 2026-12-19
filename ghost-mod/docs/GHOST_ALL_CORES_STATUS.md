@@ -1,0 +1,59 @@
+# وضعیت واقعی GHOST MOD در تمام هسته‌های ROOHVPN
+
+این سند مرجع اجرای GHOST MOD است. «تنظیم‌شده»، «به هسته تحویل داده‌شده» و «واقعاً توسط موتور اجراشده» سه وضعیت متفاوت‌اند. فقط قابلیت‌هایی که آداپتورشان در مسیر ساخت تنظیمات یا مسیر داده وجود دارد، اجراشده محسوب می‌شوند.
+
+## تنظیمات و چرخه نشست
+
+- تنظیمات GHOST MOD در `AppSettings` نگهداری و در `SettingsRepository` پایدار می‌شوند.
+- صفحه GHOST MOD شامل فعال‌سازی، حالت دستی/خودکار، شدت، قفل شدت، Fragmentation، uTLS fingerprint و سیاست‌های عملکرد/صف است.
+- `StartPlanner` پیش از ساخت تنظیمات هسته، تنظیمات GHOST را همگام و تحلیل خودکار را اجرا می‌کند.
+- `GhostConnectInterceptor` در آغاز نشست و هنگام قطع نشست فراخوانی می‌شود.
+- GHOST ZX جداگانه است و جایگزین GHOST MOD نیست.
+
+## ماتریس آداپتورهای واقعی
+
+| هسته / مسیر | Fragmentation | uTLS fingerprint | سایر قابلیت‌های GHOST | وضعیت |
+|---|---|---|---|---|
+| Xray | از مسیر Fragment outbound خود Xray، با تنظیمات موجود کاربر | روی TLS/Reality با اعتبارسنجی fingerprint | TTL/Fake Packet/Desync/Decoy/Covert پیاده‌سازی نشده | آداپتور محدود |
+| SNI Spoof | همان Xray builder، در صورت سازگاری پروفایل | همان Xray builder | جعل بسته و دست‌کاری TCP وجود ندارد | آداپتور محدود |
+| sing-box | از `SingBoxTuning.apply` روی outboundهای TLS سازگار؛ برای QUIC/Naive اعمال نمی‌شود | روی outboundهای TLS سازگار | TTL/Fake Packet/Desync/Decoy/Covert پیاده‌سازی نشده | آداپتور محدود |
+| Aether / Aether Smart | فقط مسیر MASQUE روی HTTP/2؛ در صورت فعال بودن GHOST به H2 تغییر می‌کند | روی مسیر MASQUE | WireGuard خالص و MASQUE/H3 از این Fragmentation پشتیبانی نمی‌گیرند؛ Fake Packet/Desync/Decoy وجود ندارد | آداپتور محدود |
+| Cross-chain | برای هر عضو زنجیره، فقط اگر عضو از Xray استفاده کند | برای Xray و sing-box مطابق آداپتور همان عضو | هیچ قابلیت عمومی بین دو عضو تزریق نمی‌شود | ترکیبی و وابسته به عضو |
+| OpenConnect | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
+| Psiphon | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
+| Tor | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
+| SSH | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
+| DNS Tunnel / MasterDNS | آداپتور ندارد | آداپتور ندارد | فقط چرخه نشست سرویس | چرخه نشست |
+| IKEv2 سیستمی | در مسیر VpnService نیست | آداپتور ندارد | کنترل آن توسط Android VpnManager انجام می‌شود | پشتیبانی نشده |
+
+## قابلیت‌هایی که هنوز اجرا نشده‌اند
+
+این موارد در این نسخه نباید فعال، پشتیبانی‌شده یا اجراشده معرفی شوند:
+
+- Fake Packet، TTL manipulation، sequence/checksum manipulation و TCP desynchronization
+- ترافیک Decoy یا Morphing شبیه برنامه‌های دیگر
+- Covert Channel، Wormhole، تقسیم/ادغام تونل و Ephemeral Tunnels
+- تشخیص قطعی نوع DPI یا Traffic Shaping
+- Packet Loss واقعی لایه IP و ICMP Ping واقعی
+- Zero-Copy کرنل، `MSG_ZEROCOPY`، `splice/tee` و eBPF/netfilter
+- FQ-CoDel واقعی در کرنل یا زمان‌بند صف کامل userspace
+- اعمال سراسری TCP_NODELAY، UDP batching و drop policy به همه موتورهای بومی
+
+وجود فیلد در UI یا `GhostModConfig`، خروجی `EngineHints`، فایل FFI یا انتخاب سطح در Rust به‌تنهایی به معنی وجود مسیر اجرایی native نیست. در این مخزن، این گزینه‌ها نباید به‌عنوان قابلیت عملیاتی گزارش شوند.
+
+## Aether Smart — مرزهای آزمون
+
+- کیفیت شبکه فیزیکی با `NetworkCapabilities` و `LinkProperties` ارزیابی می‌شود.
+- TCP Connect، jitter نمونه‌های TCP، DNS resolve، HTTPS/TLS و دسترسی IPv4/IPv6 سنجه‌های تقریبی‌اند؛ ICMP Ping یا IP Packet Loss نیستند.
+- `TunnelReadiness.verify` یک درخواست HTTP واقعی از SOCKS محلی عبور می‌دهد؛ این آزمون، مسیر SOCKS/Aether تا مقصد را بررسی می‌کند.
+- این آزمون به‌تنهایی عبور ترافیک برنامه‌های دیگر از TUN را ثابت نمی‌کند، چون UID سرویس از TUN مستثنا است.
+- اثبات نهایی TUN باید با برنامه آزمایشی مستقل که در قواعد per-app داخل VPN قرار گرفته، روی دستگاه واقعی انجام شود.
+
+## معیار پذیرش انتشار
+
+- [ ] CI مربوط به Android و همه پیکربندی‌های پشتیبانی‌شده سبز باشد.
+- [ ] تست‌های واحد برای Xray، sing-box و Aether adapters اضافه و اجرا شوند.
+- [ ] روی دستگاه واقعی، هر هسته جداگانه با ترافیک آزمایشی و بدون داده ساختگی بررسی شود.
+- [ ] مسیرهای failover و قطع شبکه، عدم پشتیبانی آداپتور و برگشت به تنظیمات اصلی را آزمایش کنند.
+- [ ] مصرف باتری/داده و تأخیر ناشی از پروب‌های Aether اندازه‌گیری شود.
+- [ ] وضعیت هر قابلیت در UI از روی نتیجه واقعی آداپتور گزارش شود، نه صرفاً تنظیم کاربر.
