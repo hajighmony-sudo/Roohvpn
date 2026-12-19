@@ -12,7 +12,7 @@ object GhostConnectInterceptor {
 
     fun onConnectPressed(context: Context): ConnectionPlan {
         Log.i(TAG, "Connect pressed – evaluating GHOST MOD")
-        GhostModManager.init(context)
+        GhostModManager.syncFromSettings(context)
         val cfg = GhostModManager.getConfig()
         if (!cfg.enabled) return ConnectionPlan.plain()
 
