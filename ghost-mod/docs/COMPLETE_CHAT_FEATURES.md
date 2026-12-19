@@ -1,21 +1,22 @@
-# تکمیل نهایی — GHOST همه هسته‌ها + اتر
+# GHOST MOD تکمیل‌شده v2.3 · اتر-هوشمند
 
-## اصل
-GHOST MOD برای **تمام هسته‌ها** است: Xray، SNI Spoof، sing-box، Aether/Smart، Cross-chain، WG، OpenConnect، Psiphon، Tor، SSH، DNS، …
-هر هسته آداپتور خودش را دارد (CONFIGURED / CONDITIONAL / LIFECYCLE_ONLY / DELEGATED / NOT_SUPPORTED).
+## موتور کار می‌کند
+- GhostModEngine.start/stop/liveStatus
+- applyToAllEngines(xray, sing-box, aether, …)
+- buildPlanForEngine + Aether tunnel pass-through flags
+- auto analysis از شبکه/اپراتور
 
-## اتر تکمیل‌شده در لایه GHOST
-- پل `AetherGhostBridge` (fingerprint، MASQUE H2، underlay bias، Smart meta)
-- ادغام با Advisor/Scanner/Underlay از نظر ترتیب نشست
-- مرزهای صادقانه آزمون و حریم خصوصی Smart
+## همه هسته‌ها
+GHOST روی Xray / sing-box / Aether / WG / سایر با fallback
 
-## اسناد
-- `09_GHOST_ALL_CORES_AND_AETHER_COMPLETE.md`
-- `GHOST_ALL_CORES_STATUS.md` (وضعیت اجرای واقعی)
-- `08_KERNEL_ZEROCOPY_AND_QUEUE.md`
-- `07_DECOY_AND_IRANIAN_APPS.md`
+## اتر
+ترافیک از داخل تونل Aether عبور می‌کند؛ GHOST سیاست decoy/queue/intensity می‌دهد
 
-## کد
-- `core/GhostMultiCoreBridge.kt`
-- `core/AetherGhostBridge.kt`
-- Manager / ConnectInterceptor / EngineInterceptor / VpnHooks
+## Decoy + Zero-Copy + FQ-CoDel
+طبق docs 07 و 08
+
+## تنظیمات — همه تم‌ها
+کاشی **DPI یاب** (`DpiYabSettingsTile`) — فاز ۱ فقط UI/placeholder
+
+## Connect
+GhostConnectInterceptor → perEngineExtras + aetherTunnelPassThrough

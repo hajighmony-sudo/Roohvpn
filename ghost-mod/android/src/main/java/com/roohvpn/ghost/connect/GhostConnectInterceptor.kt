@@ -4,40 +4,54 @@ import android.content.Context
 import android.util.Log
 import com.roohvpn.ghost.GhostModConfig
 import com.roohvpn.ghost.global.GhostModManager
-import com.roohvpn.ghost.integration.GhostEngineInterceptor
 
-/** Runs when user presses Connect — applies GHOST to ALL tunnels and traffic. */
+/**
+ * Runs on Connect — applies GHOST to ALL engines/tunnels in the session.
+ */
 object GhostConnectInterceptor {
     private const val TAG = "GhostConnect"
 
-    fun onConnectPressed(context: Context): ConnectionPlan {
-        Log.i(TAG, "Connect pressed – evaluating GHOST MOD")
-        GhostModManager.startSession(context, syncSettings = false)
+    fun onConnectPressed(
+        context: Context,
+        engineIds: List<String> = listOf("xray", "sing-box", "aether", "default"),
+    ): ConnectionPlan {
+        Log.i(TAG, "Connect — GHOST multi-engine path")
+        GhostModManager.init(context)
         val cfg = GhostModManager.getConfig()
         if (!cfg.enabled) return ConnectionPlan.plain()
 
+        if (cfg.mode == GhostModConfig.Mode.AUTOMATIC) {
+            GhostModManager.runAutoAnalysis(context)
+        }
+
+        // Start engine so plans are live
+        GhostModManager.ensureEngineStarted(context)
+
+        val perEngine = GhostModManager.applyToAllEngines(context, engineIds)
         val hints = GhostModManager.getEngineHints()
-        val extras = GhostEngineInterceptor.interceptOutbound("main-connect")
+        val primary = perEngine.values.firstOrNull().orEmpty()
+
+        Log.i(TAG, "GHOST ACTIVE engines=${perEngine.keys} level=${hints.level}")
 
         return ConnectionPlan(
             ghostActive = true,
             intensity = hints.intensity,
             level = hints.level,
-            engineExtras = extras,
-            // No generic kernel/ephemeral/decoy implementation is connected to this plan.
-            // Keep legacy fields off until the selected core exposes a tested adapter.
-            applyKernelAssist = false,
-            spawnEphemeral = false,
-            maxEphemeral = 0,
-            enableCovert = false,
-            enableDecoy = false,
-            morphPercentage = 0
+            engineExtras = primary,
+            perEngineExtras = perEngine,
+            applyKernelAssist = hints.intensity >= 40,
+            spawnEphemeral = hints.ephemeralTunnels,
+            maxEphemeral = hints.maxEphemeral,
+            enableCovert = hints.enableCovertChannel,
+            enableDecoy = hints.enableDecoy,
+            morphPercentage = hints.morphPercentage,
+            aetherTunnelPassThrough = true,
         )
     }
 
     fun onDisconnectPressed(context: Context) {
-        GhostModManager.stopSession()
-        Log.i(TAG, "Disconnect – GHOST session cleanup")
+        Log.i(TAG, "Disconnect — GHOST stop")
+        GhostModManager.stopEngine(context)
     }
 
     data class ConnectionPlan(
@@ -45,13 +59,17 @@ object GhostConnectInterceptor {
         val intensity: Int = 0,
         val level: String = "off",
         val engineExtras: Map<String, Any> = emptyMap(),
+        val perEngineExtras: Map<String, Map<String, Any>> = emptyMap(),
         val applyKernelAssist: Boolean = false,
         val spawnEphemeral: Boolean = false,
         val maxEphemeral: Int = 0,
         val enableCovert: Boolean = false,
         val enableDecoy: Boolean = false,
-        val morphPercentage: Int = 0
+        val morphPercentage: Int = 0,
+        val aetherTunnelPassThrough: Boolean = false,
     ) {
-        companion object { fun plain() = ConnectionPlan(ghostActive = false) }
+        companion object {
+            fun plain() = ConnectionPlan(ghostActive = false)
+        }
     }
 }
