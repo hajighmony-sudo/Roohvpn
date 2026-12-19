@@ -75,9 +75,10 @@ android {
         buildConfig = true
     }
 
-    // Compile the optional GHOST ZX extension as part of the Android app.
+    // Compile the GHOST MOD runtime, adapters and GHOST ZX extension as app sources.
+    // zedcore.aar contains the native Go engine bindings; it does not package these Kotlin classes.
     sourceSets.getByName("main").java.srcDir(
-        rootProject.file("ghost-mod/android/src/main/java/com/roohvpn/ghost/zx"),
+        rootProject.file("ghost-mod/android/src/main/java"),
     )
 
     sourceSets.getByName("main").assets.directories.add(
@@ -149,6 +150,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
