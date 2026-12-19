@@ -4,6 +4,7 @@ import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.core.aether.AetherCoreManager
 import dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor
 import com.roohvpn.ghost.zx.GhostZxContentGuard
+import com.roohvpn.ghost.global.GhostModManager
 
 import android.content.Context
 import dev.cluvex.zedsecure.R
@@ -24,6 +25,7 @@ import dev.cluvex.zedsecure.domain.config.effectiveLocalProxyPort
 import dev.cluvex.zedsecure.domain.config.engineRemoteDns
 import dev.cluvex.zedsecure.domain.config.lanShare
 import dev.cluvex.zedsecure.domain.config.singBoxDeviceOptions
+import dev.cluvex.zedsecure.domain.config.singBoxTuning
 import dev.cluvex.zedsecure.domain.config.toBuildOptions
 import dev.cluvex.zedsecure.domain.model.AppSettings
 import dev.cluvex.zedsecure.domain.model.OutboundDomainResolve
@@ -66,6 +68,8 @@ class StartPlanner(context: Context) {
             return Plan.Failure("Aether is not packaged for this Android ABI (${AetherCoreManager.deviceAbi(appContext)}). Supported ABIs: ${AetherCoreManager.SUPPORTED_ANDROID_ABIS.sorted().joinToString()}.")
         }
         profile.ikev2Settings()?.let { return Plan.Ikev2(profile.name, it) }
+        // Load and evaluate GHOST before any engine-specific configuration is assembled.
+        GhostModManager.prepareForConnect(appContext)
         // Assess the physical network once per start, before creating the Smart profile.
         val smartAssessment = if (profile.isAetherSmart) {
             AetherSmartAdvisor.assess(appContext)
@@ -79,10 +83,12 @@ class StartPlanner(context: Context) {
         }
         val smartAetherProfile = if (smartAssessment != null) {
             try {
-                AetherSmartAdvisor.createProfile(
-                    appContext,
-                    assessment = smartAssessment,
-                    listenPort = AetherCoreManager.allocateListenPort(),
+                applyGhostAetherProfile(
+                    AetherSmartAdvisor.createProfile(
+                        appContext,
+                        assessment = smartAssessment,
+                        listenPort = AetherCoreManager.allocateListenPort(),
+                    ),
                 )
             } catch (e: Exception) {
                 return Plan.Failure(messageFor(e))
@@ -198,12 +204,31 @@ class StartPlanner(context: Context) {
             }.toString()
         }
         if (profile.isTor) return "tor"
-        (profile.source as? ProfileSource.Aether)?.let { return it.link }
+        (profile.source as? ProfileSource.Aether)?.let { source ->
+            val parsed = AetherLinkParser.parse(source.link) ?: return source.link
+            return AetherLinkParser.toShareLink(applyGhostAetherProfile(parsed))
+        }
         (profile.source as? dev.cluvex.zedsecure.domain.config.ProfileSource.SingBoxConfig)?.let { src ->
 
             val s = settingsRepository.settings.value
+            val ghost = GhostModManager.getConfig()
+            val baseTuning = s.singBoxTuning()
+            val effectiveTuning = if (ghost.enabled) {
+                baseTuning.copy(
+                    tlsFragment = baseTuning.tlsFragment || ghost.manual.fragmentation,
+                    tlsRecordFragment = baseTuning.tlsRecordFragment || ghost.manual.fragmentation,
+                    utlsFingerprint = if (ghost.manual.utlsMimicry) {
+                        ghost.manual.utlsFingerprint
+                    } else {
+                        baseTuning.utlsFingerprint
+                    },
+                )
+            } else {
+                baseTuning
+            }
+            val tunedJson = dev.cluvex.zedsecure.domain.config.SingBoxTuning.apply(src.json, effectiveTuning)
             return dev.cluvex.zedsecure.domain.config.SingBoxConfigs.prepareForDevice(
-                src.json,
+                tunedJson,
                 ipv6 = s.enableIpv6,
                 device = s.singBoxDeviceOptions(),
                 lan = s.lanShare(),
@@ -334,7 +359,16 @@ class StartPlanner(context: Context) {
             resolvedServerHosts = hosts,
             networkType = NetworkKind.current(appContext),
         ).let { options ->
-            val guarded = options.copy(
+            val ghost = GhostModManager.getConfig()
+            val ghostApplied = if (ghost.enabled) {
+                options.copy(
+                    fragmentEnabled = options.fragmentEnabled || ghost.manual.fragmentation,
+                    ghostFingerprint = ghost.manual.utlsFingerprint.takeIf { ghost.manual.utlsMimicry },
+                )
+            } else {
+                options
+            }
+            val guarded = ghostApplied.copy(
                 ghostZxContentGuardRules = if (ghostZxEnabled && ghostZxContentGuardEnabled && !carrier) {
                     GhostZxContentGuard.rules
                 } else {
@@ -343,6 +377,23 @@ class StartPlanner(context: Context) {
             )
             if (carrier) guarded.copy(lan = null, appendHttpProxy = false) else guarded
         }
+    }
+
+    private fun applyGhostAetherProfile(
+        profile: dev.cluvex.zedsecure.core.aether.AetherProfile,
+    ): dev.cluvex.zedsecure.core.aether.AetherProfile {
+        val ghost = GhostModManager.getConfig()
+        if (!ghost.enabled || !profile.protocol.overMasque) return profile
+        val manual = ghost.manual
+        return profile.copy(
+            transport = if (manual.fragmentation) {
+                dev.cluvex.zedsecure.core.aether.AetherTransport.HTTP2
+            } else {
+                profile.transport
+            },
+            fragment = profile.fragment || manual.fragmentation,
+            tlsFingerprint = if (manual.utlsMimicry) manual.utlsFingerprint else profile.tlsFingerprint,
+        )
     }
 
     private fun physicalServersOf(profile: VpnProfile): List<ServerConfig> {
