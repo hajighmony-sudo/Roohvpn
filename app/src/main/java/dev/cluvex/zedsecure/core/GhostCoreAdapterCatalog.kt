@@ -81,6 +81,15 @@ object GhostCoreAdapterCatalog {
         State.UNKNOWN -> "هسته ناشناخته"
     }
 
+    fun unknownReport(coreNameFa: String, adapterId: String): Report = Report(
+        coreNameFa = coreNameFa,
+        adapterId = adapterId,
+        lifecycleManaged = false,
+        features = allFeatures.map {
+            FeatureStatus(it, State.UNKNOWN, "کانفیگ قابل‌خواندن نبود؛ وضعیت این قابلیت مشخص نیست.")
+        },
+    )
+
     private fun report(
         coreNameFa: String,
         adapterId: String,
@@ -218,9 +227,10 @@ object GhostCoreAdapterCatalog {
     /** Inspect actual generated Xray/SNI-Spoof config instead of inferring from its switch. */
     fun forXrayConfig(configJson: String, sniSpoof: Boolean = false): Report {
         val root = parseObject(configJson)
-        val xrayRoot = root?.get("xray") as? JsonObject ?: root
-        val outbounds = xrayRoot?.get("outbounds") as? JsonArray
-            ?: return forKind(if (sniSpoof) "sni-spoof" else "xray")
+            ?: return unknownReport(if (sniSpoof) "SNI Spoof / Xray" else "Xray", "xray-config-unreadable")
+        val xrayRoot = root["xray"] as? JsonObject ?: root
+        val outbounds = xrayRoot["outbounds"] as? JsonArray
+            ?: return unknownReport(if (sniSpoof) "SNI Spoof / Xray" else "Xray", "xray-outbounds-missing")
 
         val hasFragmentOutbound = outbounds.any { element ->
             val outbound = element as? JsonObject ?: return@any false
@@ -266,8 +276,10 @@ object GhostCoreAdapterCatalog {
 
     /** Inspect active TLS-enabled sing-box outbounds, excluding QUIC and Naive. */
     fun forSingBoxConfig(configJson: String): Report {
-        val root = parseObject(configJson) ?: return forKind("sing-box")
-        val outbounds = root["outbounds"] as? JsonArray ?: return forKind("sing-box")
+        val root = parseObject(configJson)
+            ?: return unknownReport("sing-box", "sing-box-config-unreadable")
+        val outbounds = root["outbounds"] as? JsonArray
+            ?: return unknownReport("sing-box", "sing-box-outbounds-missing")
         val compatibleTls = outbounds.mapNotNull { it as? JsonObject }.filter { outbound ->
             val type = text(outbound, "type")?.lowercase()
             val tls = outbound["tls"] as? JsonObject
