@@ -1376,6 +1376,19 @@ class ZedVpnService : VpnService() {
                             it.noteFa + " • تعداد مقصدهای پیشنهادی: " + it.hosts.size
                         }
                         "hints" -> "راهنمای لایه: " + GhostZxStatusManager.buildEngineHints().toString()
+                        "traffic" -> GhostZxStatusManager.current().let {
+                            "ترافیک واقعی VPN • دانلود: " +
+                                android.text.format.Formatter.formatShortFileSize(this@ZedVpnService, it.observedDownloadBytes) +
+                                " • آپلود: " +
+                                android.text.format.Formatter.formatShortFileSize(this@ZedVpnService, it.observedUploadBytes) +
+                                " • آخرین فعالیت: " +
+                                if (it.lastTunnelTrafficEpochMs > 0L) {
+                                    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+                                        .format(java.util.Date(it.lastTunnelTrafficEpochMs))
+                                } else {
+                                    "هنوز ترافیکی ثبت نشده"
+                                }
+                        }
                         else -> "دستور GHOST ZX ناشناخته است"
                     }
                 }
