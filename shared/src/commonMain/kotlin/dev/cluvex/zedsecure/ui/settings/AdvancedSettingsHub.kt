@@ -117,6 +117,29 @@ internal fun GhostModEntryPage(
                 onCheckedChange = { value -> onUpdate { it.copy(ghostModIntensityLock = value) } },
             )
         }
+        SettingsGroup("GHOST MOD • پروتکل و TLS") {
+            SettingsSwitchRow(
+                title = "Fragmentation برای هسته‌های سازگار",
+                summary = "فقط روی مسیرهایی اعمال می‌شود که موتور مربوطه واقعاً از fragmentation پشتیبانی کند.",
+                checked = settings.ghostModFragmentationEnabled,
+                enabled = settings.ghostModEnabled,
+                onCheckedChange = { value -> onUpdate { it.copy(ghostModFragmentationEnabled = value) } },
+            )
+            SettingsSwitchRow(
+                title = "uTLS fingerprint",
+                summary = "فقط روی خروجی‌های TLS سازگار اعمال می‌شود؛ جایگزین تنظیمات Reality یا گواهی سرور نیست.",
+                checked = settings.ghostModUtlsEnabled,
+                enabled = settings.ghostModEnabled,
+                onCheckedChange = { value -> onUpdate { it.copy(ghostModUtlsEnabled = value) } },
+            )
+            SettingsListRow(
+                title = "Fingerprint",
+                options = listOf("chrome" to "Chrome", "firefox" to "Firefox", "safari" to "Safari", "android" to "Android", "edge" to "Edge"),
+                selected = settings.ghostModUtlsFingerprint,
+                enabled = settings.ghostModEnabled && settings.ghostModUtlsEnabled,
+                onSelected = { value -> onUpdate { it.copy(ghostModUtlsFingerprint = value) } },
+            )
+        }
         SettingsGroup("GHOST MOD • عملکرد و صف") {
             SettingsSwitchRow(
                 title = "Zero-Copy policy",
