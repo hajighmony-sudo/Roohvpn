@@ -31,7 +31,7 @@ object SingBoxGhostAdapter {
             } else {
                 base.utlsFingerprint
             },
-            overrideTlsOptions = true,
+            overrideTlsOptions = ghost.manual.fragmentation || ghost.manual.utlsMimicry,
         )
     }
 }
@@ -78,4 +78,14 @@ object SystemIkev2GhostAdapter : LifecycleOnlyGhostAdapter {
 /** Cross-chain does not inject shared flags; each member is passed to its own adapter. */
 object CrossChainGhostAdapter {
     fun report(): GhostCoreAdapterCatalog.Report = GhostCoreAdapterCatalog.forKind("cross-chain")
+
+    /**
+     * Builds each member independently. The callback dispatches to that member's native adapter;
+     * no shared GHOST flags are injected into the chain wrapper itself.
+     */
+    fun <T> applyMembers(
+        inner: T,
+        outer: T,
+        buildMember: (profile: T, isCarrier: Boolean) -> String,
+    ): Pair<String, String> = buildMember(inner, false) to buildMember(outer, true)
 }
