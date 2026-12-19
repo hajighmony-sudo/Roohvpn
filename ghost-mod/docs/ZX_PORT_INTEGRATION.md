@@ -1,5 +1,17 @@
 # وضعیت اتصال GHOST ZX، Flasher و Aether Smart در ROOHVPN
 
+## GHOST MOD — اتصال به هسته‌ها
+- تنظیمات مستقل GHOST MOD در `AppSettings` و `SettingsRepository` ذخیره می‌شوند؛ این بخش با GHOST ZX یکی نیست.
+- `StartPlanner` پیش از ساخت تنظیمات، `GhostModManager.prepareForConnect` را فراخوانی می‌کند.
+- آداپتور Xray، Fragment outbound و TLS fingerprint را فقط در مسیرهای سازگار اعمال می‌کند.
+- آداپتور sing-box از `SingBoxTuning.apply` استفاده می‌کند؛ outboundهای Naive و QUIC از گزینه‌های TLS ناسازگار مستثنا می‌شوند.
+- آداپتور Aether فقط روی MASQUE fingerprint و در صورت نیاز HTTP/2 fragmentation را اعمال می‌کند؛ WireGuard خالص این گزینه‌های TLS را دریافت نمی‌کند.
+- Cross-chain برای هر عضو، آداپتور نوع همان عضو را به کار می‌گیرد.
+- OpenConnect، Psiphon، Tor، SSH، DNS Tunnel، MasterDNS و IKEv2 هنوز آداپتور اختصاصی GHOST ندارند؛ lifecycle مشترک به معنی اعمال ضد-DPI در این هسته‌ها نیست.
+- Zero-Copy، FQ-CoDel، TCP_NODELAY و UDP batch در این مرحله صرفاً سیاست/درخواست‌اند و به مسیر واقعی همه هسته‌های native متصل نشده‌اند.
+- Fake Packet، TTL/sequence/checksum manipulation، Desync، Decoy، Covert Channel و Ephemeral Tunnel موتور اجرایی ندارند.
+- ماتریس کامل و معیار پذیرش در `GHOST_ALL_CORES_STATUS.md` ثبت شده است.
+
 ## GHOST ZX
 - کدهای `ghost-mod/android/.../ghost/zx/` از طریق Android source set در ماژول `:app` کامپایل می‌شوند.
 - `GhostZxStatusManager` پس از برقراری تونل، در صورت روشن بودن «پایش هوشمند»، فعال می‌شود و هنگام توقف سرویس متوقف می‌شود.
