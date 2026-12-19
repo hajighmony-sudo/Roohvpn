@@ -1027,13 +1027,15 @@ class ZedVpnService : VpnService() {
      * this check validates the Aether SOCKS path separately.
      */
     private fun verifyAetherTunnelPath(port: Int): Boolean {
-        if (!TunnelReadiness.verify(port, timeoutMs = 8_000, attempts = 4)) {
-            LogBus.append("E/Aether: SOCKS connectivity check failed after the TUN bridge started")
+        val probe = TunnelReadiness.verifyDetailed(port, timeoutMs = 8_000, attempts = 4)
+        if (!probe.connected) {
+            LogBus.append("E/Aether: " + probe.summaryFa() + " after the TUN bridge started")
             return false
         }
         LogBus.append(
-            "I/Aether: SOCKS connectivity passed; native TUN bridge start was acknowledged; " +
-                "app-UID traffic probe is skipped because the service UID is excluded from the VPN",
+            "I/Aether: " + probe.summaryFa() +
+                " • native TUN bridge start was acknowledged; app-UID traffic probe is skipped " +
+                "because the service UID is excluded from the VPN",
         )
         return true
     }
