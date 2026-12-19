@@ -132,7 +132,7 @@ class GhostCoreAdaptersTest {
         adapters.forEach { adapter ->
             assertEquals(profile, adapter.apply(profile))
             assertTrue(adapter.report().features.all {
-                it.state == GhostCoreAdapterCatalog.State.NOT_SUPPORTED
+                it.state == GhostCoreAdapterCatalog.State.LIFECYCLE_ONLY
             })
         }
     }
