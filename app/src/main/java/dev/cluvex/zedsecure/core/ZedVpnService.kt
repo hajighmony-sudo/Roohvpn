@@ -1112,26 +1112,30 @@ class ZedVpnService : VpnService() {
             val caps = cm.getNetworkCapabilities(network) ?: return@launch
             val current = activeAetherSmartProfile ?: return@launch
             if (!aetherSmartSession || killSwitchActive || reconnecting || userStop) return@launch
-            if (
-                !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-                !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            ) return@launch
+            if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return@launch
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
-            val measuredQuality = dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.measure(
-                this@ZedVpnService,
-                network,
-            )
-            lastAetherSmartDiagnostics = measuredQuality
-            LogBus.append("I/Aether Smart network: " + measuredQuality.summaryFa())
             if (!assessment.hasInternet || assessment.captivePortal) {
                 VpnManager.updateAetherRuntime(
                     "waiting",
                     listenPort = current.listenPort,
                     detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.startBlockReason(assessment)
-                        ?: "Waiting for a validated physical Internet connection.",
+                        ?: "Waiting for a usable physical Internet connection.",
                 )
                 return@launch
             }
+            val rawQuality = dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.measure(
+                this@ZedVpnService,
+                network,
+            )
+            val measuredQuality = rawQuality.copy(
+                deviceChargeDeltaSincePreviousUah =
+                    dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.deviceChargeDeltaUah(
+                        lastAetherSmartDiagnostics?.batteryChargeCounterUah,
+                        rawQuality.batteryChargeCounterUah,
+                    ),
+            )
+            lastAetherSmartDiagnostics = measuredQuality
+            LogBus.append("I/Aether Smart network: " + measuredQuality.summaryFa())
             val controller = aether ?: return@launch
             // A running process is not enough: adapting before the core is ready can restart
             // Aether while its first SOCKS listener is still bootstrapping.
