@@ -22,3 +22,9 @@ Fake Packet، TTL manipulation، sequence/checksum manipulation، Desync، Decoy
 - هیچ‌وقت از «همه قابلیت‌ها روی همه هسته‌ها فعال شد» استفاده نشود مگر پس از پیاده‌سازی و آزمون جداگانه همه آداپتورها.
 
 برای جزئیات دقیق، `GHOST_ALL_CORES_STATUS.md` و `FINAL_CHECKLIST.md` مرجع‌اند.
+
+## مرز build اندروید
+
+سورس GHOST MOD در این شاخه و کد باینری مورد استفادهٔ اپ باید هم‌نسخه باشند. اپ در `app/build.gradle.kts`، `app/libs/zedcore.aar` را مصرف می‌کند و `tools/get-cores.sh` آن را از release پین‌شدهٔ `zedcore` در `tools/cores.txt` می‌گیرد؛ در حال حاضر pin روی `zedcore-r12` است. Gradle اپ فقط سورس GHOST ZX را به source set اضافه می‌کند و کل درخت `ghost-mod/android` را کامپایل نمی‌کند.
+
+بنابراین اصلاح کلاس‌های GHOST MOD در این درخت، تا زمان ادغام در سورس سازندهٔ zedcore و انتشار AAR جدید با checksum و تغییر pin، وارد APK نمی‌شود. این مرز باید در تمام گزارش‌های پیشرفت و انتشار شفاف بماند.
