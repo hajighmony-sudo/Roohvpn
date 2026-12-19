@@ -426,13 +426,13 @@ object AetherSmartAdvisor {
         quality: AetherSmartDiagnostics.Snapshot,
     ): AetherProfile {
         val rtt = quality.averageTcpConnectMs ?: return profile
-        val loss = quality.packetLossPercent ?: return profile
+        val probeFailure = quality.tcpProbeFailurePercent ?: return profile
         val jitter = quality.jitterMs ?: 0L
         if (quality.sampleCount < 2) return profile
 
-        val unstable = loss >= 25 || rtt >= 700 || jitter >= 150 ||
+        val unstable = probeFailure >= 25 || rtt >= 700 || jitter >= 150 ||
             (quality.qualityScore != null && quality.qualityScore < 40)
-        val healthy = loss <= 3 && rtt <= 180 && jitter <= 35 &&
+        val healthy = probeFailure <= 3 && rtt <= 180 && jitter <= 35 &&
             (quality.qualityScore == null || quality.qualityScore >= 85)
 
         if (unstable && profile.protocol == AetherProtocol.WG) {
