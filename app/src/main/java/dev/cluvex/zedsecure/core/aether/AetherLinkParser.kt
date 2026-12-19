@@ -187,9 +187,9 @@ object AetherLinkParser {
             profile.psiphonCdnSni?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sni=${encode(it)}" }
             profile.psiphonCdnSets?.takeIf { it.isNotBlank() }?.let { params += "psiphon-cdn-sets=${encode(it)}" }
             profile.psiphonRegion?.takeIf { it.isNotBlank() }?.let { params += "psiphon-region=${encode(it)}" }
+        }
         profile.routeBlock.trim().takeIf { it.isNotEmpty() }?.let { params += "route-block=${encode(it)}" }
         profile.routeDirect.trim().takeIf { it.isNotEmpty() }?.let { params += "route-direct=${encode(it)}" }
-        }
 
         profile.endpoint?.takeIf { it.isNotBlank() }?.let {
             params += "endpoint=${encode(it)}"
