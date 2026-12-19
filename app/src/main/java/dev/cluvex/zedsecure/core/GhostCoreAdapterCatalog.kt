@@ -189,7 +189,18 @@ object GhostCoreAdapterCatalog {
             else -> {
                 val match = lifecycleOnlyCores.entries.firstOrNull { normalized.contains(it.key) }
                 if (match != null) {
-                    report(match.value.first, match.value.second)
+                    Report(
+                        coreNameFa = match.value.first,
+                        adapterId = match.value.second,
+                        lifecycleManaged = true,
+                        features = allFeatures.map {
+                            FeatureStatus(
+                                feature = it,
+                                state = State.LIFECYCLE_ONLY,
+                                detailFa = "شروع/پایان نشست مدیریت می‌شود؛ تنظیم اختصاصی GHOST به این هسته تزریق نمی‌شود.",
+                            )
+                        },
+                    )
                 } else {
                     Report(
                         coreNameFa = "هسته نامشخص",
