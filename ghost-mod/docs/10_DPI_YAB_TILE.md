@@ -1,21 +1,23 @@
-# کاشی «DPI یاب» در تنظیمات (همه تم‌ها)
+# DPI یاب — مشخصات اجرایی
 
-## محل قرارگیری
-در **صفحه تنظیمات** (و در صورت وجود تنظیمات هوشمند / Bento) یک کاشی یا ردیف ثابت:
+## UI
+کاشی تنظیمات در **همه تم‌ها**: عنوان «DPI یاب»
 
-**نام:** DPI یاب  
-**کلید id:** `dpi_yab`  
-**ظاهر:** در تمام تم‌ها (Classic / Bento / Glass / Noir / Pixel / …)
+## موتور
+`com.roohvpn.ghost.dpi.DpiYabEngine.runFullScan()`
 
-## رفتار فعلی (فاز ۱ — فقط UI)
-- نمایش کاشی
-- با ضربه: صفحه یا شیت «به‌زودی» / placeholder
-- هنوز منطق تشخیص DPI پیاده نشده (طبق درخواست: بعداً مشخص می‌شود)
+### اندازه می‌گیرد
+**تأخیر:** RTT/TCP/TLS/DNS/TTFB، min/avg/max، jitter، timeout rate  
+**IP/اپراتور:** نوع شبکه، roaming، MCC/MNC، bandwidth گزارش‌شده، DNS، MTU، v4/v6  
+**رادیو:** RSRP/RSRQ/RSSI/RSSNR و فیلدهای NR در صورت permission  
+**ترافیک:** RX/TX موبایل و کل (TrafficStats)  
+**ناهنجاری:** timeout، jitter، throttle_suspect (رادیو خوب + پهنای‌باند کم)
 
-## اتصال بعدی (فاز ۲ — بعد از دستور کاربر)
-منطق DPI یاب می‌تواند به GHOST وصل شود (مثلاً تغذیه `runAutomaticAnalysis` یا شدت پیشنهادی) — **فقط پس از تعریف شما**.
+### خروجی
+`dpiScore` 0–100 · `dpiLevel` · `suggestedGhostIntensity` → قابل اعمال روی GHOST
 
-## پیاده‌سازی پیشنهادی
-- Compose: `DpiYabSettingsTile` در لیست تنظیمات مشترک
-- یا در Bento Smart Settings کنار GHOST
-- string resources: `settings_dpi_yab` / `settings_dpi_yab_subtitle`
+### بدون روت
+مواردی مثل TCP CWND کامل / routing table خام کرنل در گزارش limited علامت می‌خورند.
+
+### اتصال به GHOST
+`GhostModManager.runDpiYab(context, applySuggestionToGhost = true)`

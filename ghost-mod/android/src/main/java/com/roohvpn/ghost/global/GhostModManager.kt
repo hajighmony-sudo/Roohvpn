@@ -5,18 +5,30 @@ import android.content.Intent
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.roohvpn.ghost.GhostModConfig
 import com.roohvpn.ghost.GhostModEngine
+import com.roohvpn.ghost.dpi.DpiYabEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-/** Global singleton — GHOST affects entire app and all engines. */
+/**
+ * GHOST سراسری با روشن/خاموش صریح (الگوی ZX onEnabled/onDisabled).
+ */
 object GhostModManager {
     const val ACTION_GHOST_STATE_CHANGED = "com.roohvpn.ghost.STATE_CHANGED"
     const val EXTRA_ENABLED = "enabled"
     const val EXTRA_INTENSITY = "intensity"
     const val EXTRA_LEVEL = "level"
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     @Volatile private var engine: GhostModEngine? = null
+    @Volatile private var dpiYab: DpiYabEngine? = null
+    @Volatile private var zxBridge: ((enabled: Boolean, profileId: String) -> Unit)? = null
+
     private val _configFlow = MutableStateFlow(GhostModConfig())
     val configFlow: StateFlow<GhostModConfig> = _configFlow.asStateFlow()
     private val _isActive = MutableStateFlow(false)
@@ -24,18 +36,30 @@ object GhostModManager {
 
     fun init(context: Context) {
         if (engine == null) engine = GhostModEngine(context.applicationContext)
+        if (dpiYab == null) dpiYab = DpiYabEngine(context.applicationContext)
+    }
+
+    /** Optional: wire GhostZxStatusManager.onEnabled/onDisabled here. */
+    fun setZxBridge(bridge: (enabled: Boolean, profileId: String) -> Unit) {
+        zxBridge = bridge
     }
 
     fun getConfig(): GhostModConfig = engine?.getConfig() ?: GhostModConfig()
     fun isEnabled(): Boolean = getConfig().enabled
-    fun currentIntensity(): Int = getConfig().intensity
-    fun currentLevel(): String = getConfig().intensityLevel()
-    fun shouldApplyAntiDpi(): Boolean = isEnabled()
+    fun shouldApplyAntiDpi(): Boolean = isEnabled() && (engine?.isRunning() == true)
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(context: Context, enabled: Boolean, profileId: String = "auto") {
+        init(context)
         engine?.setEnabled(enabled)
-        _isActive.value = enabled
-        if (enabled) ensureEngineStarted(context) else stopEngine(context)
+        if (enabled) {
+            engine?.start()
+            zxBridge?.invoke(true, profileId)
+            _isActive.value = true
+        } else {
+            engine?.stop()
+            zxBridge?.invoke(false, profileId)
+            _isActive.value = false
+        }
         publish(context)
         refreshFlow()
     }
@@ -53,16 +77,34 @@ object GhostModManager {
         refreshFlow()
     }
 
+    /** Run DPI یاب and optionally push suggested intensity into GHOST when enabled. */
+    fun runDpiYab(context: Context, applySuggestionToGhost: Boolean = true, onDone: (DpiYabEngine.DpiYabReport) -> Unit) {
+        init(context)
+        val yab = dpiYab ?: return
+        scope.launch(Dispatchers.IO) {
+            val report = yab.runFullScan()
+            if (applySuggestionToGhost && isEnabled() && !getConfig().intensityLock) {
+                engine?.setIntensity(report.suggestedGhostIntensity)
+                publish(context)
+                refreshFlow()
+            }
+            launch(Dispatchers.Main) { onDone(report) }
+        }
+    }
+
     fun ensureEngineStarted(context: Context) {
         init(context)
-        if (isEnabled()) engine?.start()
-        _isActive.value = isEnabled() && (engine?.isRunning() == true)
+        if (isEnabled()) {
+            engine?.start()
+            _isActive.value = engine?.isRunning() == true
+        }
         refreshFlow()
     }
 
     fun stopEngine(context: Context) {
         engine?.stop()
         _isActive.value = false
+        zxBridge?.invoke(false, "auto")
         publish(context)
         refreshFlow()
     }

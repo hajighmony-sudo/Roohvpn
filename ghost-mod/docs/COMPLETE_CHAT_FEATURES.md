@@ -1,22 +1,12 @@
-# GHOST MOD تکمیل‌شده v2.3 · اتر-هوشمند
+# GHOST + DPI یاب · اتر-هوشمند (بر اساس ZX port + گسترش)
 
-## موتور کار می‌کند
-- GhostModEngine.start/stop/liveStatus
-- applyToAllEngines(xray, sing-box, aether, …)
-- buildPlanForEngine + Aether tunnel pass-through flags
-- auto analysis از شبکه/اپراتور
+## GHOST روشن/خاموش
+مثل ZX: setEnabled → start/stop + اختیاری GhostZxStatusManager.onEnabled/onDisabled
+نردبان ۶ لایه ZX + Decoy ایرانی + CDN + Zero-Copy + FQ-CoDel + همه هسته‌ها + تونل اتر
 
-## همه هسته‌ها
-GHOST روی Xray / sing-box / Aether / WG / سایر با fallback
+## DPI یاب
+DpiYabEngine: latency suite، IP/اپراتور، رادیو API، TrafficStats، score و شدت پیشنهادی GHOST
+کاشی تنظیمات همه تم‌ها
 
-## اتر
-ترافیک از داخل تونل Aether عبور می‌کند؛ GHOST سیاست decoy/queue/intensity می‌دهد
-
-## Decoy + Zero-Copy + FQ-CoDel
-طبق docs 07 و 08
-
-## تنظیمات — همه تم‌ها
-کاشی **DPI یاب** (`DpiYabSettingsTile`) — فاز ۱ فقط UI/placeholder
-
-## Connect
-GhostConnectInterceptor → perEngineExtras + aetherTunnelPassThrough
+## فایل ZX پورت (موجود)
+ghost/zx/* · flasher · ZX_PORT_INTEGRATION.md

@@ -1,17 +1,16 @@
 package com.roohvpn.ghost.ui
 
 /**
- * Settings tile: «DPI یاب» — visible in ALL themes.
- * Behavior phase-1: placeholder only; logic comes later per product owner.
+ * کاشی تنظیمات «DPI یاب» — همه تم‌ها.
+ * منطق کامل در [com.roohvpn.ghost.dpi.DpiYabEngine].
  */
 object DpiYabSettingsTile {
     const val ID = "dpi_yab"
     const val TITLE_FA = "DPI یاب"
     const val TITLE_EN = "DPI Finder"
-    const val SUBTITLE_FA = "به‌زودی — تشخیص و تحلیل DPI"
-    const val SUBTITLE_EN = "Coming soon — DPI detection"
+    const val SUBTITLE_FA = "تأخیر، IP، اپراتور، رادیو، نشانه‌های DPI"
+    const val SUBTITLE_EN = "Latency, IP, carrier, radio, DPI signals"
 
-    /** Place this id in every settings list / bento grid (Classic, Bento, Glass, Noir, …). */
     data class Spec(
         val id: String = ID,
         val titleFa: String = TITLE_FA,
@@ -19,13 +18,8 @@ object DpiYabSettingsTile {
         val subtitleFa: String = SUBTITLE_FA,
         val subtitleEn: String = SUBTITLE_EN,
         val enabled: Boolean = true,
-        val comingSoon: Boolean = true,
+        val comingSoon: Boolean = false,
     )
 
     val defaultSpec = Spec()
-
-    /** Call when user taps the tile — phase 1 shows placeholder only. */
-    fun onTap(openPlaceholder: () -> Unit) {
-        openPlaceholder()
-    }
 }
