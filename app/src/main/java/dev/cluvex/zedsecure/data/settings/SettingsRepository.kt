@@ -279,6 +279,19 @@ class SettingsRepository(context: Context) {
             ghostZxCommand = prefs.str("ghost_zx_command", d.ghostZxCommand),
             ghostZxCommandId = prefs.getLong("ghost_zx_command_id", d.ghostZxCommandId),
 
+            ghostModEnabled = prefs.getBoolean("ghost_mod_enabled", d.ghostModEnabled),
+            ghostModMode = prefs.str("ghost_mod_mode", d.ghostModMode),
+            ghostModIntensity = prefs.getInt("ghost_mod_intensity", d.ghostModIntensity).coerceIn(0, 100),
+            ghostModIntensityLock = prefs.getBoolean("ghost_mod_intensity_lock", d.ghostModIntensityLock),
+            ghostModZeroCopyEnabled = prefs.getBoolean("ghost_mod_zero_copy", d.ghostModZeroCopyEnabled),
+            ghostModZeroCopyLevel = prefs.str("ghost_mod_zero_copy_level", d.ghostModZeroCopyLevel),
+            ghostModFqCodelEnabled = prefs.getBoolean("ghost_mod_fq_codel", d.ghostModFqCodelEnabled),
+            ghostModFqCodelMode = prefs.str("ghost_mod_fq_codel_mode", d.ghostModFqCodelMode),
+            ghostModTcpNoDelay = prefs.getBoolean("ghost_mod_tcp_nodelay", d.ghostModTcpNoDelay),
+            ghostModUdpBatchIo = prefs.getBoolean("ghost_mod_udp_batch", d.ghostModUdpBatchIo),
+            ghostModMaxBacklogMs = prefs.getInt("ghost_mod_backlog_ms", d.ghostModMaxBacklogMs).coerceIn(10, 500),
+            ghostModDropPolicy = prefs.str("ghost_mod_drop_policy", d.ghostModDropPolicy),
+
             ai = prefs.getString("ai_settings", null)
                 ?.let { runCatching { aiJson.decodeFromString(AiSettings.serializer(), it) }.getOrNull() }
                 ?: d.ai,
@@ -508,6 +521,19 @@ class SettingsRepository(context: Context) {
             putBoolean("ghost_zx_content_guard", s.ghostZxContentGuardEnabled)
             putString("ghost_zx_command", s.ghostZxCommand)
             putLong("ghost_zx_command_id", s.ghostZxCommandId)
+
+            putBoolean("ghost_mod_enabled", s.ghostModEnabled)
+            putString("ghost_mod_mode", s.ghostModMode)
+            putInt("ghost_mod_intensity", s.ghostModIntensity.coerceIn(0, 100))
+            putBoolean("ghost_mod_intensity_lock", s.ghostModIntensityLock)
+            putBoolean("ghost_mod_zero_copy", s.ghostModZeroCopyEnabled)
+            putString("ghost_mod_zero_copy_level", s.ghostModZeroCopyLevel)
+            putBoolean("ghost_mod_fq_codel", s.ghostModFqCodelEnabled)
+            putString("ghost_mod_fq_codel_mode", s.ghostModFqCodelMode)
+            putBoolean("ghost_mod_tcp_nodelay", s.ghostModTcpNoDelay)
+            putBoolean("ghost_mod_udp_batch", s.ghostModUdpBatchIo)
+            putInt("ghost_mod_backlog_ms", s.ghostModMaxBacklogMs.coerceIn(10, 500))
+            putString("ghost_mod_drop_policy", s.ghostModDropPolicy)
             putString("ai_settings", aiJson.encodeToString(AiSettings.serializer(), s.ai))
         }.apply()
     }
