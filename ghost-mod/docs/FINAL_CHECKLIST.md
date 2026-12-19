@@ -14,8 +14,9 @@
 - [x] تست واحد مرزهای آداپتور Aether (تست نوشته شده؛ اجرای CI جداگانه لازم است)
 - [x] آداپتورهای lifecycle-only مستقل برای OpenConnect، Psiphon، Tor، SSH، DNS Tunnel، MasterDNS و IKEv2 (عدم‌پشتیبانی شفاف)
 - [x] آداپتور Cross-chain با واگذاری جداگانه به هر عضو
-- [x] کاتالوگ وضعیت قابلیت براساس هسته، مستقل از تیک UI
-- [x] تست واحد Xray، sing-box، lifecycle-only، Cross-chain، Aether و ترتیب rollback اضافه شده (نتیجهٔ اجرا هنوز باید از CI دریافت شود)
+- [x] کاتالوگ وضعیت قابلیت براساس کانفیگ تولیدشده برای Xray/SNI Spoof، sing-box و Aether، مستقل از تیک UI
+- [x] تفکیک وضعیت‌های CONFIGURED، CONDITIONAL، LIFECYCLE_ONLY، DELEGATED، NOT_SUPPORTED و UNKNOWN
+- [x] تست واحد Parser کانفیگ Xray/SNI Spoof و sing-box به همراه آداپتورها، lifecycle-only، Cross-chain، Aether و ترتیب rollback اضافه شده (نتیجهٔ اجرا هنوز باید از CI دریافت شود)
 - [x] ماتریس پشتیبانی و محدودیت هر هسته در GHOST_ALL_CORES_STATUS.md
 
 ## محدودیت‌های صریح
