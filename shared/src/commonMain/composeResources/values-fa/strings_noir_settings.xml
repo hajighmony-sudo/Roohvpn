@@ -117,4 +117,12 @@
     <string name="noir_customize_reset">بازنشانی نوآر</string>
     <string name="noir_customize_reset_sub">همهٔ گزینه‌های نوآر به حالت پیش‌فرض برمی‌گردند. طراحی‌های دیگر دست نمی‌خورند.</string>
     <string name="noir_customize_reset_confirm">نوآر بازنشانی شود؟</string>
+
+    <string name="flasher_section_title">فلاشر</string>
+    <string name="flasher_enabled_title">اعلان اتصال با چراغ‌قوه</string>
+    <string name="flasher_enabled_summary">چراغ‌قوهٔ گوشی برای نمایش اتصال موفق VPN و قطع دستی چشمک می‌زند.</string>
+    <string name="flasher_connect_first_ms">مدت پالس اول اتصال (میلی‌ثانیه)</string>
+    <string name="flasher_connect_second_ms">مدت پالس دوم اتصال (میلی‌ثانیه)</string>
+    <string name="flasher_disconnect_blink_count">تعداد چشمک هنگام قطع دستی</string>
+    <string name="flasher_disconnect_interval_ms">فاصلهٔ چشمک‌ها (میلی‌ثانیه)</string>
 </resources>

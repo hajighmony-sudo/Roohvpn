@@ -117,4 +117,12 @@
     <string name="noir_customize_reset">Reset Noir</string>
     <string name="noir_customize_reset_sub">Every Noir option goes back to its default. Other designs stay as they are.</string>
     <string name="noir_customize_reset_confirm">Reset Noir?</string>
+
+    <string name="flasher_section_title">Flasher</string>
+    <string name="flasher_enabled_title">Flashlight connection alerts</string>
+    <string name="flasher_enabled_summary">Use the phone flashlight to signal a successful VPN connection and manual disconnection.</string>
+    <string name="flasher_connect_first_ms">First connection pulse (ms)</string>
+    <string name="flasher_connect_second_ms">Second connection pulse (ms)</string>
+    <string name="flasher_disconnect_blink_count">Manual disconnect blinks</string>
+    <string name="flasher_disconnect_interval_ms">Blink interval (ms)</string>
 </resources>
