@@ -300,15 +300,24 @@ class ZedVpnService : VpnService() {
                 VpnManager.KIND_CROSS_CHAIN -> "Cross-chain"
                 else -> kind
             }
-            fun memberAdapterReport(memberKind: String, memberConfig: String): String {
-                if (memberKind == VpnManager.KIND_AETHER) {
+            fun memberAdapterReport(memberKind: String, memberConfig: String): String = when (memberKind) {
+                VpnManager.KIND_AETHER -> {
                     val profile = AetherLinkParser.parse(memberConfig)
                     if (profile != null) {
-                        return GhostCoreAdapterCatalog.forAetherProfile(profile).summaryFa()
+                        GhostCoreAdapterCatalog.forAetherProfile(profile).summaryFa()
+                    } else {
+                        GhostCoreAdapterCatalog.forKind(memberKind).summaryFa()
                     }
                 }
-                return GhostCoreAdapterCatalog.forKind(memberKind).summaryFa()
+                VpnManager.KIND_XRAY ->
+                    GhostCoreAdapterCatalog.forXrayConfig(memberConfig).summaryFa()
+                VpnManager.KIND_SNISPOOF ->
+                    GhostCoreAdapterCatalog.forXrayConfig(memberConfig, sniSpoof = true).summaryFa()
+                VpnManager.KIND_SINGBOX ->
+                    GhostCoreAdapterCatalog.forSingBoxConfig(memberConfig).summaryFa()
+                else -> GhostCoreAdapterCatalog.forKind(memberKind).summaryFa()
             }
+
             val adapterStatus = when (kind) {
                 VpnManager.KIND_AETHER -> memberAdapterReport(kind, configJson)
                 VpnManager.KIND_CROSS_CHAIN -> runCatching {
