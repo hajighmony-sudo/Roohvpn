@@ -1,45 +1,44 @@
-# GHOST MOD — کامل (v2.2) · شاخه اتر-هوشمند
+# GHOST MOD — ROOHVPN
 
-موتور سیاست سراسری ضد DPI + Decoy + عملکرد برای **Roohvpn / RØH VPN**.
+GHOST MOD is a shared session policy and a set of **limited, per-core configuration adapters**. It is not a universal packet-manipulation engine.
 
-## نقطه ورود UI
-- **۲ ثانیه** نگه‌داشتن دکمه سبز «تنظیمات» → صفحه تنظیمات هوشمند (Bento)
-- کاشی **GHOST MOD**: روشن/خاموش، دستی/خودکار، شدت، Decoy، صف و Zero-Copy
+## What is actually applied
 
-## با Connect چه می‌شود؟
-`GhostConnectInterceptor` قبل از اتصال اجرا می‌شود و روی **همه تونل‌ها و ترافیک session** اثر می‌گذارد.
+| Core | Supported configuration path |
+|---|---|
+| Xray / SNI Spoof | Xray Fragment outbound and supported TLS fingerprint settings |
+| sing-box | TLS fragmentation, record fragmentation and uTLS on compatible TLS outbounds; not QUIC/Naive |
+| Aether | MASQUE uTLS; fragmentation only when MASQUE is configured for HTTP/2 |
+| Cross-chain | The adapter for each compatible member is applied while building that member's configuration |
+| OpenConnect, Psiphon, Tor, SSH, DNS Tunnel, MasterDNS | Session lifecycle only; no GHOST-specific engine adapter |
+| Android system IKEv2 | Not supported by the GHOST adapter path |
 
-## لایه‌ها
-| لایه | محتوا |
-|------|--------|
-| Anti-DPI | Fragment, uTLS, Reality, Vision, Wrapping, Junk, Double-hop |
-| Iranian | Morphing + Decoy اپ‌ها (روبیکا، دیجیکالا، نشان، …) |
-| CDN Decoy | مسیر address/server_name سبک whitelist |
-| Wormhole | Covert channel + ephemeral tunnels |
-| Zero-Copy | lean → socket_hint → kernel (با fallback) |
-| Queue | FQ-CoDel userspace/kernel, TCP/UDP buffer, backlog |
+A setting is active only when its adapter is present and the selected protocol supports it. An option in the UI, config model, generic hint map, or native source folder is not proof of runtime execution.
 
-## ساختار پوشه
-```
-ghost-mod/
-  README.md                 ← این فایل
-  docs/                     ← مشخصات کامل 00…08 + ZX + COMPLETE
-  config/GHOST_MOD_CONFIG_SCHEMA.json
-  android/.../ghost/        ← Kotlin Manager, Connect, Config, Engine, UI, ZX
-  native/rust + c           ← kernel/queue policy + FFI
-  ui/                       ← long-press, bento, icons
-  architecture/
-```
+## Automatic mode
 
-## اسناد کلیدی
-- `docs/06_FULL_UI_DESIGN_AND_AUTO_LOGIC.md`
-- `docs/07_DECOY_AND_IRANIAN_APPS.md`
-- `docs/08_KERNEL_ZEROCOPY_AND_QUEUE.md`
-- `docs/COMPLETE_CHAT_FEATURES.md`
-- `docs/FINAL_CHECKLIST.md`
+Automatic mode may adjust the session's intensity hint using coarse Android transport and estimated bandwidth. It does not identify a DPI product, carrier filtering method, packet loss, or radio quality. It does not turn on Decoy, Morphing, Zero-Copy, UDP batching, or kernel queue features.
 
-## آیکون‌ها
-سپر سه‌رنگ · طیف نئون · مخملی نارنجی · روح آبی · سایه سرخ
+## Not implemented as a runtime capability
 
-## ServersScreen
-`ServersScreenGhostExtras.kt` — بنر GHOST، فیلتر Decoy/DPI-ready، EmptyState
+- Fake packets, TTL/sequence/checksum manipulation, and TCP desynchronization
+- Decoy traffic, Iranian application morphing, Covert Channel, Wormhole, and ephemeral tunnels
+- Kernel Zero-Copy, eBPF/netfilter hooks, and real FQ-CoDel queue discipline
+- Global TCP_NODELAY or UDP batching across all native cores
+- Confirmed DPI/traffic-shaping detection, ICMP ping, or IP-layer packet-loss measurement
+
+GHOST ZX is a separate feature and must not be presented as GHOST MOD.
+
+## Android build integration boundary
+
+The Android app consumes app/libs/zedcore.aar. tools/get-cores.sh downloads that AAR from the pinned zedcore release in tools/cores.txt (currently zedcore-r12). The app Gradle file adds the GHOST ZX source folder, but does not add the complete ghost-mod/android/src/main/java tree as an app source set.
+
+Therefore, updates to GHOST MOD Kotlin sources in this repository are source-side changes until the matching implementation is built and published in a new zedcore AAR release, and the pin in tools/cores.txt is updated. Do not treat those source edits as included in an APK while the app still fetches the old AAR.
+
+## Verification required before release
+
+1. Publish a matching zedcore AAR and pin its immutable release/checksum.
+2. Run Android unit tests and assemble all supported APK ABIs.
+3. Test each adapter on a real device with a separate app traffic probe.
+4. Verify fallback, reconnect, battery and data consumption.
+5. Show per-core adapter state in the app, not just the user's selected settings.
