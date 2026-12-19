@@ -56,6 +56,8 @@ class ZedVpnService : VpnService() {
     private var ghostZxEnabledForSession = false
     private var ghostZxProfileForSession = "auto"
     @Volatile private var ghostZxStarted = false
+    @Volatile private var lastGhostZxCommandId = 0L
+    private var ghostZxPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private var stage: VpnNotifications.Stage = VpnNotifications.Stage.Preparing
 
@@ -150,6 +152,7 @@ class ZedVpnService : VpnService() {
         VpnSocketGuard.service = this
         notifications.createChannel()
         watchScreen()
+        watchGhostZxCommands()
 
         XrayController.warmUp(this)
         XrayController.onCoreShutdown = { onTunnelFailed(null) }
@@ -1294,6 +1297,37 @@ class ZedVpnService : VpnService() {
         watchUnderlyingNetwork()
     }
 
+    private fun watchGhostZxCommands() {
+        val prefs = getSharedPreferences("zed_settings", Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key != "ghost_zx_command_id") return@OnSharedPreferenceChangeListener
+            val commandId = changed.getLong("ghost_zx_command_id", 0L)
+            if (commandId <= lastGhostZxCommandId) return@OnSharedPreferenceChangeListener
+            lastGhostZxCommandId = commandId
+            val command = changed.getString("ghost_zx_command", "").orEmpty()
+            scope.launch {
+                val result = runCatching {
+                    when (command) {
+                        "detect" -> GhostZxStatusManager.forceDetect().let {
+                            "DPI=" + it.dpiLevel.name + " • " + it.message
+                        }
+                        "dns" -> GhostZxStatusManager.checkDns().summaryFa
+                        "countries" -> GhostZxStatusManager.probeCountries().summaryFa
+                        "plan" -> GhostZxStatusManager.stealthPlan().let {
+                            it.noteFa + " • تعداد مقصدهای پیشنهادی: " + it.hosts.size
+                        }
+                        "hints" -> "راهنمای لایه: " + GhostZxStatusManager.buildEngineHints().toString()
+                        else -> "دستور GHOST ZX ناشناخته است"
+                    }
+                }
+                result.onSuccess { LogBus.append("I/GHOST ZX: " + it) }
+                    .onFailure { LogBus.append("W/GHOST ZX: manual diagnostic failed (" + it.message + ")") }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        ghostZxPrefsListener = listener
+    }
+
     private fun startGhostZxForSession() {
         if (!ghostZxEnabledForSession || ghostZxStarted) return
         ghostZxStarted = true
@@ -2226,6 +2260,11 @@ class ZedVpnService : VpnService() {
         }
         if (VpnSocketGuard.service === this) VpnSocketGuard.service = null
         unwatchScreen()
+        ghostZxPrefsListener?.let { listener ->
+            getSharedPreferences("zed_settings", Context.MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        ghostZxPrefsListener = null
         XrayController.onCoreShutdown = null
         scope.cancel()
         super.onDestroy()

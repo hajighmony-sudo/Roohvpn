@@ -126,7 +126,48 @@ internal fun GhostModEntryPage(
                 onCheckedChange = { value -> onUpdate { it.copy(ghostZxContentGuardEnabled = value) } },
             )
         }
+        SettingsGroup("آزمایش‌های دستی") {
+            SettingsActionRow(
+                title = "تشخیص مجدد DPI",
+                summary = "یک دور پروب HTTPS اجرا و نتیجه را در گزارش‌ها ثبت می‌کند.",
+                onClick = {
+                    onUpdate { it.copy(ghostZxCommand = "detect", ghostZxCommandId = it.ghostZxCommandId + 1L) }
+                },
+            )
+            SettingsActionRow(
+                title = "بررسی سلامت DNS",
+                summary = "وضعیت resolve چند میزبان آزمایشی را بررسی می‌کند.",
+                onClick = {
+                    onUpdate { it.copy(ghostZxCommand = "dns", ghostZxCommandId = it.ghostZxCommandId + 1L) }
+                },
+            )
+            SettingsActionRow(
+                title = "اسکن کشورها",
+                summary = "تأخیر و دسترسی endpointهای کاتالوگ را اندازه می‌گیرد؛ ممکن است دیتای بیشتری مصرف کند.",
+                onClick = {
+                    onUpdate { it.copy(ghostZxCommand = "countries", ghostZxCommandId = it.ghostZxCommandId + 1L) }
+                },
+            )
+            SettingsActionRow(
+                title = "ساخت پیشنهاد ترافیک پوششی",
+                summary = "فقط برنامه و مقصدهای پیشنهادی می‌سازد و هیچ ترافیکی ارسال نمی‌کند.",
+                onClick = {
+                    onUpdate { it.copy(ghostZxCommand = "plan", ghostZxCommandId = it.ghostZxCommandId + 1L) }
+                },
+            )
+            SettingsActionRow(
+                title = "نمایش راهنمای لایهٔ فعال",
+                summary = "hintهای فعلی را در گزارش‌ها می‌نویسد؛ به معنی اعمال‌شدن آن‌ها در موتور نیست.",
+                onClick = {
+                    onUpdate { it.copy(ghostZxCommand = "hints", ghostZxCommandId = it.ghostZxCommandId + 1L) }
+                },
+            )
+        }
         SettingsGroup {
+            SettingsInfoRow(
+                "اجرای ابزارها",
+                "برای اجرای آزمایش‌ها تونل را متصل نگه دارید. نتیجه‌ها در گزارش‌های برنامه ثبت می‌شوند؛ اسکن کشورها فقط با درخواست شما اجرا می‌شود.",
+            )
             SettingsInfoRow(
                 "دقت تشخیص",
                 "سنجش DPI بر پایهٔ چند درخواست HTTPS و DNS یک تخمین است، نه اثبات قطعی. مسدودبودن سایت‌های آزمایشی هم می‌تواند نتیجه را بدبینانه کند.",

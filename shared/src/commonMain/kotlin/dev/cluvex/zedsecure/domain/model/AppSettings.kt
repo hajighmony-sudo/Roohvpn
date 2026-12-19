@@ -537,6 +537,8 @@ data class AppSettings(
     val ghostZxEnabled: Boolean = false,
     val ghostZxProfileId: String = "auto",
     val ghostZxContentGuardEnabled: Boolean = false,
+    val ghostZxCommand: String = "",
+    val ghostZxCommandId: Long = 0L,
 ) {
     val useHevTun: Boolean get() = true
 

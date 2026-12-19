@@ -276,6 +276,8 @@ class SettingsRepository(context: Context) {
             ghostZxEnabled = prefs.getBoolean("ghost_zx_enabled", d.ghostZxEnabled),
             ghostZxProfileId = prefs.str("ghost_zx_profile_id", d.ghostZxProfileId),
             ghostZxContentGuardEnabled = prefs.getBoolean("ghost_zx_content_guard", d.ghostZxContentGuardEnabled),
+            ghostZxCommand = prefs.str("ghost_zx_command", d.ghostZxCommand),
+            ghostZxCommandId = prefs.getLong("ghost_zx_command_id", d.ghostZxCommandId),
 
             ai = prefs.getString("ai_settings", null)
                 ?.let { runCatching { aiJson.decodeFromString(AiSettings.serializer(), it) }.getOrNull() }
@@ -504,6 +506,8 @@ class SettingsRepository(context: Context) {
             putBoolean("ghost_zx_enabled", s.ghostZxEnabled)
             putString("ghost_zx_profile_id", s.ghostZxProfileId)
             putBoolean("ghost_zx_content_guard", s.ghostZxContentGuardEnabled)
+            putString("ghost_zx_command", s.ghostZxCommand)
+            putLong("ghost_zx_command_id", s.ghostZxCommandId)
             putString("ai_settings", aiJson.encodeToString(AiSettings.serializer(), s.ai))
         }.apply()
     }
