@@ -772,5 +772,119 @@ class AetherSmartAdvisorTest {
         assertEquals(AetherSmartAdvisor.CarrierPath.PURE, AetherSmartAdvisor.carrierOf(stable))
     }
 
+    @Test
+    fun measuredPoorQualityPromotesPureWireGuardToMasqueHttp2() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 20_000,
+            upstreamKbps = 8_000,
+        )
+        val current = AetherSmartAdvisor.profileFor(assessment)
+        assertEquals(AetherProtocol.WG, current.protocol)
+
+        val tuned = AetherSmartAdvisor.applyMeasuredQuality(
+            current,
+            assessment,
+            qualitySnapshot(
+                tcpMs = 820,
+                jitterMs = 190,
+                probeFailurePercent = 25,
+                score = 28,
+                samples = 4,
+            ),
+        )
+
+        assertEquals(AetherProtocol.MASQUE, tuned.protocol)
+        assertEquals(AetherTransport.HTTP2, tuned.transport)
+        assertEquals(AetherScanMode.FULL, tuned.scanMode)
+    }
+
+    @Test
+    fun measuredHealthyQualityCanPreferHttp3ForPureMasqueProfile() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 20_000,
+            upstreamKbps = 8_000,
+        )
+        val current = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP2,
+            scanMode = AetherScanMode.FULL,
+            listenPort = 10819,
+        )
+
+        val tuned = AetherSmartAdvisor.applyMeasuredQuality(
+            current,
+            assessment,
+            qualitySnapshot(
+                tcpMs = 55,
+                jitterMs = 5,
+                probeFailurePercent = 0,
+                score = 97,
+                samples = 4,
+            ),
+        )
+
+        assertEquals(AetherTransport.HTTP3, tuned.transport)
+        assertEquals(AetherScanMode.FULL, tuned.scanMode)
+    }
+
+    @Test
+    fun measuredQualityDoesNotChangeProfileWhenThereAreTooFewSamples() {
+        val assessment = AetherSmartAdvisor.recommendFull(
+            access = AetherSmartAdvisor.Access.WIFI,
+            metered = false,
+            downstreamKbps = 20_000,
+            upstreamKbps = 8_000,
+        )
+        val current = AetherSmartAdvisor.profileFor(assessment)
+
+        val tuned = AetherSmartAdvisor.applyMeasuredQuality(
+            current,
+            assessment,
+            qualitySnapshot(
+                tcpMs = 900,
+                jitterMs = 200,
+                probeFailurePercent = 75,
+                score = 5,
+                samples = 1,
+            ),
+        )
+
+        assertEquals(current, tuned)
+    }
+
+    private fun qualitySnapshot(
+        tcpMs: Long?,
+        jitterMs: Long?,
+        probeFailurePercent: Int?,
+        score: Int?,
+        samples: Int,
+    ) = AetherSmartDiagnostics.Snapshot(
+        networkType = "Wi-Fi",
+        metered = false,
+        validated = true,
+        captivePortal = false,
+        downstreamKbps = 20_000,
+        upstreamKbps = 8_000,
+        mtu = 1500,
+        dnsServerCount = 2,
+        routeCount = 2,
+        defaultRouteCount = 1,
+        ipv4Available = true,
+        ipv6Available = true,
+        dnsResolveDurationMs = 12,
+        averageTcpConnectMs = tcpMs,
+        httpsResponseMs = 90,
+        httpsReachable = true,
+        jitterMs = jitterMs,
+        tcpProbeFailurePercent = probeFailurePercent,
+        sampleCount = samples,
+        qualityScore = score,
+        measuredAtEpochMs = 1L,
+    )
+
 
 }
