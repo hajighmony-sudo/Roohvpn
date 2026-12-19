@@ -12,7 +12,7 @@ object GhostConnectInterceptor {
 
     fun onConnectPressed(context: Context): ConnectionPlan {
         Log.i(TAG, "Connect pressed – evaluating GHOST MOD")
-        GhostModManager.syncFromSettings(context)
+        GhostModManager.startSession(context)
         val cfg = GhostModManager.getConfig()
         if (!cfg.enabled) return ConnectionPlan.plain()
 
@@ -38,6 +38,7 @@ object GhostConnectInterceptor {
     }
 
     fun onDisconnectPressed(context: Context) {
+        GhostModManager.stopSession()
         Log.i(TAG, "Disconnect – GHOST session cleanup")
     }
 
