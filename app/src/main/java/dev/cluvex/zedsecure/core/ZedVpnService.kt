@@ -1112,6 +1112,9 @@ class ZedVpnService : VpnService() {
                 )
                 return@launch
             }
+            val controller = aether ?: return@launch
+            // Avoid spending probe time, CPU and radio wakeups while the native core is bootstrapping.
+            if (!controller.isRunning || !controller.isReady) return@launch
             val rawQuality = dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.measure(
                 this@ZedVpnService,
                 network,
@@ -1125,10 +1128,6 @@ class ZedVpnService : VpnService() {
             )
             lastAetherSmartDiagnostics = measuredQuality
             LogBus.append("I/Aether Smart network: " + measuredQuality.summaryFa())
-            val controller = aether ?: return@launch
-            // A running process is not enough: adapting before the core is ready can restart
-            // Aether while its first SOCKS listener is still bootstrapping.
-            if (!controller.isRunning || !controller.isReady) return@launch
             val recommended = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.createProfile(
                 context = this@ZedVpnService,
                 assessment = assessment,
