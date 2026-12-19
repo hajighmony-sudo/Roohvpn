@@ -39,6 +39,9 @@ object GhostModManager {
             intensity = settings.ghostModIntensity.coerceIn(0, 100),
             intensityLock = settings.ghostModIntensityLock,
             manual = current.manual.copy(
+                fragmentation = settings.ghostModFragmentationEnabled,
+                utlsMimicry = settings.ghostModUtlsEnabled,
+                utlsFingerprint = settings.ghostModUtlsFingerprint,
                 zeroCopyEnabled = settings.ghostModZeroCopyEnabled,
                 zeroCopyLevel = settings.ghostModZeroCopyLevel,
                 fqCodelEnabled = settings.ghostModFqCodelEnabled,
@@ -53,8 +56,18 @@ object GhostModManager {
         refreshFlow()
     }
 
-    fun startSession(context: Context) {
+    fun prepareForConnect(context: Context): GhostModConfig {
         syncFromSettings(context)
+        val current = getConfig()
+        if (current.enabled && current.mode == GhostModConfig.Mode.AUTOMATIC) {
+            engine?.runAutomaticAnalysis()
+            refreshFlow()
+        }
+        return getConfig()
+    }
+
+    fun startSession(context: Context, syncSettings: Boolean = true) {
+        if (syncSettings) syncFromSettings(context)
         if (!isEnabled()) {
             _isActive.value = false
             return
