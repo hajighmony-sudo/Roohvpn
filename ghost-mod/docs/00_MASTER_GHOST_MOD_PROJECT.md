@@ -9,7 +9,8 @@ GHOST MOD یک لایه سیاست مشترک برای نشست VPN است. تن
 - `AetherGhostAdapter`: MASQUE uTLS با allow-list fingerprint و Fragmentation فقط MASQUE/HTTP2
 - آداپتورهای lifecycle-only مستقل برای OpenConnect، Psiphon، Tor، SSH، DNS Tunnel، MasterDNS و IKEv2؛ فقط profile را بدون تغییر عبور می‌دهند و گزارش عدم‌پشتیبانی ثبت می‌کنند
 - `CrossChainGhostAdapter`: هر عضو را جداگانه به آداپتور موتور خودش تحویل می‌دهد
-- `GhostCoreAdapterCatalog`: گزارش وضعیت هر قابلیت براساس هسته، مستقل از تنظیم UI
+- `GhostCoreAdapterCatalog`: گزارش وضعیت از روی JSON/link تولیدشدهٔ Xray/SNI Spoof، sing-box و Aether، مستقل از تیک UI؛ Cross-chain هر عضو را جدا گزارش می‌کند
+- وضعیت‌ها: CONFIGURED (در کانفیگ درج شده، نه اثبات اجرای سمت سرور)، CONDITIONAL، LIFECYCLE_ONLY، DELEGATED، NOT_SUPPORTED و UNKNOWN
 
 ## بخش‌های موجود
 1. UI تنظیمات GHOST MOD: حالت خودکار/دستی، شدت، قفل شدت، Fragmentation، uTLS و سیاست‌های عملکرد/صف
@@ -40,6 +41,6 @@ Fake Packet، TTL manipulation، sequence/checksum manipulation، Desync، Decoy
 
 ## Aether Smart و پایداری
 
-چرخهٔ Aether Smart شامل شناسایی شبکهٔ فیزیکی، block کردن captive portal و شبکهٔ unvalidated، سنجش محدود کیفیت، انتخاب پروفایل، پروب واقعی SOCKS، تطبیق مسیر و fallback است. آخرین پروفایل موفق در پروب SOCKS ذخیره می‌شود و در شکست یک adaptation بعدی، پیش از fallbackهای دیگر برای همان جفت مسیر یک بار دوباره امتحان می‌شود.
+چرخهٔ Aether Smart شامل شناسایی شبکهٔ فیزیکی، block کردن captive portal و شبکهٔ unvalidated، سنجش محدود کیفیت، انتخاب پروفایل، پروب واقعی SOCKS، تطبیق مسیر و fallback است. گزارش runtime وضعیت TLS/Fragmentation از روی پروفایل واقعی Aether و در Xray/sing-box از روی JSON ساخته‌شده ثبت می‌شود. آخرین پروفایل موفق در پروب SOCKS ذخیره می‌شود و در شکست یک adaptation بعدی، پیش از fallbackهای دیگر برای همان جفت مسیر یک بار دوباره امتحان می‌شود.
 
 پروب‌ها زمان دیواری و CPU-time فرایند اپ را ثبت می‌کنند. BatteryManager فقط وضعیت کل دستگاه را می‌خواند؛ این اعداد مصرف اختصاصی موتور Aether نیستند. اثبات نهایی مسیر TUN و انرژی موتور به ابزار تست مستقل و دستگاه واقعی نیاز دارد.
