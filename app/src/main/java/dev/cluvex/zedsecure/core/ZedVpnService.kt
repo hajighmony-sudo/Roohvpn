@@ -13,6 +13,7 @@ import dev.cluvex.zedsecure.core.AppLog as Log
 import dev.amirzr.flutter_v2ray_client.v2ray.core.HevTunCore
 import dev.cluvex.zedsecure.core.aether.AetherController
 import com.roohvpn.ghost.zx.GhostZxStatusManager
+import com.roohvpn.ghost.connect.GhostConnectInterceptor
 import dev.cluvex.zedsecure.flasher.FlasherController
 import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.R
@@ -53,6 +54,7 @@ class ZedVpnService : VpnService() {
     private val flasher by lazy {
         FlasherController(this, appSettings = { SettingsRepository(this).settings.value })
     }
+    private var ghostModPlanForSession = GhostConnectInterceptor.ConnectionPlan.plain()
     private var ghostZxEnabledForSession = false
     private var ghostZxProfileForSession = "auto"
     @Volatile private var ghostZxStarted = false
@@ -281,6 +283,27 @@ class ZedVpnService : VpnService() {
             return
         }
         val settings = SettingsRepository(this).settings.value
+        ghostModPlanForSession = GhostConnectInterceptor.onConnectPressed(this)
+        if (ghostModPlanForSession.ghostActive) {
+            val coreLabel = when (kind) {
+                VpnManager.KIND_XRAY -> "Xray"
+                VpnManager.KIND_SINGBOX -> "sing-box"
+                VpnManager.KIND_AETHER -> "Aether"
+                VpnManager.KIND_OPENCONNECT -> "OpenConnect"
+                VpnManager.KIND_PSIPHON -> "Psiphon"
+                VpnManager.KIND_TOR -> "Tor"
+                VpnManager.KIND_SSH -> "SSH"
+                VpnManager.KIND_DNS_TUNNEL -> "DNS Tunnel"
+                VpnManager.KIND_MASTERDNS -> "MasterDNS"
+                VpnManager.KIND_SNISPOOF -> "SNI Spoof / Xray"
+                VpnManager.KIND_CROSS_CHAIN -> "Cross-chain"
+                else -> kind
+            }
+            LogBus.append(
+                "I/GHOST MOD: session policy loaded for $coreLabel • intensity=${ghostModPlanForSession.intensity} • level=${ghostModPlanForSession.level}. " +
+                    "Engine-specific execution is reported only where an adapter exists; policy hints alone are not packet-level proof."
+            )
+        }
         flasher.onTunnelStarting()
         ghostZxEnabledForSession = settings.ghostZxEnabled
         ghostZxProfileForSession = settings.ghostZxProfileId
@@ -1977,6 +2000,10 @@ class ZedVpnService : VpnService() {
     private fun stopEngines() {
         aetherSmartQualityJob?.cancel()
         aetherSmartQualityJob = null
+        if (ghostModPlanForSession.ghostActive) {
+            runCatching { GhostConnectInterceptor.onDisconnectPressed(this) }
+            ghostModPlanForSession = GhostConnectInterceptor.ConnectionPlan.plain()
+        }
         GhostZxStatusManager.onDisabled()
         ghostZxStarted = false
         ghostZxEnabledForSession = false
