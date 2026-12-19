@@ -300,10 +300,34 @@ class ZedVpnService : VpnService() {
                 VpnManager.KIND_CROSS_CHAIN -> "Cross-chain"
                 else -> kind
             }
-            val adapterReport = GhostCoreAdapterCatalog.forKind(kind)
+            fun memberAdapterReport(memberKind: String, memberConfig: String): String {
+                if (memberKind == VpnManager.KIND_AETHER) {
+                    val profile = AetherLinkParser.parse(memberConfig)
+                    if (profile != null) {
+                        return GhostCoreAdapterCatalog.forAetherProfile(profile).summaryFa()
+                    }
+                }
+                return GhostCoreAdapterCatalog.forKind(memberKind).summaryFa()
+            }
+            val adapterStatus = when (kind) {
+                VpnManager.KIND_AETHER -> memberAdapterReport(kind, configJson)
+                VpnManager.KIND_CROSS_CHAIN -> runCatching {
+                    val wrapper = JSONObject(configJson)
+                    val inner = memberAdapterReport(
+                        wrapper.optString("innerKind"),
+                        wrapper.optString("inner"),
+                    )
+                    val outer = memberAdapterReport(
+                        wrapper.optString("outerKind"),
+                        wrapper.optString("outer"),
+                    )
+                    "Cross-chain • عضو داخلی: $inner • عضو بیرونی: $outer"
+                }.getOrElse { GhostCoreAdapterCatalog.forKind(kind).summaryFa() }
+                else -> GhostCoreAdapterCatalog.forKind(kind).summaryFa()
+            }
             LogBus.append(
                 "I/GHOST MOD: $coreLabel • intensity=${ghostModPlanForSession.intensity} • level=${ghostModPlanForSession.level} • " +
-                    adapterReport.summaryFa() + " • Fake Packet/Desync/Decoy and kernel queue features are not active."
+                    adapterStatus + " • Fake Packet/Desync/Decoy and kernel queue features are not active."
             )
         }
         flasher.onTunnelStarting()
