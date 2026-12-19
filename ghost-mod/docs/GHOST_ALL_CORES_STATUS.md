@@ -50,11 +50,13 @@
 - اثبات نهایی TUN باید با برنامه آزمایشی مستقل که در قواعد per-app داخل VPN قرار گرفته، روی دستگاه واقعی انجام شود.
 
 
-## مرز مهم سورس و باینری در ساخت Android
+## اتصال سورس Android به APK
 
-در `app/build.gradle.kts` فقط پوشهٔ GHOST ZX به source set برنامه اضافه شده است؛ کل `ghost-mod/android/src/main/java` به‌عنوان سورس app کامپایل نمی‌شود. برنامه `app/libs/zedcore.aar` را به‌عنوان dependency مصرف می‌کند. اسکریپت `tools/get-cores.sh android` این AAR را از release مربوط به `zedcore` در `tools/cores.txt` می‌گیرد (نسخهٔ فعلی: `zedcore-r12`).
+در `app/build.gradle.kts` کل پوشهٔ `ghost-mod/android/src/main/java` به source set اپ اضافه شده است؛ بنابراین کلاس‌های Kotlin مربوط به GHOST MOD و GHOST ZX در کامپایل Android وارد می‌شوند. وابستگی `LocalBroadcastManager` نیز مستقیماً به تنظیمات Gradle اضافه شده است.
 
-در نتیجه، تغییر در فایل‌های Kotlin مربوط به GHOST MOD داخل این مخزن به‌تنهایی تضمین نمی‌کند که داخل APK قرار گرفته باشد. برای انتشار اجرایی این اصلاحات باید همان تغییرات در سورس پروژهٔ سازندهٔ zedcore ادغام، AAR جدید با checksum منتشر، و pin مخزن به همان release تغییر کند. تا آن زمان این تغییرات source-side هستند و نباید به‌عنوان رفتار نسخهٔ APK معرفی شوند.
+فایل `app/libs/zedcore.aar` همچنان از release پین‌شدهٔ `zedcore-r12` در `tools/cores.txt` دریافت می‌شود، اما طبق `scripts/build-zedcore.sh` این AAR برای binding موتورهای Go مانند Xray، sing-box، Psiphon و DNS Tunnel ساخته می‌شود؛ کلاس‌های Kotlin مربوط به GHOST MOD از آن AAR تأمین نمی‌شوند. بنابراین برای واردشدن سورس Kotlin GHOST به APK، انتشار AAR جدید لازم نیست.
+
+با این حال، «واردشدن سورس به build» با «موفقیت کامپایل»، «اجراشدن قابلیت در موتور» و «تأیید روی دستگاه واقعی» یکی نیست. سبزشدن CI و آزمون end-to-end هر آداپتور همچنان شرط انتشار است.
 
 ## معیار پذیرش انتشار
 
