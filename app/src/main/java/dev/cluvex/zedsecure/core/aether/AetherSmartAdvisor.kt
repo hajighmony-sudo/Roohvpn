@@ -21,6 +21,10 @@ object AetherSmartAdvisor {
 
     private const val MAX_SNI_FALLBACKS = 2
     private const val MAX_PROFILE_FALLBACKS = 6
+    private const val DUAL_CARRIER_RECOVERY_DOWNSTREAM_KBPS = 1_500
+    private const val DUAL_CARRIER_RECOVERY_UPSTREAM_KBPS = 400
+    private const val SINGLE_CARRIER_RECOVERY_DOWNSTREAM_KBPS = 10_000
+    private const val SINGLE_CARRIER_RECOVERY_UPSTREAM_KBPS = 3_000
 
     enum class CarrierPath {
         PURE,
@@ -381,10 +385,35 @@ object AetherSmartAdvisor {
         proposed: AetherProfile,
         assessment: Assessment,
     ): AetherProfile {
-        // Avoid thrashing carrier on brief bandwidth flaps when already connected.
-        if (carrierOf(current) == carrierOf(proposed)) return current
-        if (assessment.captivePortal || !assessment.hasInternet) return current
-        return proposed
+        val currentCarrier = carrierOf(current)
+        val proposedCarrier = carrierOf(proposed)
+
+        // Keep the active route when a network transition is not yet usable.
+        if (currentCarrier == proposedCarrier) return current
+        if (assessment.captivePortal || !assessment.hasInternet || !assessment.internetValidated) {
+            return current
+        }
+
+        val meteredCellular = assessment.access == Access.CELLULAR &&
+            (assessment.metered || assessment.roaming)
+        if (!meteredCellular) return proposed
+
+        return when (currentCarrier) {
+            CarrierPath.PSIPHON_TOR -> {
+                // Both directions must recover before dropping one of the two carriers.
+                val recovered = assessment.downstreamKbps >= DUAL_CARRIER_RECOVERY_DOWNSTREAM_KBPS &&
+                    assessment.upstreamKbps >= DUAL_CARRIER_RECOVERY_UPSTREAM_KBPS
+                if (recovered) proposed else current
+            }
+            CarrierPath.PSIPHON -> {
+                // A small cellular bandwidth fluctuation must not immediately remove Psiphon.
+                val fullyRecovered =
+                    assessment.downstreamKbps >= SINGLE_CARRIER_RECOVERY_DOWNSTREAM_KBPS &&
+                        assessment.upstreamKbps >= SINGLE_CARRIER_RECOVERY_UPSTREAM_KBPS
+                if (proposedCarrier == CarrierPath.PURE && !fullyRecovered) current else proposed
+            }
+            else -> proposed
+        }
     }
 
     fun describe(profile: AetherProfile, assessment: Assessment): String {
@@ -456,32 +485,32 @@ object AetherSmartAdvisor {
                 noize = "aggressive"
                 reason = "Both Android bandwidth estimates are critically low on a metered/roaming cellular link; start Aether's internal Psiphon and Tor chains together with IRONCLAD scan, ECH and aggressive fragment/noize, then fall back to one carrier if either fails."
             }
-            cellular && meteredOrRoaming && (!internetValidated || lowBandwidth || veryLowBandwidth) -> {
+            cellular && meteredOrRoaming && (!internetValidated || lowBandwidth) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
-                scan = if (veryLowBandwidth) AetherScanMode.IRONCLAD else AetherScanMode.FULL
+                scan = AetherScanMode.FULL
                 carrier = CarrierPath.PSIPHON
                 fragment = true
-                noize = if (veryLowBandwidth) "aggressive" else "medium"
+                noize = "medium"
                 reason = "Metered or roaming cellular link looks constrained or unvalidated; prefer Aether internal Psiphon with MASQUE/H2, Iranian SNI priority and stronger anti-DPI."
             }
             cellular && meteredOrRoaming -> {
                 protocol = AetherProtocol.MASQUE
-                transport = AetherTransport.HTTP2
-                scan = AetherScanMode.FULL
+                transport = AetherTransport.HTTP3
+                scan = AetherScanMode.BALANCED
                 carrier = CarrierPath.PURE
-                fragment = true
-                noize = "medium"
-                reason = "Metered/roaming cellular with acceptable reported bandwidth; use pure Aether MASQUE/H2, Iranian SNI and medium fragment."
+                fragment = false
+                noize = "light"
+                reason = "Metered/roaming cellular with acceptable or unknown bandwidth; keep the pure Aether MASQUE/HTTP3 path lightweight while prioritizing Iranian SNI."
             }
-            meteredOrRoaming && veryLowBandwidth -> {
+            meteredOrRoaming && (veryLowBandwidth || (hasInternet && !internetValidated)) -> {
                 protocol = AetherProtocol.MASQUE
                 transport = AetherTransport.HTTP2
                 scan = if (veryLowBandwidth) AetherScanMode.IRONCLAD else AetherScanMode.FULL
                 carrier = CarrierPath.TOR
                 fragment = true
                 noize = if (veryLowBandwidth) "aggressive" else "medium"
-                reason = "Non-cellular metered link is very weak; try Aether internal Tor under MASQUE/H2."
+                reason = "Non-cellular metered link is very weak or not validated; try Aether internal Tor under MASQUE/H2."
             }
             lowBandwidth || !internetValidated -> {
                 protocol = AetherProtocol.MASQUE
