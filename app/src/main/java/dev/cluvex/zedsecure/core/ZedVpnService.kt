@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import dev.cluvex.zedsecure.core.AppLog as Log
 import dev.amirzr.flutter_v2ray_client.v2ray.core.HevTunCore
 import dev.cluvex.zedsecure.core.aether.AetherController
+import dev.cluvex.zedsecure.core.aether.AetherGhostAdapter
 import com.roohvpn.ghost.zx.GhostZxStatusManager
 import com.roohvpn.ghost.connect.GhostConnectInterceptor
 import dev.cluvex.zedsecure.flasher.FlasherController
@@ -1064,7 +1065,7 @@ class ZedVpnService : VpnService() {
             context = this,
             failed = failedProfile,
             capabilities = caps,
-        )
+        ).map { AetherGhostAdapter.apply(it, com.roohvpn.ghost.global.GhostModManager.getConfig()) }
         for (candidate in candidates) {
             val routeKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(candidate)
             if (!smartAttemptedStrategies.add(routeKey)) continue
@@ -1127,9 +1128,13 @@ class ZedVpnService : VpnService() {
                 assessment = assessment,
                 quality = measuredQuality,
             )
+            val ghostTuned = AetherGhostAdapter.apply(
+                qualityTuned,
+                com.roohvpn.ghost.global.GhostModManager.getConfig(),
+            )
             val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.stabilizeForCurrentProfile(
                 current = current,
-                proposed = qualityTuned,
+                proposed = ghostTuned,
                 assessment = assessment,
             )
             if (!dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.requiresReconfigure(current, next)) {
