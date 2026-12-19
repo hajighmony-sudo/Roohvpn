@@ -128,6 +128,7 @@ class ZedVpnService : VpnService() {
     @Volatile private var swappingCore = false
     @Volatile private var aetherSmartSession = false
     @Volatile private var activeAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
+    @Volatile private var lastKnownGoodAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
     @Volatile private var lastAetherSmartDiagnostics: dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.Snapshot? = null
     @Volatile private var lastAetherSocksProbe: TunnelReadiness.ProbeResult? = null
     private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
@@ -903,6 +904,7 @@ class ZedVpnService : VpnService() {
 
         aetherSmartSession = engineName.equals("Aether Smart", ignoreCase = true)
         activeAetherSmartProfile = profile.takeIf { aetherSmartSession }
+        lastKnownGoodAetherSmartProfile = null
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
@@ -943,6 +945,7 @@ class ZedVpnService : VpnService() {
                     finishConnected()
                     if (aetherSmartSession) {
                         val selected = activeAetherSmartProfile ?: profile
+                        lastKnownGoodAetherSmartProfile = selected
                         val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(
                             aetherSmartUnderlyingCapabilities(),
                         )
@@ -965,6 +968,7 @@ class ZedVpnService : VpnService() {
                         return@establishedCallback
                     }
                     val selected = activeAetherSmartProfile ?: controller.profile
+                    lastKnownGoodAetherSmartProfile = selected
                     remark = selected.remark
                     if (!connected) {
                         // A fallback may be the first path that passes readiness; complete the
@@ -1068,6 +1072,25 @@ class ZedVpnService : VpnService() {
             LogBus.append("W/Aether Smart: no usable physical Internet underlay is available for a carrier fallback")
             return false
         }
+        // Roll back to the last route that passed the SOCKS data-plane check before exploring
+        // new strategies. This is a recovery candidate, not an assumption that it remains healthy.
+        val knownGood = lastKnownGoodAetherSmartProfile
+        if (knownGood != null) {
+            val goodKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(knownGood)
+            val failedKey = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.strategyKey(failedProfile)
+            if (goodKey != failedKey && smartAttemptedStrategies.add(goodKey)) {
+                LogBus.append("W/Aether Smart: restoring last verified route " + knownGood.remark)
+                activeAetherSmartProfile = knownGood
+                remark = knownGood.remark
+                VpnManager.updateAetherRuntime(
+                    "reconnecting",
+                    listenPort = knownGood.listenPort,
+                    detail = "Aether Smart rollback: retrying last verified route " + knownGood.remark,
+                )
+                if (controller.reconfigure(knownGood)) return true
+            }
+        }
+
         val candidates = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.fallbackProfiles(
             context = this,
             failed = failedProfile,
@@ -2034,6 +2057,7 @@ class ZedVpnService : VpnService() {
         aether?.stop(); aether = null
         aetherSmartSession = false
         activeAetherSmartProfile = null
+        lastKnownGoodAetherSmartProfile = null
         lastAetherSmartDiagnostics = null
         lastAetherSocksProbe = null
         smartAttemptedStrategies.clear()
