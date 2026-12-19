@@ -736,9 +736,6 @@ object XrayJsonBuilder {
         val customProxyRules: List<String> = emptyList(),
         val customDirectRules: List<String> = emptyList(),
         val customBlockRules: List<String> = emptyList(),
-        // Optional GHOST ZX rules are empty unless the user explicitly enables protection.
-        val ghostZxContentGuardRules: List<String> = emptyList(),
-
         val rulesets: List<dev.cluvex.zedsecure.domain.model.RulesetItem> = emptyList(),
 
         val networkType: String? = null,
@@ -785,6 +782,8 @@ object XrayJsonBuilder {
         val engineFront: EngineFront? = null,
 
         val useSystemCa: Boolean = false,
+        // Optional GHOST ZX rules are empty unless the user explicitly enables protection.
+        val ghostZxContentGuardRules: List<String> = emptyList(),
     )
 
     data class LanShare(

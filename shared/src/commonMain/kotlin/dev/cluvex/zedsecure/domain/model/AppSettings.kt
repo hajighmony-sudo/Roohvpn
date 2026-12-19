@@ -435,11 +435,6 @@ data class AppSettings(
 
     val autoConnectOnBoot: Boolean = false,
 
-    // Optional GHOST ZX extension. It is disabled by default and does not replace legacy GHOST.
-    val ghostZxEnabled: Boolean = false,
-    val ghostZxProfileId: String = "auto",
-    val ghostZxContentGuardEnabled: Boolean = false,
-
     // Independent Flasher settings (Advanced settings; not part of GHOST MOD).
     val flasherEnabled: Boolean = false,
     val flasherConnectFirstOnMs: Int = 500,
@@ -537,6 +532,11 @@ data class AppSettings(
     val localProxyAuth: Boolean = true,
 
     val reconnectOnNetworkChange: Boolean = true,
+
+    // Optional GHOST ZX extension. It is disabled by default and does not replace legacy GHOST.
+    val ghostZxEnabled: Boolean = false,
+    val ghostZxProfileId: String = "auto",
+    val ghostZxContentGuardEnabled: Boolean = false,
 ) {
     val useHevTun: Boolean get() = true
 
