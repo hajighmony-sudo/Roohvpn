@@ -83,12 +83,13 @@ class StartPlanner(context: Context) {
         }
         val smartAetherProfile = if (smartAssessment != null) {
             try {
-                applyGhostAetherProfile(
+                dev.cluvex.zedsecure.core.aether.AetherGhostAdapter.apply(
                     AetherSmartAdvisor.createProfile(
                         appContext,
                         assessment = smartAssessment,
                         listenPort = AetherCoreManager.allocateListenPort(),
                     ),
+                    GhostModManager.getConfig(),
                 )
             } catch (e: Exception) {
                 return Plan.Failure(messageFor(e))
@@ -206,7 +207,11 @@ class StartPlanner(context: Context) {
         if (profile.isTor) return "tor"
         (profile.source as? ProfileSource.Aether)?.let { source ->
             val parsed = AetherLinkParser.parse(source.link) ?: return source.link
-            return AetherLinkParser.toShareLink(applyGhostAetherProfile(parsed))
+            val adapted = dev.cluvex.zedsecure.core.aether.AetherGhostAdapter.apply(
+                parsed,
+                GhostModManager.getConfig(),
+            )
+            return AetherLinkParser.toShareLink(adapted)
         }
         (profile.source as? dev.cluvex.zedsecure.domain.config.ProfileSource.SingBoxConfig)?.let { src ->
 
@@ -377,23 +382,6 @@ class StartPlanner(context: Context) {
             )
             if (carrier) guarded.copy(lan = null, appendHttpProxy = false) else guarded
         }
-    }
-
-    private fun applyGhostAetherProfile(
-        profile: dev.cluvex.zedsecure.core.aether.AetherProfile,
-    ): dev.cluvex.zedsecure.core.aether.AetherProfile {
-        val ghost = GhostModManager.getConfig()
-        if (!ghost.enabled || !profile.protocol.overMasque) return profile
-        val manual = ghost.manual
-        return profile.copy(
-            transport = if (manual.fragmentation) {
-                dev.cluvex.zedsecure.core.aether.AetherTransport.HTTP2
-            } else {
-                profile.transport
-            },
-            fragment = profile.fragment || manual.fragmentation,
-            tlsFingerprint = if (manual.utlsMimicry) manual.utlsFingerprint else profile.tlsFingerprint,
-        )
     }
 
     private fun physicalServersOf(profile: VpnProfile): List<ServerConfig> {
