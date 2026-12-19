@@ -4,7 +4,7 @@ on:
     branches:
       - 'اتر-هوشمند'
     paths:
-      - 'shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt.part*'
+      - 'tools/servers_screen.b64'
       - '.github/workflows/assemble-servers-screen.yml'
   workflow_dispatch:
 
@@ -18,20 +18,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: اتر-هوشمند
-      - name: Concatenate parts
+      - name: Decode and write ServersScreen.kt
         run: |
           set -euo pipefail
-          dest="shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt"
-          parts=(shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt.part*)
-          if [ ${#parts[@]} -eq 0 ]; then
-            echo "No parts found"; exit 1
-          fi
-          cat "${parts[@]}" > "$dest"
-          wc -c "$dest"
-          head -5 "$dest"
-          grep -q "AetherSmartSetupSheet" "$dest"
-          grep -q "showAetherSmart" "$dest"
-          rm -f "${parts[@]}"
+          python3 << 'PY'
+          import base64, zlib
+          from pathlib import Path
+          b64 = Path('tools/servers_screen.b64').read_text().strip()
+          data = zlib.decompress(base64.b64decode(b64))
+          dest = Path('shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt')
+          dest.write_bytes(data)
+          text = data.decode('utf-8')
+          assert 'AetherSmartSetupSheet' in text
+          assert 'showAetherSmart' in text
+          assert 'TOO_LARGE' not in text
+          print('wrote', dest, 'bytes', len(data))
+          PY
+          # cleanup helper artifacts
+          rm -f tools/servers_screen.b64
+          rm -f shared/src/commonMain/kotlin/dev/cluvex/zedsecure/ui/servers/ServersScreen.kt.part* || true
       - name: Commit assembled file
         run: |
           set -euo pipefail
