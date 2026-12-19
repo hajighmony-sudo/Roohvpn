@@ -301,21 +301,10 @@ class ZedVpnService : VpnService() {
                 VpnManager.KIND_CROSS_CHAIN -> "Cross-chain"
                 else -> kind
             }
-            val adapterStatus = when (kind) {
-                VpnManager.KIND_XRAY, VpnManager.KIND_SNISPOOF ->
-                    "Xray Fragment/uTLS adapter"
-                VpnManager.KIND_SINGBOX ->
-                    "sing-box TLS adapter (compatible TLS outbounds only)"
-                VpnManager.KIND_AETHER ->
-                    "Aether MASQUE adapter (HTTP/2 only; WireGuard has no TLS adapter)"
-                VpnManager.KIND_CROSS_CHAIN ->
-                    "per-member adapters only"
-                else ->
-                    "session lifecycle only; no engine-specific GHOST adapter"
-            }
+            val adapterReport = GhostCoreAdapterCatalog.forKind(kind)
             LogBus.append(
-                "I/GHOST MOD: $coreLabel • intensity=${ghostModPlanForSession.intensity} • level=${ghostModPlanForSession.level} • $adapterStatus. " +
-                    "Fake Packet/Desync/Decoy and kernel queue features are not active."
+                "I/GHOST MOD: $coreLabel • intensity=${ghostModPlanForSession.intensity} • level=${ghostModPlanForSession.level} • " +
+                    adapterReport.summaryFa() + " • Fake Packet/Desync/Decoy and kernel queue features are not active."
             )
         }
         flasher.onTunnelStarting()
