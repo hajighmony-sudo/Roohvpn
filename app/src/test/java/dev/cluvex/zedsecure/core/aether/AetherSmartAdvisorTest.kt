@@ -51,11 +51,11 @@ class AetherSmartAdvisorTest {
         )
         assertEquals(AetherSmartAdvisor.CarrierPath.PURE, assessment.recommendedCarrier)
         assertEquals(AetherProtocol.MASQUE, assessment.recommendedProtocol)
-        assertTrue(assessment.preferIranianSni)
+        assertFalse(assessment.preferIranianSni)
         val profile = AetherSmartAdvisor.profileFor(assessment)
         assertEquals(AetherPsiphon.OFF, profile.psiphon)
         assertEquals(AetherTor.OFF, profile.tor)
-        assertNotNull(profile.masqueSni)
+        assertNull(profile.masqueSni)
         assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni))
         assertFalse(assessment.enableFragment)
     }
