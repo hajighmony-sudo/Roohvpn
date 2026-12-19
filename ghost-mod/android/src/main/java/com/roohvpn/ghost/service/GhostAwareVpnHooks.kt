@@ -28,19 +28,15 @@ object GhostAwareVpnHooks {
         }, filter)
     }
 
-    /** Apply socket/queue hints when a tunnel FD/session starts (engine-specific). */
+    /**
+     * Return session metadata only. Socket, queue and kernel settings must be applied by a
+     * concrete adapter owned by the selected engine; this generic hook does not apply them.
+     */
     fun onTunnelStarting(context: Context): Map<String, Any> {
         GhostModManager.init(context)
         if (!GhostModManager.isEnabled()) return emptyMap()
         val cfg = GhostModManager.getConfig()
-        val m = cfg.manual
         return mapOf(
-            "zero_copy_level" to m.zeroCopyLevel,
-            "fq_codel_mode" to m.fqCodelMode,
-            "tcp_nodelay" to m.tcpNodelay,
-            "udp_batch_io" to m.udpBatchIo,
-            "max_backlog_ms" to m.maxBacklogMs,
-            "drop_policy" to m.dropPolicy,
             "intensity" to cfg.intensity,
             "level" to cfg.intensityLevel(),
         )
