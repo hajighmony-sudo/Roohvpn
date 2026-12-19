@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cluvex.zedsecure.domain.model.BentoDockLabels
 import dev.cluvex.zedsecure.ui.navigation.TopDestination
+import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import dev.cluvex.zedsecure.ui.onboarding.TourTargets
 import dev.cluvex.zedsecure.ui.onboarding.tourTarget
 import org.jetbrains.compose.resources.painterResource
@@ -64,11 +66,13 @@ fun BentoDock(
     current: TopDestination,
     onSelect: (TopDestination) -> Unit,
     visible: Boolean,
+    onSettingsLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Bento.colors
     val labels = Bento.prefs.dockLabels
     val haptics = LocalHapticFeedback.current
+    ProvideSettingsLongPressTimeout {
     Box(
         modifier
             .fillMaxWidth()
@@ -106,10 +110,12 @@ fun BentoDock(
                             if (!active) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(dest)
                         },
+                        onSettingsLongPress = onSettingsLongPress,
                     )
                 }
             }
         }
+    }
     }
 }
 
@@ -119,6 +125,7 @@ private fun DockItem(
     active: Boolean,
     showLabel: Boolean,
     onClick: () -> Unit,
+    onSettingsLongPress: () -> Unit,
 ) {
     val c = Bento.colors
     val bg by animateColorAsState(if (active) c.lime else c.lime.copy(alpha = 0f), spring(stiffness = Spring.StiffnessMedium), label = "dock-bg")
@@ -135,11 +142,14 @@ private fun DockItem(
                 if (!showLabel) contentDescription = label
                 selected = active
             }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = fg),
-                role = Role.Tab,
-                onClick = onClick,
+            .then(
+                if (destination == TopDestination.Settings) Modifier.combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = ripple(color = fg),
+                    role = Role.Tab, onClick = onClick, onLongClick = onSettingsLongPress,
+                ) else Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = ripple(color = fg),
+                    role = Role.Tab, onClick = onClick,
+                ),
             )
             .padding(horizontal = if (showLabel) 16.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,

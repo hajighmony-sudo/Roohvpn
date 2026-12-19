@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -99,8 +100,10 @@ import dev.cluvex.zedsecure.shared.resources.Res
 import dev.cluvex.zedsecure.shared.resources.action_clear
 import dev.cluvex.zedsecure.shared.resources.action_search
 import dev.cluvex.zedsecure.ui.navigation.TopDestination
+import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.math.abs
 
 @Stable
 class GlassSearchState {
@@ -145,7 +148,9 @@ fun GlassTabBar(
     onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
     tilt: State<Float>? = null,
+    onSettingsLongPress: () -> Unit,
 ) {
+    ProvideSettingsLongPressTimeout {
     val mode = when {
         search.active -> BarMode.Search
         minimized -> BarMode.Mini
@@ -168,26 +173,27 @@ fun GlassTabBar(
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 when (shown) {
                     BarMode.Full -> {
-                        TabPill(tabs, current, onSelect, backdrop, tilt, Modifier.weight(1f))
+                        TabPill(tabs, current, onSelect, backdrop, tilt, Modifier.weight(1f), onSettingsLongPress)
                         Spacer(Modifier.width(10.dp))
                         SearchCircle(backdrop, tilt, onOpenSearch)
                     }
                     BarMode.Mini -> {
-                        CurrentTabCircle(current, backdrop, tilt, onExpand)
+                        CurrentTabCircle(current, backdrop, tilt, onExpand,
+                            onLongClick = if (current == TopDestination.Settings) onSettingsLongPress else null)
                         Spacer(Modifier.weight(1f))
                         SearchCircle(backdrop, tilt, onOpenSearch)
                     }
                     BarMode.Search -> {
-                        CurrentTabCircle(current, backdrop, tilt) {
-                            search.close()
-                            onExpand()
-                        }
+                        CurrentTabCircle(current, backdrop, tilt,
+                            onClick = { search.close(); onExpand() },
+                            onLongClick = if (current == TopDestination.Settings) onSettingsLongPress else null)
                         Spacer(Modifier.width(10.dp))
                         SearchCapsule(search, backdrop, tilt, Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -205,7 +211,10 @@ private fun SearchCircle(backdrop: Backdrop?, tilt: State<Float>?, onClick: () -
 }
 
 @Composable
-private fun CurrentTabCircle(current: TopDestination, backdrop: Backdrop?, tilt: State<Float>?, onClick: () -> Unit) {
+private fun CurrentTabCircle(
+    current: TopDestination, backdrop: Backdrop?, tilt: State<Float>?, onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
     GlassCircleButton(
         icon = glassTabIcon(current),
         label = stringResource(current.labelRes),
@@ -215,6 +224,7 @@ private fun CurrentTabCircle(current: TopDestination, backdrop: Backdrop?, tilt:
         tint = Glass.colors.tint,
         backdrop = backdrop,
         tilt = tilt,
+        onLongClick = onLongClick,
     )
 }
 
@@ -278,12 +288,14 @@ private fun TabPill(
     backdrop: Backdrop?,
     tilt: State<Float>?,
     modifier: Modifier,
+    onSettingsLongPress: () -> Unit,
 ) {
     if (tabs.isEmpty()) return
     val c = Glass.colors
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val exported = rememberLayerBackdrop()
     val select by rememberUpdatedState(onSelect)
     var holding by remember { mutableStateOf(false) }
@@ -343,6 +355,7 @@ private fun TabPill(
                 .pointerInput(tabs, rtl, tabPx, padPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        val downIndex = indexAt(down.position.x)
                         var cancelled = false
                         val up = withTimeoutOrNull(180L) {
                             waitForUpOrCancellation().also { if (it == null) cancelled = true }
@@ -356,19 +369,31 @@ private fun TabPill(
                         holdX = down.position.x
                         holding = true
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        var settingsLongPressFired = false
+                        var settingsLongPressJob: kotlinx.coroutines.Job? = null
+                        if (tabs[downIndex] == TopDestination.Settings) {
+                            settingsLongPressJob = launch {
+                                delay(1_820L)
+                                settingsLongPressFired = true
+                                onSettingsLongPress()
+                            }
+                        }
                         try {
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
                                     change.consume()
-                                    select(tabs[indexAt(change.position.x)])
+                                    if (!settingsLongPressFired) select(tabs[indexAt(change.position.x)])
                                     break
                                 }
                                 holdX = change.position.x
+                                if (abs(change.position.x - down.position.x) > touchSlop ||
+                                    abs(change.position.y - down.position.y) > touchSlop) settingsLongPressJob?.cancel()
                                 change.consume()
                             }
                         } finally {
+                            settingsLongPressJob?.cancel()
                             holding = false
                         }
                     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -248,6 +249,7 @@ fun GlassCircleButton(
     enabled: Boolean = true,
     backdrop: Backdrop? = null,
     tilt: State<Float>? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = Glass.colors
     val source = remember { MutableInteractionSource() }
@@ -257,7 +259,10 @@ fun GlassCircleButton(
             .size(size)
             .glassChrome(c, CircleShape, backdrop, tilt = tilt)
             .semantics { contentDescription = label }
-            .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (onLongClick != null) Modifier.combinedClickable(
+                interactionSource = source, indication = null, enabled = enabled, role = Role.Button,
+                onClick = onClick, onLongClick = onLongClick,
+            ) else Modifier.clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick))
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
         contentAlignment = Alignment.Center,
     ) {

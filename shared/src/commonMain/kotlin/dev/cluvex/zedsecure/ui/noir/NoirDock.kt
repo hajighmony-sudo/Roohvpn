@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +89,7 @@ import dev.cluvex.zedsecure.ui.connection.ConnectionUiState
 import dev.cluvex.zedsecure.ui.glass.glassTabIcon
 import dev.cluvex.zedsecure.ui.home.serverFlagOf
 import dev.cluvex.zedsecure.ui.navigation.TopDestination
+import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import dev.cluvex.zedsecure.ui.onboarding.TourTargets
 import dev.cluvex.zedsecure.ui.onboarding.tourTarget
 import kotlinx.coroutines.coroutineScope
@@ -123,10 +125,12 @@ internal fun NoirDockChrome(
     locatesExit: Boolean,
     onLocate: (String) -> Unit,
     onOpenHome: () -> Unit,
+    onSettingsLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val prefs = Noir.prefs
     val blurred = if (backdrop != null && prefs.blur && isRenderEffectSupported()) backdrop else null
+    ProvideSettingsLongPressTimeout {
     Box(modifier) {
         DockScrim(dockVisible, Modifier.align(Alignment.BottomCenter))
         NoirDockTopEdge(blurred, Modifier.align(Alignment.TopCenter))
@@ -151,8 +155,10 @@ internal fun NoirDockChrome(
             onSelect = onSelect,
             visible = dockVisible,
             backdrop = blurred,
+            onSettingsLongPress = onSettingsLongPress,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+    }
     }
 }
 
@@ -384,6 +390,7 @@ private fun NoirDock(
     onSelect: (TopDestination) -> Unit,
     visible: Boolean,
     backdrop: Backdrop?,
+    onSettingsLongPress: () -> Unit,
     modifier: Modifier,
 ) {
     val look = LocalNoirLook.current
@@ -416,6 +423,7 @@ private fun NoirDock(
                     if (dest != current) haptics.tick()
                     onSelect(dest)
                 },
+                onSettingsLongPress = onSettingsLongPress,
             )
         }
     }
@@ -427,6 +435,7 @@ private fun DockTabs(
     current: TopDestination,
     labels: Boolean,
     onSelect: (TopDestination) -> Unit,
+    onSettingsLongPress: () -> Unit,
 ) {
     val look = LocalNoirLook.current
     val c = look.colors
@@ -487,6 +496,7 @@ private fun DockTabs(
                     selected = dest == current,
                     showLabel = labels,
                     onClick = { onSelect(dest) },
+                    onSettingsLongPress = onSettingsLongPress,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -500,6 +510,7 @@ private fun DockItem(
     selected: Boolean,
     showLabel: Boolean,
     onClick: () -> Unit,
+    onSettingsLongPress: () -> Unit,
     modifier: Modifier,
 ) {
     val look = LocalNoirLook.current
@@ -517,7 +528,10 @@ private fun DockItem(
             .tourTarget(TourTargets.nav(dest.name))
             .noirPress(interaction, 0.88f)
             .clip(NoirShapes.pill)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .then(if (dest == TopDestination.Settings) Modifier.combinedClickable(
+                interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick,
+                onLongClick = onSettingsLongPress,
+            ) else Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick))
             .semantics {
                 if (!showLabel) contentDescription = label
                 this.selected = selected
