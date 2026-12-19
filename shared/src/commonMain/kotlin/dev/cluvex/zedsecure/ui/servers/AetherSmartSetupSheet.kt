@@ -55,11 +55,12 @@ private data class SmartSetupStep(
 )
 
 /**
- * One-tap Aether Smart setup card.
+ * Aether Smart profile wizard.
  *
- * Guided progress pipeline → auto profile based on the device underlay → add to server list.
- * Real network assessment still happens at connect time inside StartPlanner / AetherSmartAdvisor;
- * this sheet owns the guided UX and makes the flow feel automatic and transparent.
+ * This sheet only presents the setup guidance and confirms saving the device-local profile.
+ * Physical-network assessment, route/carrier selection, native startup and tunnel-readiness
+ * checks are performed when the user actually connects, by StartPlanner and the Aether runtime.
+ * Saving a profile must never be reported as a successful connection.
  */
 @Composable
 fun AetherSmartSetupSheet(
@@ -98,8 +99,8 @@ fun AetherSmartSetupSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var setupRun by remember { mutableIntStateOf(0) }
 
-    // Key this effect by an explicit run token, not by phase. Updating phase to Done must not
-    // cancel the coroutine that is responsible for finishing the setup and dismissing the sheet.
+    // This effect only advances the explanatory steps. Saving the profile and navigating
+    // are handled by the Done button, never by a coroutine owned by this sheet.
     val sheetState = rememberBottomSheetState(
         SheetValue.Hidden,
         setOf(SheetValue.Hidden, SheetValue.Expanded),
