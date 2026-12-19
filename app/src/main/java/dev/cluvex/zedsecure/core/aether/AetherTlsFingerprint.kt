@@ -16,6 +16,18 @@ object AetherTlsFingerprint {
             "52580.200109.1.19:11129.9.1:11129.9.4:11129.9.5:11129.9.6:11129.9.7:11129.9.8:" +
             "11129.9.10:11129.9.11:11129.9.12:11129.9.13:11129.9.15"
 
+    /** Presets implemented by this pinned Aether CLI build. */
+    val supportedFingerprints: Set<String> = setOf(
+        "chrome",
+        "chrome-120",
+        "firefox",
+        "semi-python",
+        "go",
+    )
+
+    fun supports(value: String?): Boolean =
+        value?.trim()?.lowercase() in supportedFingerprints
+
     fun arguments(value: String?): List<String> = when (value?.trim()?.lowercase()) {
         null, "", "chrome" -> chrome()
         "chrome-120" -> listOf(
