@@ -32,6 +32,36 @@ class AetherGhostAdapterTest {
     }
 
     @Test
+    fun unsupportedGlobalFingerprintDoesNotReplaceAetherPreset() {
+        val profile = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP3,
+            tlsFingerprint = "firefox",
+        )
+        val ghost = GhostModConfig(
+            enabled = true,
+            manual = GhostModConfig.Manual(
+                fragmentation = false,
+                utlsMimicry = true,
+                utlsFingerprint = "safari",
+            ),
+        )
+
+        val adapted = AetherGhostAdapter.apply(profile, ghost)
+
+        assertEquals("firefox", adapted.tlsFingerprint)
+        assertEquals(AetherTransport.HTTP3, adapted.transport)
+    }
+
+    @Test
+    fun aetherFingerprintSupportListMatchesArgumentBuilder() {
+        assertTrue(AetherTlsFingerprint.supports("chrome"))
+        assertTrue(AetherTlsFingerprint.supports("firefox"))
+        assertFalse(AetherTlsFingerprint.supports("safari"))
+        assertFalse(AetherTlsFingerprint.supports("edge"))
+    }
+
+    @Test
     fun disabledGhostPreservesAetherProfile() {
         val profile = AetherProfile(
             protocol = AetherProtocol.MASQUE,
