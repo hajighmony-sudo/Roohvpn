@@ -115,6 +115,11 @@ fun MainScaffold(
         platform.droppedFiles.collect { if (it.isNotEmpty()) current = TopDestination.Servers }
     }
     val glassSearch = androidx.compose.runtime.remember { dev.cluvex.zedsecure.ui.glass.GlassSearchState() }
+    val openAdvancedSettings = {
+        pendingSettingsPage = dev.cluvex.zedsecure.ui.settings.SettingsPage.AdvancedHub
+        glassSearch.close()
+        current = TopDestination.Settings
+    }
     val glassShrink = settings.glass.shrinkTabBar
     val glassScroll = androidx.compose.runtime.remember(glassShrink) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -269,6 +274,7 @@ fun MainScaffold(
                     tabs = tabs,
                     current = current,
                     onSelect = { current = it },
+                    onSettingsLongPress = openAdvancedSettings,
                 )
             }
         },
@@ -586,6 +592,7 @@ fun MainScaffold(
             onSelect = { current = it },
             visible = dockShown || !autoHide,
             modifier = Modifier.align(Alignment.BottomCenter),
+            onSettingsLongPress = openAdvancedSettings,
         )
     }
 
@@ -608,6 +615,7 @@ fun MainScaffold(
             },
             modifier = Modifier.align(Alignment.BottomCenter),
             tilt = dev.cluvex.zedsecure.ui.glass.rememberGlassTilt(settings.glass.motionHighlights),
+            onSettingsLongPress = openAdvancedSettings,
         )
     }
 
@@ -637,6 +645,7 @@ fun MainScaffold(
             locatesExit = activeProfile?.isDnsTunnel != true,
             onLocate = { key -> homeVm.refresh(settleDelayMs = 300, exitKey = key) },
             onOpenHome = { current = TopDestination.Home },
+            onSettingsLongPress = openAdvancedSettings,
             modifier = Modifier.fillMaxSize(),
         )
     }

@@ -92,7 +92,7 @@ import dev.cluvex.zedsecure.ui.platform.appVerticalScroll
 enum class SettingsPage {
     Root, Ui, Vpn, Core, Aether, Routing, PerApp, Mux, Fragment, Observatory, Advanced, Mode, Assets, SingBox,
     DnsProtocols, Tor, TorBridges, Ssh, SpeedTest, Map, Privacy, Monitor, Ai, AiChat, NavBar, DnsScanner, About,
-    NoirStyle,
+    NoirStyle, AdvancedHub, GhostMod, Icons,
 }
 
 @Composable
@@ -129,6 +129,7 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableStateOf(SettingsPage.Root) }
 
     var noirFrom by rememberSaveable { mutableStateOf(SettingsPage.Root) }
+    var iconsFrom by rememberSaveable { mutableStateOf(SettingsPage.Ui) }
 
     var deepLinked by rememberSaveable { mutableStateOf(false) }
 
@@ -151,6 +152,9 @@ fun SettingsScreen(
             page == SettingsPage.TorBridges -> page = SettingsPage.Tor
             page == SettingsPage.NavBar -> page = SettingsPage.Ui
             page == SettingsPage.NoirStyle -> page = noirFrom
+            page == SettingsPage.GhostMod -> page = SettingsPage.AdvancedHub
+            page == SettingsPage.Icons -> page = iconsFrom
+            page == SettingsPage.AdvancedHub -> page = SettingsPage.Root
             else -> {
                 deepLinked = false
                 page = SettingsPage.Root
@@ -255,8 +259,15 @@ fun SettingsScreen(
             }
             SettingsPage.Ui -> UiPage(settings, contentPadding, modifier, onUpdate, onLanguage) {
                 if (it == SettingsPage.NoirStyle) noirFrom = SettingsPage.Ui
+                if (it == SettingsPage.Icons) iconsFrom = SettingsPage.Ui
                 page = it
             }
+            SettingsPage.AdvancedHub -> AdvancedSettingsHubPage(contentPadding, modifier) { destination ->
+                if (destination == SettingsPage.Icons) iconsFrom = SettingsPage.AdvancedHub
+                page = destination
+            }
+            SettingsPage.GhostMod -> GhostModEntryPage(contentPadding, modifier)
+            SettingsPage.Icons -> AppIconsPage(contentPadding, modifier)
             SettingsPage.NavBar -> NavBarSettingsPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.NoirStyle -> dev.cluvex.zedsecure.ui.noir.NoirCustomizePage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.Vpn -> VpnPage(settings, contentPadding, modifier, onUpdate, mtuHint)
@@ -1500,6 +1511,13 @@ private fun UiPage(
                     body = stringResource(Res.string.design_settings_note),
                 )
             }
+        }
+        SettingsGroup {
+            SettingsMenuRow(
+                title = stringResource(Res.string.app_icons_title),
+                subtitle = stringResource(Res.string.app_icons_subtitle),
+                art = SettingsArts.Appearance,
+            ) { onOpen(SettingsPage.Icons) }
         }
         if (glassDesign) {
             dev.cluvex.zedsecure.ui.glass.GlassFooter(stringResource(Res.string.design_settings_note))

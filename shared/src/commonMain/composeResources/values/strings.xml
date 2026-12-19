@@ -1,4 +1,31 @@
 <resources>
+
+    <string name="advanced_hub_title">Advanced settings</string>
+    <string name="advanced_hub_subtitle">Quick access to specialist ROOHVPN settings.</string>
+    <string name="advanced_hub_ghost_title">GHOST MOD</string>
+    <string name="advanced_hub_ghost_subtitle">Open the GHOST MOD entry point.</string>
+    <string name="advanced_hub_legacy_title">Advanced options</string>
+    <string name="advanced_hub_legacy_subtitle">Existing advanced preferences.</string>
+    <string name="advanced_hub_icons_title">App icons</string>
+    <string name="advanced_hub_icons_subtitle">Browse the icon collection.</string>
+    <string name="advanced_hub_aether_title">Aether runtime</string>
+    <string name="advanced_hub_aether_subtitle">Aether runtime information.</string>
+    <string name="app_icons_title">App icons</string>
+    <string name="app_icons_subtitle">Browse ROOHVPN app icon designs.</string>
+    <string name="app_icons_page_title">App icons</string>
+    <string name="app_icons_page_subtitle">The original icon artwork included with ROOHVPN.</string>
+    <string name="ghost_mod_not_ready_title">GHOST MOD source is separate</string>
+    <string name="ghost_mod_not_ready_body">This branch contains the GHOST MOD source scaffold in its own directory, but its engine and controls are not yet connected to the main app screen. The existing GHOST MOD implementation files have been left unchanged.</string>
+    <string name="icon_neon_iran_fa">سپر سه‌رنگ</string>
+    <string name="icon_neon_iran_en">Neon Iran</string>
+    <string name="icon_rainbow_neon_fa">طیف نئون</string>
+    <string name="icon_rainbow_neon_en">Rainbow Neon</string>
+    <string name="icon_fluffy_orange_fa">مخملی نارنجی</string>
+    <string name="icon_fluffy_orange_en">Fluffy Orange</string>
+    <string name="icon_ghost_blue_fa">روح آبی</string>
+    <string name="icon_ghost_blue_en">Ghost Blue</string>
+    <string name="icon_crimson_hood_fa">سایه سرخ</string>
+    <string name="icon_crimson_hood_en">Crimson Hood</string>
     <string name="app_name">RØØH VPN</string>
 
     <string name="nav_home">Home</string>

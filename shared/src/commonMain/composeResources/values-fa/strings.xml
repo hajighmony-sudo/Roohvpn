@@ -1,5 +1,32 @@
 <resources>
 
+    <string name="advanced_hub_title">تنظیمات پیشرفته</string>
+    <string name="advanced_hub_subtitle">دسترسی سریع به بخش‌های تخصصی ROOHVPN.</string>
+    <string name="advanced_hub_ghost_title">GHOST MOD</string>
+    <string name="advanced_hub_ghost_subtitle">ورود به بخش GHOST MOD.</string>
+    <string name="advanced_hub_legacy_title">گزینه‌های پیشرفته</string>
+    <string name="advanced_hub_legacy_subtitle">تنظیمات پیشرفتهٔ موجود برنامه.</string>
+    <string name="advanced_hub_icons_title">آیکون‌ها</string>
+    <string name="advanced_hub_icons_subtitle">مشاهدهٔ مجموعه آیکون‌ها.</string>
+    <string name="advanced_hub_aether_title">هسته اتر</string>
+    <string name="advanced_hub_aether_subtitle">اطلاعات هسته اتر.</string>
+    <string name="app_icons_title">آیکون‌ها</string>
+    <string name="app_icons_subtitle">مشاهده و بررسی آیکون‌های ROOHVPN.</string>
+    <string name="app_icons_page_title">مجموعه آیکون‌ها</string>
+    <string name="app_icons_page_subtitle">تصاویر اصلی آیکون‌های قرارگرفته در پروژه.</string>
+    <string name="ghost_mod_not_ready_title">کد GHOST MOD جدا نگهداری شده است</string>
+    <string name="ghost_mod_not_ready_body">در این شاخه، اسکلت منبع GHOST MOD در پوشهٔ مستقل خودش وجود دارد؛ اما موتور و کنترل‌های آن هنوز به صفحهٔ اصلی برنامه متصل نشده‌اند. فایل‌های پیاده‌سازی فعلی GHOST MOD بدون تغییر باقی مانده‌اند.</string>
+    <string name="icon_neon_iran_fa">سپر سه‌رنگ</string>
+    <string name="icon_neon_iran_en">Neon Iran</string>
+    <string name="icon_rainbow_neon_fa">طیف نئون</string>
+    <string name="icon_rainbow_neon_en">Rainbow Neon</string>
+    <string name="icon_fluffy_orange_fa">مخملی نارنجی</string>
+    <string name="icon_fluffy_orange_en">Fluffy Orange</string>
+    <string name="icon_ghost_blue_fa">روح آبی</string>
+    <string name="icon_ghost_blue_en">Ghost Blue</string>
+    <string name="icon_crimson_hood_fa">سایه سرخ</string>
+    <string name="icon_crimson_hood_en">Crimson Hood</string>
+
     <string name="nav_home">خانه</string>
     <string name="nav_servers">سرورها</string>
 
