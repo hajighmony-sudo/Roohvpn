@@ -54,6 +54,25 @@ class GhostCoreAdaptersTest {
     }
 
     @Test
+    fun xrayAdapterPreservesFingerprintWhenGhostUTlsIsNotRequested() {
+        val original = XrayJsonBuilder.BuildOptions(
+            fragmentEnabled = false,
+            ghostFingerprint = "firefox",
+        )
+        val ghost = GhostModConfig(
+            enabled = true,
+            manual = GhostModConfig.Manual(
+                fragmentation = false,
+                utlsMimicry = false,
+            ),
+        )
+
+        val adapted = XrayGhostAdapter.apply(original, ghost)
+
+        assertEquals(original, adapted)
+    }
+
+    @Test
     fun singBoxAdapterPreservesUserTuningWhenGhostIsDisabled() {
         val base = SingBoxTuning(
             tlsFragment = false,
