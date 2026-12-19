@@ -67,7 +67,9 @@ class StartPlanner(context: Context) {
         if ((profile.isAether || profile.isAetherSmart) && !AetherCoreManager.isSupported(appContext)) {
             return Plan.Failure("Aether is not packaged for this Android ABI (${AetherCoreManager.deviceAbi(appContext)}). Supported ABIs: ${AetherCoreManager.SUPPORTED_ANDROID_ABIS.sorted().joinToString()}.")
         }
-        profile.ikev2Settings()?.let { return Plan.Ikev2(profile.name, it) }
+        profile.ikev2Settings()?.let {
+            return Plan.Ikev2(profile.name, SystemIkev2GhostAdapter.apply(it))
+        }
         // Load and evaluate GHOST before any engine-specific configuration is assembled.
         GhostModManager.prepareForConnect(appContext)
         // Assess the physical network once per start, before creating the Smart profile.
@@ -204,7 +206,10 @@ class StartPlanner(context: Context) {
                 })
             }.toString()
         }
-        if (profile.isTor) return "tor"
+        if (profile.isTor) {
+            val adapted = TorGhostAdapter.apply(profile)
+            if (adapted.isTor) return "tor"
+        }
         (profile.source as? ProfileSource.Aether)?.let { source ->
             val parsed = AetherLinkParser.parse(source.link) ?: return source.link
             val adapted = dev.cluvex.zedsecure.core.aether.AetherGhostAdapter.apply(
@@ -214,26 +219,11 @@ class StartPlanner(context: Context) {
             return AetherLinkParser.toShareLink(adapted)
         }
         (profile.source as? dev.cluvex.zedsecure.domain.config.ProfileSource.SingBoxConfig)?.let { src ->
-
             val s = settingsRepository.settings.value
-            val ghost = GhostModManager.getConfig()
-            val baseTuning = s.singBoxTuning()
-            val effectiveTuning = if (ghost.enabled) {
-                baseTuning.copy(
-                    tlsFragment = baseTuning.tlsFragment || ghost.manual.fragmentation,
-                    tlsRecordFragment = baseTuning.tlsRecordFragment || ghost.manual.fragmentation,
-                    utlsFingerprint = if (ghost.manual.utlsMimicry) {
-                        ghost.manual.utlsFingerprint
-                    } else {
-                        baseTuning.utlsFingerprint
-                    },
-                    // An explicit GHOST request must win over conflicting false/custom TLS values
-                    // in an imported profile. Other user tunings keep the import-preserving default.
-                    overrideTlsOptions = ghost.manual.fragmentation || ghost.manual.utlsMimicry,
-                )
-            } else {
-                baseTuning
-            }
+            val effectiveTuning = SingBoxGhostAdapter.apply(
+                s.singBoxTuning(),
+                GhostModManager.getConfig(),
+            )
             val tunedJson = dev.cluvex.zedsecure.domain.config.SingBoxTuning.apply(src.json, effectiveTuning)
             return dev.cluvex.zedsecure.domain.config.SingBoxConfigs.prepareForDevice(
                 tunedJson,
@@ -243,37 +233,42 @@ class StartPlanner(context: Context) {
             ).json
         }
         profile.sshSettings()?.let {
+            val adapted = SshGhostAdapter.apply(it)
             return kotlinx.serialization.json.Json.encodeToString(
-                dev.cluvex.zedsecure.domain.config.SshProfile.serializer(), it,
+                dev.cluvex.zedsecure.domain.config.SshProfile.serializer(), adapted,
             )
         }
         profile.psiphonSettings()?.let { psiphon ->
+            val adapted = PsiphonGhostAdapter.apply(psiphon)
             val dataDir = java.io.File(appContext.filesDir, "psiphon").apply { mkdirs() }
             return dev.cluvex.zedsecure.domain.config.PsiphonConfigBuilder.build(
-                profile = psiphon,
+                profile = adapted,
                 dataDirPath = dataDir.absolutePath,
                 socksPort = freePort(LocalPorts.PSIPHON_SOCKS),
                 httpPort = freePort(LocalPorts.PSIPHON_HTTP),
             )
         }
         profile.masterDnsSettings()?.let {
+            val adapted = MasterDnsGhostAdapter.apply(it)
             return kotlinx.serialization.json.Json.encodeToString(
-                dev.cluvex.zedsecure.domain.config.MasterDnsProfile.serializer(), it,
+                dev.cluvex.zedsecure.domain.config.MasterDnsProfile.serializer(), adapted,
             )
         }
         profile.openConnectSettings()?.let {
+            val adapted = OpenConnectGhostAdapter.apply(it)
             return kotlinx.serialization.json.Json.encodeToString(
-                dev.cluvex.zedsecure.domain.config.OpenConnectProfile.serializer(), it,
+                dev.cluvex.zedsecure.domain.config.OpenConnectProfile.serializer(), adapted,
             )
         }
         profile.ikev2Settings()?.let {
+            val adapted = SystemIkev2GhostAdapter.apply(it)
             return kotlinx.serialization.json.Json.encodeToString(
-                dev.cluvex.zedsecure.domain.config.Ikev2Profile.serializer(), it,
+                dev.cluvex.zedsecure.domain.config.Ikev2Profile.serializer(), adapted,
             )
         }
         profile.dnsTunnelSettings()?.let { dnsTunnel ->
             val s = settingsRepository.settings.value
-            var effective = dnsTunnel
+            var effective = DnsTunnelGhostAdapter.apply(dnsTunnel)
 
             if (s.dnsGlobalResolverEnabled && s.dnsGlobalResolvers.isNotBlank()) {
                 effective = effective.copy(resolvers = s.dnsGlobalResolvers)
@@ -328,12 +323,14 @@ class StartPlanner(context: Context) {
                 dev.cluvex.zedsecure.data.config.CrossChainUnsupportedException.DIALER, inner.name,
             )
         }
+        val (innerConfig, outerConfig) = CrossChainGhostAdapter.applyMembers(inner, outer) { member, isCarrier ->
+            engineConfigOf(member, carrier = isCarrier)
+        }
         return org.json.JSONObject().apply {
             put("innerKind", engineKindOf(inner))
-            put("inner", engineConfigOf(inner))
+            put("inner", innerConfig)
             put("outerKind", engineKindOf(outer))
-
-            put("outer", engineConfigOf(outer, carrier = true))
+            put("outer", outerConfig)
         }.toString()
     }
 
@@ -367,15 +364,7 @@ class StartPlanner(context: Context) {
             resolvedServerHosts = hosts,
             networkType = NetworkKind.current(appContext),
         ).let { options ->
-            val ghost = GhostModManager.getConfig()
-            val ghostApplied = if (ghost.enabled) {
-                options.copy(
-                    fragmentEnabled = options.fragmentEnabled || ghost.manual.fragmentation,
-                    ghostFingerprint = ghost.manual.utlsFingerprint.takeIf { ghost.manual.utlsMimicry },
-                )
-            } else {
-                options
-            }
+            val ghostApplied = XrayGhostAdapter.apply(options, GhostModManager.getConfig())
             val guarded = ghostApplied.copy(
                 ghostZxContentGuardRules = if (ghostZxEnabled && ghostZxContentGuardEnabled && !carrier) {
                     GhostZxContentGuard.rules
