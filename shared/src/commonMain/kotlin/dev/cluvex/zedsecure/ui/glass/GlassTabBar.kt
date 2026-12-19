@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -103,10 +103,6 @@ import dev.cluvex.zedsecure.ui.navigation.TopDestination
 import dev.cluvex.zedsecure.ui.navigation.ProvideSettingsLongPressTimeout
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import kotlin.math.abs
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Stable
 class GlassSearchState {
@@ -298,7 +294,6 @@ private fun TabPill(
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
-    val touchSlop = LocalViewConfiguration.current.touchSlop
     val exported = rememberLayerBackdrop()
     val select by rememberUpdatedState(onSelect)
     var holding by remember { mutableStateOf(false) }
@@ -357,31 +352,44 @@ private fun TabPill(
                 )
                 .pointerInput(tabs, rtl, tabPx, padPx) {
                     awaitEachGesture {
-                        coroutineScope {
                         val down = awaitFirstDown()
                         val downIndex = indexAt(down.position.x)
-                        var cancelled = false
-                        val up = withTimeoutOrNull(180L) {
-                            waitForUpOrCancellation().also { if (it == null) cancelled = true }
+                        var settingsLongPressFired = false
+
+                        if (tabs[downIndex] == TopDestination.Settings) {
+                            // Use Compose's gesture-scope long-press detector. It owns its timeout
+                            // inside AwaitPointerEventScope, so no child Job can outlive pointerInput.
+                            val longPress = awaitLongPressOrCancellation(down.id)
+                            if (longPress != null) {
+                                longPress.consume()
+                                settingsLongPressFired = true
+                                onSettingsLongPress()
+                            } else {
+                                val ended = currentEvent.changes.firstOrNull { it.id == down.id }
+                                if (ended != null && !ended.pressed) {
+                                    ended.consume()
+                                    select(tabs[indexAt(ended.position.x)])
+                                    return@awaitEachGesture
+                                }
+                                // A drag cancelled the long-press detector. Continue below so the
+                                // existing tab-swipe interaction remains available.
+                            }
+                        } else {
+                            var cancelled = false
+                            val up = withTimeoutOrNull(180L) {
+                                waitForUpOrCancellation().also { if (it == null) cancelled = true }
+                            }
+                            if (cancelled) return@awaitEachGesture
+                            if (up != null) {
+                                up.consume()
+                                select(tabs[indexAt(up.position.x)])
+                                return@awaitEachGesture
+                            }
                         }
-                        if (cancelled) return@coroutineScope
-                        if (up != null) {
-                            up.consume()
-                            select(tabs[indexAt(up.position.x)])
-                            return@awaitEachGesture
-                        }
+
                         holdX = down.position.x
                         holding = true
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        var settingsLongPressFired = false
-                        var settingsLongPressJob: kotlinx.coroutines.Job? = null
-                        if (tabs[downIndex] == TopDestination.Settings) {
-                            settingsLongPressJob = launch {
-                                delay(2_000L)
-                                settingsLongPressFired = true
-                                onSettingsLongPress()
-                            }
-                        }
                         try {
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -392,14 +400,10 @@ private fun TabPill(
                                     break
                                 }
                                 holdX = change.position.x
-                                if (abs(change.position.x - down.position.x) > touchSlop ||
-                                    abs(change.position.y - down.position.y) > touchSlop) settingsLongPressJob?.cancel()
                                 change.consume()
                             }
                         } finally {
-                            settingsLongPressJob?.cancel()
                             holding = false
-                        }
                         }
                     }
                 },
