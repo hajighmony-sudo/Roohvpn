@@ -1908,10 +1908,8 @@ fun ServersScreen(
     if (showAetherSmart) {
         AetherSmartSetupSheet(
             onDismiss = { showAetherSmart = false },
-            onComplete = {
-                repository.addAetherSmart()
-                onServerActivated()
-            },
+            onSave = { repository.addAetherSmart() },
+            onComplete = onServerActivated,
         )
     }
 
