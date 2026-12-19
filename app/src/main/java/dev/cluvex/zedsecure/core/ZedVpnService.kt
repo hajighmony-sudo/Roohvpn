@@ -1049,6 +1049,11 @@ class ZedVpnService : VpnService() {
                 !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             ) return@launch
             val assessment = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.assess(caps)
+            val measuredQuality = dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.measure(
+                this@ZedVpnService,
+                network,
+            )
+            LogBus.append("I/Aether Smart network: " + measuredQuality.summaryFa())
             if (!assessment.hasInternet || assessment.captivePortal) {
                 VpnManager.updateAetherRuntime(
                     "waiting",
@@ -1065,9 +1070,14 @@ class ZedVpnService : VpnService() {
                 assessment = assessment,
                 listenPort = current.listenPort,
             )
+            val qualityTuned = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.applyMeasuredQuality(
+                profile = recommended,
+                assessment = assessment,
+                quality = measuredQuality,
+            )
             val next = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.stabilizeForCurrentProfile(
                 current = current,
-                proposed = recommended,
+                proposed = qualityTuned,
                 assessment = assessment,
             )
             if (!dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.requiresReconfigure(current, next)) {
@@ -1075,7 +1085,8 @@ class ZedVpnService : VpnService() {
                 VpnManager.updateAetherRuntime(
                     if (connected) "running" else "connecting",
                     listenPort = current.listenPort,
-                    detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(current, assessment),
+                    detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(current, assessment) +
+                        " • " + measuredQuality.summaryFa(),
                 )
                 return@launch
             }
@@ -1090,7 +1101,8 @@ class ZedVpnService : VpnService() {
             VpnManager.updateAetherRuntime(
                 "reconnecting",
                 listenPort = next.listenPort,
-                detail = "Aether Smart adapting to the new physical network: " + next.remark,
+                detail = "Aether Smart adapting to the measured network: " + next.remark +
+                    " • " + measuredQuality.summaryFa(),
             )
             if (!controller.reconfigure(next)) {
                 val reason = "Aether Smart could not start the newly selected internal route"
