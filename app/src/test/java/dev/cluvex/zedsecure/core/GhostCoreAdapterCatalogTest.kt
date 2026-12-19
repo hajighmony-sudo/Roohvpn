@@ -244,7 +244,7 @@ class GhostCoreAdapterCatalogTest {
         listOf("openconnect", "psiphon", "tor", "ssh", "dns-tunnel", "masterdns").forEach { kind ->
             val report = GhostCoreAdapterCatalog.forKind(kind)
             assertTrue(report.lifecycleManaged)
-            assertTrue(report.features.all { it.state == GhostCoreAdapterCatalog.State.NOT_SUPPORTED })
+            assertTrue(report.features.all { it.state == GhostCoreAdapterCatalog.State.LIFECYCLE_ONLY })
         }
     }
 
