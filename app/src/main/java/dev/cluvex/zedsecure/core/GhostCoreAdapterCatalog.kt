@@ -118,6 +118,28 @@ object GhostCoreAdapterCatalog {
         ),
     )
 
+    /**
+     * Refines the generic Aether catalog using the actual selected protocol and fingerprint.
+     * Pure WireGuard is not reported as supporting TLS features.
+     */
+    fun forAetherProfile(profile: dev.cluvex.zedsecure.core.aether.AetherProfile): Report {
+        val supported = linkedMapOf<Feature, String>()
+        if (profile.protocol.overMasque) {
+            supported[Feature.TLS_FRAGMENTATION] =
+                "این پروفایل MASQUE است؛ Fragmentation فقط روی HTTP/2 قابل اعمال است."
+            if (dev.cluvex.zedsecure.core.aether.AetherTlsFingerprint.supports(profile.tlsFingerprint)) {
+                supported[Feature.TLS_FINGERPRINT] =
+                    "Fingerprint فعلی با presetهای این نسخه از Aether CLI سازگار است."
+            }
+        }
+        val routeName = if (profile.protocol.overMasque) "Aether / MASQUE" else "Aether / WireGuard"
+        return report(
+            coreNameFa = routeName,
+            adapterId = if (profile.protocol.overMasque) "aether-masque" else "aether-wireguard-no-tls-adapter",
+            supported = supported,
+        )
+    }
+
     private val lifecycleOnlyCores = mapOf(
         "openconnect" to ("OpenConnect" to "openconnect-lifecycle"),
         "psiphon" to ("Psiphon" to "psiphon-lifecycle"),
