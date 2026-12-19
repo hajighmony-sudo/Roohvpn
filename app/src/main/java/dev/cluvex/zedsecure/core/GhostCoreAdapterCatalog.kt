@@ -53,7 +53,7 @@ object GhostCoreAdapterCatalog {
             append(coreNameFa).append(" / ").append(adapterId).append(" • ")
             append(
                 features.joinToString("؛ ") { status ->
-                    featureLabel(status.feature) + ": " + stateLabel(status.state)
+                    featureLabel(status.feature) + ": " + stateLabel(status.state) + " — " + status.detailFa
                 },
             )
         }
