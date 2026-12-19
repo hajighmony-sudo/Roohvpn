@@ -856,6 +856,56 @@ class AetherSmartAdvisorTest {
         assertEquals(current, tuned)
     }
 
+    @Test
+    fun recoveryPrioritizesLastVerifiedProfileAndDeduplicatesStrategies() {
+        val failed = AetherProfile(
+            protocol = AetherProtocol.WG,
+            transport = AetherTransport.HTTP3,
+            remark = "failed",
+        )
+        val lastVerified = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP2,
+            remark = "last-known-good",
+            masqueSni = "one.example",
+        )
+        val duplicateOfLastGood = lastVerified.copy(remark = "same-strategy")
+        val alternative = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP3,
+            remark = "alternative",
+            masqueSni = "two.example",
+        )
+
+        val ordered = AetherSmartAdvisor.recoveryCandidates(
+            lastVerified = lastVerified,
+            failed = failed,
+            fallbacks = listOf(duplicateOfLastGood, failed, alternative),
+        )
+
+        assertEquals(listOf(lastVerified, alternative), ordered)
+    }
+
+    @Test
+    fun recoveryDoesNotRetryLastVerifiedWhenItIsTheFailedRoute() {
+        val failed = AetherProfile(
+            protocol = AetherProtocol.MASQUE,
+            transport = AetherTransport.HTTP2,
+        )
+        val alternative = AetherProfile(
+            protocol = AetherProtocol.WG,
+            transport = AetherTransport.HTTP3,
+        )
+
+        val ordered = AetherSmartAdvisor.recoveryCandidates(
+            lastVerified = failed,
+            failed = failed,
+            fallbacks = listOf(alternative),
+        )
+
+        assertEquals(listOf(alternative), ordered)
+    }
+
     private fun qualitySnapshot(
         tcpMs: Long?,
         jitterMs: Long?,
