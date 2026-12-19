@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import dev.cluvex.zedsecure.domain.model.AppSettings
 import dev.cluvex.zedsecure.shared.resources.Res
 import dev.cluvex.zedsecure.shared.resources.*
 import dev.cluvex.zedsecure.ui.platform.appVerticalScroll
@@ -77,17 +78,65 @@ private fun HubTile(
 
 @Composable
 internal fun GhostModEntryPage(
-    contentPadding: androidx.compose.foundation.layout.PaddingValues, modifier: Modifier = Modifier,
+    settings: AppSettings,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues,
+    modifier: Modifier = Modifier,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().appVerticalScroll(rememberScrollState(), contentPadding).padding(contentPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier.fillMaxWidth().appVerticalScroll(rememberScrollState(), contentPadding).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         SettingsHero("GHOST MOD", reduceMotion = false)
-        SettingsGroup {
-            SettingsInfoRow(stringResource(Res.string.ghost_mod_not_ready_title),
-                stringResource(Res.string.ghost_mod_not_ready_body))
+        SettingsGroup("GHOST ZX • تشخیص و تطبیق") {
+            SettingsSwitchRow(
+                title = "فعال‌سازی پایش هوشمند",
+                summary = "پس از برقراری تونل، وضعیت دسترسی و نشانه‌های احتمالی اختلال را به‌صورت دوره‌ای بررسی می‌کند.",
+                checked = settings.ghostZxEnabled,
+                onCheckedChange = { enabled ->
+                    onUpdate { current ->
+                        current.copy(
+                            ghostZxEnabled = enabled,
+                            ghostZxContentGuardEnabled = if (enabled) current.ghostZxContentGuardEnabled else false,
+                        )
+                    }
+                },
+            )
+            SettingsListRow(
+                title = "پروفایل شبکه",
+                options = listOf(
+                    "auto" to "خودکار",
+                    "iran_mobile" to "ایران • موبایل",
+                    "iran_home" to "ایران • خانگی",
+                    "russia" to "روسیه",
+                    "china" to "چین",
+                    "custom" to "سفارشی",
+                ),
+                selected = settings.ghostZxProfileId,
+                enabled = settings.ghostZxEnabled,
+                onSelected = { value -> onUpdate { it.copy(ghostZxProfileId = value) } },
+            )
         }
-        Text("Source directory: ghost-mod/", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        SettingsGroup("محافظت اختیاری") {
+            SettingsSwitchRow(
+                title = "محافظت محتوایی",
+                summary = "قواعد مسدودسازی دامنه را پیش از قوانین مسیریابی کاربر اعمال می‌کند.",
+                checked = settings.ghostZxContentGuardEnabled,
+                enabled = settings.ghostZxEnabled,
+                onCheckedChange = { value -> onUpdate { it.copy(ghostZxContentGuardEnabled = value) } },
+            )
+        }
+        SettingsGroup {
+            SettingsInfoRow(
+                "دقت تشخیص",
+                "سنجش DPI بر پایهٔ چند درخواست HTTPS و DNS یک تخمین است، نه اثبات قطعی. مسدودبودن سایت‌های آزمایشی هم می‌تواند نتیجه را بدبینانه کند.",
+            )
+            SettingsInfoRow(
+                "مرزهای اجرایی",
+                "قواعد محافظت محتوایی در مسیرهای Xray و زنجیره‌های مبتنی بر Xray اعمال می‌شوند. پروفایل‌های fake-packet و desync در این بسته فقط راهنما هستند؛ این ZIP تزریق بسته یا تولید ترافیک جعلی پیاده‌سازی نمی‌کند.",
+            )
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 

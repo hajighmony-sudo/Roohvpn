@@ -266,7 +266,7 @@ fun SettingsScreen(
                 if (destination == SettingsPage.Icons) iconsFrom = SettingsPage.AdvancedHub
                 page = destination
             }
-            SettingsPage.GhostMod -> GhostModEntryPage(contentPadding, modifier)
+            SettingsPage.GhostMod -> GhostModEntryPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.Icons -> AppIconsPage(contentPadding, modifier)
             SettingsPage.NavBar -> NavBarSettingsPage(settings, contentPadding, modifier, onUpdate)
             SettingsPage.NoirStyle -> dev.cluvex.zedsecure.ui.noir.NoirCustomizePage(settings, contentPadding, modifier, onUpdate)

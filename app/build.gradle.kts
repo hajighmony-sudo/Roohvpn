@@ -75,6 +75,11 @@ android {
         buildConfig = true
     }
 
+    // Compile the optional GHOST ZX extension as part of the Android app.
+    sourceSets.getByName("main").java.srcDir(
+        rootProject.file("ghost-mod/android/src/main/java/com/roohvpn/ghost/zx"),
+    )
+
     sourceSets.getByName("main").assets.directories.add(
         rootProject.file("shared/build/composeResForAndroid").path,
     )

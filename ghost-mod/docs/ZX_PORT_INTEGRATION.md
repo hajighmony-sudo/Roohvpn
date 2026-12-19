@@ -1,39 +1,29 @@
-# ZX and Flasher integration boundaries
+# پورت ZX به GHOST MOD و ROOHVPN
 
-## GHOST ZX
+## اتصال ماژول
+- کدهای `ghost-mod/android/.../ghost/zx/` از طریق source set اندروید در ماژول `:app` کامپایل می‌شوند.
+- `GhostZxStatusManager` پس از برقراری واقعی تونل، در صورت روشن بودن گزینهٔ «پایش هوشمند» اجرا می‌شود و هنگام توقف سرویس خاموش می‌شود.
+- پروفایل انتخاب‌شده از `AppSettings.ghostZxProfileId` خوانده می‌شود؛ پیش‌فرض `auto` است.
+- تشخیص DPI یک heuristic بر پایهٔ پروب‌های HTTPS است، نه اثبات قطعی مسدودسازی.
 
-The ZX extension remains inside `ghost-mod/android/src/main/java/com/roohvpn/ghost/zx/`.
-It is an optional GHOST MOD enhancement and must not replace the existing GhostModManager,
-GhostConnectInterceptor, VPN service, settings schema, or engine configuration.
+## محافظت محتوایی
+- فقط با روشن‌کردن جداگانهٔ «محافظت محتوایی» فعال می‌شود.
+- قواعد در ابتدای قوانین مسیریابی Xray و زنجیره‌های Xray قرار می‌گیرند تا قوانین سفارشی بعدی آن‌ها را دور نزنند.
+- در ترافیک زیرساختی موتورهای carrier/engine-front اعمال نمی‌شود و به موتورهای غیر Xray تعمیم داده نشده است.
 
-## Flasher is a separate Android feature
+## Flasher
+- کنترل‌ها در `Settings > Advanced > Flasher` و مقادیر در `AppSettings.flasher*` هستند.
+- پیاده‌سازی سازگار با اپ در `app/src/main/java/dev/cluvex/zedsecure/flasher/FlasherController.kt` نگه داشته شده است؛ نسخهٔ خام ZIP جایگزین آن نمی‌شود.
+- شروع نشست، اولین delta واقعی RX/TX و قطع دستی از `ZedVpnService` به کنترلر وصل شده‌اند. خطاها و قطع ناخواسته چشمک ایجاد نمی‌کنند.
+- اجرای pattern در مسیر پس‌زمینه انجام می‌شود.
 
-Flasher is **not part of GHOST MOD**. Its Android implementation lives in:
+## Aether
+- ترافیک کاربر همچنان از Android TUN به HEV/ZepTun و سپس SOCKS خود Aether عبور می‌کند.
+- پایش سرویس اکنون `KIND_AETHER` را به‌عنوان موتور مستقل می‌شناسد.
+- delta ترافیک Aether از شمارندهٔ UID خوانده می‌شود؛ این شمارنده ترافیک processهای child متعلق به اپ را نیز می‌بیند.
 
-`app/src/main/java/dev/cluvex/zedsecure/flasher/FlasherController.kt`
-
-Its user-facing controls belong in a dedicated **Flasher** group inside
-**Settings > Advanced**. The group is independent from every GHOST MOD control and
-must remain available regardless of whether GHOST MOD is enabled.
-
-The settings are persisted as dedicated `flasher*` fields in `AppSettings`.
-`AppSettings.toFlasherConfig()` maps those values into the Android controller. A caller
-that constructs `FlasherController` can supply an up-to-date `AppSettings` provider;
-the legacy SharedPreferences store remains only as a fallback.
-
-## Runtime event wiring
-
-The controller exposes separate lifecycle hooks:
-- `onTunnelStarting()` resets its one-shot successful-connection signal.
-- `onTrafficObserved(downBytes, upBytes)` signals connection after real traffic is observed.
-- `playManualDisconnect()` signals a user-requested disconnect.
-
-Wire those hooks from the app's VPN lifecycle on a background dispatcher. Do not call
-the blocking torch methods from the Compose main thread. Unexpected tunnel failures
-should remain silent. No GHOST MOD state should enable, disable, or modify Flasher.
-
-## Validation status
-
-The UI and settings model provide an independent Advanced-settings section. Runtime
-lifecycle wiring and device-level flashlight testing must be verified separately;
-adding the section does not claim the feature is already active on every device.
+## مرزهای فنی
+- این ZIP بستهٔ TCP خام تزریق نمی‌کند. مقادیر fake-packet/desync/TTL فقط hint هستند و به یک پیاده‌سازی native واقعی نیاز دارند.
+- برنامهٔ decoy صرفاً plan تولید می‌کند و خودش ترافیک پوششی ارسال نمی‌کند.
+- اسکن کشور و آزمون DNS APIهای آمادهٔ ماژول‌اند؛ اجرای خودکار دائمی آن‌ها برای جلوگیری از مصرف بی‌اجازهٔ دیتای کاربر فعال نشده است.
+- فلاشر به‌تنهایی بخشی از GHOST MOD نیست و مستقل از روشن/خاموش بودن Ghost قابل استفاده است.

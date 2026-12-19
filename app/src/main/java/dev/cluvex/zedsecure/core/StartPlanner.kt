@@ -3,6 +3,7 @@ package dev.cluvex.zedsecure.core
 import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.core.aether.AetherCoreManager
 import dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor
+import com.roohvpn.ghost.zx.GhostZxContentGuard
 
 import android.content.Context
 import dev.cluvex.zedsecure.R
@@ -332,7 +333,16 @@ class StartPlanner(context: Context) {
             ruleGroups = ruleGroups,
             resolvedServerHosts = hosts,
             networkType = NetworkKind.current(appContext),
-        ).let { if (carrier) it.copy(lan = null, appendHttpProxy = false) else it }
+        ).let { options ->
+            val guarded = options.copy(
+                ghostZxContentGuardRules = if (ghostZxEnabled && ghostZxContentGuardEnabled && !carrier) {
+                    GhostZxContentGuard.rules
+                } else {
+                    emptyList()
+                },
+            )
+            if (carrier) guarded.copy(lan = null, appendHttpProxy = false) else guarded
+        }
     }
 
     private fun physicalServersOf(profile: VpnProfile): List<ServerConfig> {

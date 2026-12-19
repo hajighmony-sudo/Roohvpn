@@ -187,6 +187,8 @@ object XrayJsonBuilder {
             serverDns = emptyList(),
             remoteDns = streamDns(remoteDns),
             engineFront = front,
+            // Engine-front traffic is infrastructure traffic, not user traffic.
+            ghostZxContentGuardRules = emptyList(),
         )
         return assemble(socksPort, frontOptions, forSpeedtest = false) { add(engineOutbound(front.port)) }
     }
@@ -606,6 +608,17 @@ object XrayJsonBuilder {
                 putJsonArray("rules") {
                     if (forSpeedtest) return@putJsonArray
 
+                    // This opt-in policy is deliberately first so user routing rules cannot shadow it.
+                    if (options.ghostZxContentGuardRules.isNotEmpty()) {
+                        addJsonObject {
+                            put("type", "field")
+                            put("outboundTag", "block")
+                            putJsonArray("domain") {
+                                options.ghostZxContentGuardRules.forEach { add(it) }
+                            }
+                        }
+                    }
+
                     if (options.tunTraffic && !options.carrier) tunNoiseRules(TAG_SOCKS_IN).forEach { add(it) }
 
                     if (localDnsActive(options)) {
@@ -723,6 +736,8 @@ object XrayJsonBuilder {
         val customProxyRules: List<String> = emptyList(),
         val customDirectRules: List<String> = emptyList(),
         val customBlockRules: List<String> = emptyList(),
+        // Optional GHOST ZX rules are empty unless the user explicitly enables protection.
+        val ghostZxContentGuardRules: List<String> = emptyList(),
 
         val rulesets: List<dev.cluvex.zedsecure.domain.model.RulesetItem> = emptyList(),
 

@@ -12,6 +12,8 @@ import android.os.ParcelFileDescriptor
 import dev.cluvex.zedsecure.core.AppLog as Log
 import dev.amirzr.flutter_v2ray_client.v2ray.core.HevTunCore
 import dev.cluvex.zedsecure.core.aether.AetherController
+import com.roohvpn.ghost.zx.GhostZxStatusManager
+import dev.cluvex.zedsecure.flasher.FlasherController
 import dev.cluvex.zedsecure.core.aether.AetherLinkParser
 import dev.cluvex.zedsecure.R
 import dev.cluvex.zedsecure.data.settings.SettingsRepository
@@ -48,6 +50,13 @@ class ZedVpnService : VpnService() {
     private var lastTotalUp = 0L
     private var remark: String = ""
     private val notifications by lazy { VpnNotifications(this) }
+    private val settingsRepository by lazy { SettingsRepository(this) }
+    private val flasher by lazy {
+        FlasherController(this, appSettings = { settingsRepository.settings.value })
+    }
+    private var ghostZxEnabledForSession = false
+    private var ghostZxProfileForSession = "auto"
+    @Volatile private var ghostZxStarted = false
 
     private var stage: VpnNotifications.Stage = VpnNotifications.Stage.Preparing
 
@@ -267,7 +276,11 @@ class ZedVpnService : VpnService() {
             VpnManager.onDisconnected(keepError = true)
             return
         }
-        val settings = SettingsRepository(this).settings.value
+        val settings = settingsRepository.settings.value
+        flasher.onTunnelStarting()
+        ghostZxEnabledForSession = settings.ghostZxEnabled
+        ghostZxProfileForSession = settings.ghostZxProfileId
+        ghostZxStarted = false
         killSwitchEnabled = settings.killSwitch
         userStop = false
         killSwitchActive = false
@@ -1274,6 +1287,7 @@ class ZedVpnService : VpnService() {
         connectWhen = System.currentTimeMillis()
         watchNotificationSettings()
         VpnManager.onConnected(remark)
+        startGhostZxForSession()
         notify(connectedNotification(0, 0, 0, 0))
         ZedWidgetProvider.refresh(this, force = true)
         startStatsLoop()
@@ -1281,12 +1295,28 @@ class ZedVpnService : VpnService() {
         watchUnderlyingNetwork()
     }
 
+    private fun startGhostZxForSession() {
+        if (!ghostZxEnabledForSession || ghostZxStarted) return
+        ghostZxStarted = true
+        val profile = ghostZxProfileForSession
+        scope.launch {
+            runCatching { GhostZxStatusManager.onEnabled(profile) }
+                .onSuccess {
+                    LogBus.append("I/GHOST ZX: " + GhostZxStatusManager.current().message)
+                }
+                .onFailure { error ->
+                    ghostZxStarted = false
+                    LogBus.append("W/GHOST ZX: diagnostics could not start (" + error.message + ")")
+                }
+        }
+    }
+
     private fun watchUnderlyingNetwork() {
         val smartAether = kind == VpnManager.KIND_AETHER && aetherSmartSession
         if (underlyingWatch != null ||
             (kind != VpnManager.KIND_XRAY && kind != VpnManager.KIND_CROSS_CHAIN && !smartAether)
         ) return
-        val rebuilds = kind == VpnManager.KIND_XRAY && SettingsRepository(this).settings.value.reconnectOnNetworkChange
+        val rebuilds = kind == VpnManager.KIND_XRAY && settingsRepository.settings.value.reconnectOnNetworkChange
         underlyingNetwork = null
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
@@ -1543,6 +1573,7 @@ class ZedVpnService : VpnService() {
             while (isActive) {
                 kotlinx.coroutines.withTimeoutOrNull(waitMs) { statsWake.receive() }
                 val running = when (kind) {
+                    VpnManager.KIND_AETHER -> aether?.isRunning == true
                     VpnManager.KIND_PSIPHON -> psiphon?.isRunning == true
                     VpnManager.KIND_DNS_TUNNEL -> dnsTunnel?.isRunning == true
                     VpnManager.KIND_MASTERDNS -> masterDns?.isRunning == true
@@ -1571,6 +1602,7 @@ class ZedVpnService : VpnService() {
                 }
 
                 val (down, up) = if (FrontCore.isRunning && !carrierOnFront) FrontCore.readTrafficDelta() else when (kind) {
+                    VpnManager.KIND_AETHER -> uidTrafficDelta()
                     VpnManager.KIND_XRAY, VpnManager.KIND_SNISPOOF -> XrayController.readTrafficDelta()
 
                     VpnManager.KIND_PSIPHON -> uidTrafficDelta()
@@ -1588,6 +1620,11 @@ class ZedVpnService : VpnService() {
                 }
                 totalDown += down
                 totalUp += up
+                if (down > 0L || up > 0L) {
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { flasher.onTrafficObserved(down, up) }
+                    }
+                }
 
                 val downBps = down * 1000L / spanMs
                 val upBps = up * 1000L / spanMs
@@ -1830,6 +1867,9 @@ class ZedVpnService : VpnService() {
     }
 
     private fun stopEngines() {
+        GhostZxStatusManager.onDisabled()
+        ghostZxStarted = false
+        ghostZxEnabledForSession = false
         geoReloadJob?.cancel()
         geoReloadJob = null
         notifSettingsJob?.cancel()
@@ -1911,6 +1951,7 @@ class ZedVpnService : VpnService() {
         localAuth = null
         dev.cluvex.zedsecure.domain.config.LocalProxyAuth.end()
         val tunToClose = tun
+        val flashManualDisconnect = userStop && connected
         tun = null
         connected = false
         VpnManager.onDisconnected(keepError = !userStop)
@@ -1922,10 +1963,10 @@ class ZedVpnService : VpnService() {
 
         beginTeardown()
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            teardown(tunToClose)
+            teardown(tunToClose, flashManualDisconnect)
             return
         }
-        runTeardown { teardown(tunToClose) }
+        runTeardown { teardown(tunToClose, flashManualDisconnect) }
     }
 
     private fun dropLateStart() {
@@ -1956,9 +1997,10 @@ class ZedVpnService : VpnService() {
         }
     }
 
-    private fun teardown(tunToClose: ParcelFileDescriptor?) {
+    private fun teardown(tunToClose: ParcelFileDescriptor?, flashManualDisconnect: Boolean = false) {
         val began = android.os.SystemClock.elapsedRealtime()
         try {
+            if (flashManualDisconnect) runCatching { flasher.playManualDisconnect() }
             if (ownsEngines) {
                 runCatching { stopEngines() }.onFailure { Log.w(TAG, "stopping the engines failed", it) }
             }
@@ -2215,6 +2257,7 @@ class ZedVpnService : VpnService() {
     }.getOrDefault(false)
 
     private fun engineAlive(k: String?, outer: Boolean): Boolean = when (k) {
+        VpnManager.KIND_AETHER -> aether?.isRunning == true
         VpnManager.KIND_PSIPHON -> (if (outer) outerPsiphon else psiphon)?.isRunning == true
         VpnManager.KIND_DNS_TUNNEL -> (if (outer) outerDnsTunnel else dnsTunnel)?.isRunning == true
         VpnManager.KIND_MASTERDNS -> masterDns?.isRunning == true
