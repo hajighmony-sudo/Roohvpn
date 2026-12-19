@@ -416,6 +416,64 @@ object AetherSmartAdvisor {
         }
     }
 
+    /**
+     * Apply conservative, measured-quality hints to the next Aether profile.
+     * TCP connect measurements are heuristic and never treated as proof of DPI.
+     */
+    fun applyMeasuredQuality(
+        profile: AetherProfile,
+        assessment: Assessment,
+        quality: AetherSmartDiagnostics.Snapshot,
+    ): AetherProfile {
+        val rtt = quality.averageTcpConnectMs ?: return profile
+        val loss = quality.packetLossPercent ?: return profile
+        val jitter = quality.jitterMs ?: 0L
+        if (quality.sampleCount < 2) return profile
+
+        val unstable = loss >= 25 || rtt >= 700 || jitter >= 150 ||
+            (quality.qualityScore != null && quality.qualityScore < 40)
+        val healthy = loss <= 3 && rtt <= 180 && jitter <= 35 &&
+            (quality.qualityScore == null || quality.qualityScore >= 85)
+
+        if (unstable && profile.protocol == AetherProtocol.WG) {
+            val sni = profile.masqueSni ?: AetherSmartSniPool.preferredSni(
+                access = assessment.access,
+                metered = assessment.metered,
+                preferIranian = assessment.preferIranianSni,
+                forceIranian = assessment.access == Access.CELLULAR && assessment.preferIranianSni,
+            )
+            return profile.copy(
+                remark = "Aether Smart · کیفیت شبکه ناپایدار",
+                protocol = AetherProtocol.MASQUE,
+                transport = AetherTransport.HTTP2,
+                scanMode = AetherScanMode.FULL,
+                masqueSni = sni,
+                obfuscation = profile.obfuscation ?: "medium",
+                fragment = false,
+                fragmentSize = null,
+                fragmentDelay = null,
+            )
+        }
+
+        // Prefer the lighter HTTP/3 path only when measurements are consistently healthy,
+        // and only when no internal carrier or fragmentation requirement pins HTTP/2.
+        if (
+            healthy &&
+            profile.protocol.overMasque &&
+            profile.transport == AetherTransport.HTTP2 &&
+            !profile.fragment &&
+            profile.tor == AetherTor.OFF &&
+            profile.psiphon == AetherPsiphon.OFF
+        ) {
+            return profile.copy(
+                remark = "Aether Smart · مسیر کم‌تأخیر",
+                transport = AetherTransport.HTTP3,
+                scanMode = if (profile.scanMode == AetherScanMode.IRONCLAD) AetherScanMode.BALANCED else profile.scanMode,
+            )
+        }
+        return profile
+    }
+
     fun describe(profile: AetherProfile, assessment: Assessment): String {
         val parts = mutableListOf<String>()
         parts += when (carrierOf(profile)) {
