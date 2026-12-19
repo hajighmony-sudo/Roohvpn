@@ -20,6 +20,8 @@ data class SingBoxTuning(
     val tlsRecordFragment: Boolean = false,
     val utlsFingerprint: String = "",
     val udpOverTcp: Boolean = false,
+    /** Allows an explicit app-level policy (GHOST) to override conflicting imported TLS values. */
+    val overrideTlsOptions: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = !muxEnabled && !tlsFragment && !tlsRecordFragment && utlsFingerprint.isBlank() && !udpOverTcp
@@ -192,11 +194,13 @@ data class SingBoxTuning(
         if (type == "naive") return null
         val quic = type in QUIC_TYPES
         var result = tls
-        if (!quic && tlsFragment && "fragment" !in tls) result = JsonObject(result + ("fragment" to JsonPrimitive(true)))
-        if (!quic && tlsRecordFragment && "record_fragment" !in tls) {
+        if (!quic && tlsFragment && (overrideTlsOptions || "fragment" !in tls)) {
+            result = JsonObject(result + ("fragment" to JsonPrimitive(true)))
+        }
+        if (!quic && tlsRecordFragment && (overrideTlsOptions || "record_fragment" !in tls)) {
             result = JsonObject(result + ("record_fragment" to JsonPrimitive(true)))
         }
-        if (!quic && utlsFingerprint.isNotBlank() && "utls" !in tls) {
+        if (!quic && utlsFingerprint.isNotBlank() && (overrideTlsOptions || "utls" !in tls)) {
             result = JsonObject(
                 result + (
                     "utls" to buildJsonObject {
