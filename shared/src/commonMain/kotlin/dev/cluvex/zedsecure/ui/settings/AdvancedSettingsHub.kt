@@ -145,61 +145,21 @@ internal fun GhostModEntryPage(
             )
         }
         SettingsGroup("GHOST MOD • عملکرد و صف") {
-            SettingsSwitchRow(
-                title = "Zero-Copy policy",
-                summary = "سطح بهینه‌سازی را به‌عنوان سیاست درخواست می‌کند؛ اجرای واقعی به قابلیت هسته و دستگاه وابسته است.",
-                checked = settings.ghostModZeroCopyEnabled,
-                enabled = settings.ghostModEnabled,
-                onCheckedChange = { value -> onUpdate { it.copy(ghostModZeroCopyEnabled = value) } },
+            SettingsInfoRow(
+                "Zero-Copy کرنل",
+                "در نسخه فعلی به مسیر واقعی TUN/socket متصل نیست؛ گزینه به‌صورت عملیاتی قابل فعال‌سازی نیست و هیچ بهبود سرعتی از آن ادعا نمی‌شود.",
             )
-            SettingsListRow(
-                title = "سطح Zero-Copy",
-                options = listOf("auto" to "خودکار", "off" to "خاموش", "lean" to "Userspace Lean", "socket_hint" to "Socket Hint"),
-                selected = settings.ghostModZeroCopyLevel,
-                enabled = settings.ghostModEnabled && settings.ghostModZeroCopyEnabled,
-                onSelected = { value -> onUpdate { it.copy(ghostModZeroCopyLevel = value) } },
+            SettingsInfoRow(
+                "FQ-CoDel و کنترل صف",
+                "qdisc کرنل یا زمان‌بند صف کامل userspace در هسته‌ها پیاده‌سازی نشده است؛ انتخاب سطح صف یا سیاست حذف، اکنون روی ترافیک اثر ندارد.",
             )
-            SettingsSwitchRow(
-                title = "مدیریت صف FQ-CoDel",
-                summary = "سیاست صف در هسته‌هایی که کنترل صف را ارائه می‌کنند؛ در غیر این صورت غیرفعال گزارش می‌شود.",
-                checked = settings.ghostModFqCodelEnabled,
-                enabled = settings.ghostModEnabled,
-                onCheckedChange = { value -> onUpdate { it.copy(ghostModFqCodelEnabled = value) } },
+            SettingsInfoRow(
+                "TCP_NODELAY و UDP batch I/O",
+                "آداپتور سراسری برای سوکت‌های موتورهای بومی وجود ندارد. این گزینه‌ها تا زمان اتصال به API واقعی هسته‌ها فقط به‌عنوان قابلیت آینده نگهداری می‌شوند.",
             )
-            SettingsListRow(
-                title = "حالت مدیریت صف",
-                options = listOf("auto" to "خودکار", "off" to "خاموش", "userspace" to "Userspace"),
-                selected = settings.ghostModFqCodelMode,
-                enabled = settings.ghostModEnabled && settings.ghostModFqCodelEnabled,
-                onSelected = { value -> onUpdate { it.copy(ghostModFqCodelMode = value) } },
-            )
-            SettingsSwitchRow(
-                title = "TCP_NODELAY policy",
-                summary = "درخواست کاهش تأخیر ارسال برای سوکت‌هایی که کنترل آن‌ها در اختیار برنامه است.",
-                checked = settings.ghostModTcpNoDelay,
-                enabled = settings.ghostModEnabled,
-                onCheckedChange = { value -> onUpdate { it.copy(ghostModTcpNoDelay = value) } },
-            )
-            SettingsSwitchRow(
-                title = "UDP batch I/O policy",
-                summary = "درخواست I/O دسته‌ای؛ فقط در مسیرهایی که موتور آن را پشتیبانی کند.",
-                checked = settings.ghostModUdpBatchIo,
-                enabled = settings.ghostModEnabled,
-                onCheckedChange = { value -> onUpdate { it.copy(ghostModUdpBatchIo = value) } },
-            )
-            SettingsListRow(
-                title = "حداکثر صف پشتیبان",
-                options = listOf("30" to "۳۰ ms", "50" to "۵۰ ms", "100" to "۱۰۰ ms", "200" to "۲۰۰ ms"),
-                selected = settings.ghostModMaxBacklogMs.toString(),
-                enabled = settings.ghostModEnabled,
-                onSelected = { value -> onUpdate { it.copy(ghostModMaxBacklogMs = value.toIntOrNull() ?: 50) } },
-            )
-            SettingsListRow(
-                title = "سیاست حذف صف",
-                options = listOf("fair" to "منصفانه", "codel_like" to "CoDel-like", "fifo" to "FIFO"),
-                selected = settings.ghostModDropPolicy,
-                enabled = settings.ghostModEnabled,
-                onSelected = { value -> onUpdate { it.copy(ghostModDropPolicy = value) } },
+            SettingsInfoRow(
+                "سنجش سربار Aether Smart",
+                "زمان اجرای پروب و CPU مصرف‌شده توسط فرایند برنامه در زمان پروب ثبت می‌شود. BatteryManager نیز فقط سنجه کل دستگاه را می‌دهد و مصرف اختصاصی Aether را مشخص نمی‌کند.",
             )
         }
         SettingsGroup("GHOST MOD • ماتریس پشتیبانی واقعی") {
