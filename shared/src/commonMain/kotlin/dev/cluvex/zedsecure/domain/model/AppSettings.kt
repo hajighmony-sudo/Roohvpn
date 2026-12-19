@@ -435,6 +435,13 @@ data class AppSettings(
 
     val autoConnectOnBoot: Boolean = false,
 
+    // Independent Flasher settings (Advanced settings; not part of GHOST MOD).
+    val flasherEnabled: Boolean = false,
+    val flasherConnectFirstOnMs: Int = 500,
+    val flasherConnectSecondOnMs: Int = 2500,
+    val flasherDisconnectBlinkCount: Int = 3,
+    val flasherDisconnectIntervalMs: Int = 140,
+
     val startInTray: Boolean = false,
     val delayTestUrl: String = "https://www.gstatic.com/generate_204",
     val realPingConcurrency: Int = 16,

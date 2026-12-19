@@ -1,9 +1,10 @@
-package com.roohvpn.flasher
+package dev.cluvex.zedsecure.flasher
 
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.util.Log
+import dev.cluvex.zedsecure.domain.model.AppSettings
 
 /** تنظیمات فلاشر؛ مقادیر پیش‌فرض و بازه‌ها مطابق ZX VPN. */
 data class FlasherConfig(
@@ -21,7 +22,16 @@ data class FlasherConfig(
     )
 }
 
-/** ذخیره‌سازی مستقل (SharedPreferences)؛ نیازی به تغییر AppSettings نیست. */
+/** Map the dedicated Advanced-settings values to the Android flashlight controller. */
+fun AppSettings.toFlasherConfig(): FlasherConfig = FlasherConfig(
+    enabled = flasherEnabled,
+    connectFirstOnMs = flasherConnectFirstOnMs,
+    connectSecondOnMs = flasherConnectSecondOnMs,
+    disconnectBlinkCount = flasherDisconnectBlinkCount,
+    disconnectIntervalMs = flasherDisconnectIntervalMs,
+).sanitized()
+
+/** Optional fallback persistence for callers that do not supply AppSettings. */
 class FlasherPrefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("roohvpn_flasher", Context.MODE_PRIVATE)
 
@@ -58,7 +68,12 @@ class FlasherPrefs(context: Context) {
  *
  * همه‌ی متدها blocking هستند؛ از thread پس‌زمینه صدا بزنید (نه Main).
  */
-class FlasherController(context: Context, private val prefs: FlasherPrefs = FlasherPrefs(context)) {
+class FlasherController(
+    context: Context,
+    private val prefs: FlasherPrefs = FlasherPrefs(context),
+    private val appSettings: (() -> AppSettings)? = null,
+) {
+    private fun currentConfig(): FlasherConfig = appSettings?.invoke()?.toFlasherConfig() ?: prefs.load()
     private val cm = context.applicationContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
     @Volatile private var cameraId: String? = null
     @Volatile private var connectedFired = false
@@ -74,7 +89,7 @@ class FlasherController(context: Context, private val prefs: FlasherPrefs = Flas
     }
 
     fun playConnected() {
-        val c = prefs.load()
+        val c = currentConfig()
         if (!c.enabled) return
         runCatching {
             setTorch(true); Thread.sleep(c.connectFirstOnMs.toLong())
@@ -85,7 +100,7 @@ class FlasherController(context: Context, private val prefs: FlasherPrefs = Flas
     }
 
     fun playManualDisconnect() {
-        val c = prefs.load()
+        val c = currentConfig()
         if (!c.enabled) return
         runCatching {
             repeat(c.disconnectBlinkCount) {

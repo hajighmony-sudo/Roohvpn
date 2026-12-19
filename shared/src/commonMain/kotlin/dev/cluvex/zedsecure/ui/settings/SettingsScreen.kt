@@ -2949,6 +2949,60 @@ private fun AdvancedPage(
                 onCheckedChange = { v -> onUpdate { it.copy(detectServerLocation = v) } },
             )
         }
+        if (!onComputer) {
+            SettingsGroup(stringResource(Res.string.flasher_section_title)) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.flasher_enabled_title),
+                    summary = stringResource(Res.string.flasher_enabled_summary),
+                    checked = s.flasherEnabled,
+                    onCheckedChange = { value -> onUpdate { it.copy(flasherEnabled = value) } },
+                )
+                SettingsEditRow(
+                    title = stringResource(Res.string.flasher_connect_first_ms),
+                    value = s.flasherConnectFirstOnMs.toString(),
+                    enabled = s.flasherEnabled,
+                    numeric = true,
+                    onValueChanged = { value ->
+                        value.toIntOrNull()?.coerceIn(100, 5000)?.let { n ->
+                            onUpdate { it.copy(flasherConnectFirstOnMs = n) }
+                        }
+                    },
+                )
+                SettingsEditRow(
+                    title = stringResource(Res.string.flasher_connect_second_ms),
+                    value = s.flasherConnectSecondOnMs.toString(),
+                    enabled = s.flasherEnabled,
+                    numeric = true,
+                    onValueChanged = { value ->
+                        value.toIntOrNull()?.coerceIn(100, 10000)?.let { n ->
+                            onUpdate { it.copy(flasherConnectSecondOnMs = n) }
+                        }
+                    },
+                )
+                SettingsEditRow(
+                    title = stringResource(Res.string.flasher_disconnect_blink_count),
+                    value = s.flasherDisconnectBlinkCount.toString(),
+                    enabled = s.flasherEnabled,
+                    numeric = true,
+                    onValueChanged = { value ->
+                        value.toIntOrNull()?.coerceIn(1, 10)?.let { n ->
+                            onUpdate { it.copy(flasherDisconnectBlinkCount = n) }
+                        }
+                    },
+                )
+                SettingsEditRow(
+                    title = stringResource(Res.string.flasher_disconnect_interval_ms),
+                    value = s.flasherDisconnectIntervalMs.toString(),
+                    enabled = s.flasherEnabled,
+                    numeric = true,
+                    onValueChanged = { value ->
+                        value.toIntOrNull()?.coerceIn(50, 1000)?.let { n ->
+                            onUpdate { it.copy(flasherDisconnectIntervalMs = n) }
+                        }
+                    },
+                )
+            }
+        }
         SettingsBackupGroup(s, onUpdate)
     }
 }
