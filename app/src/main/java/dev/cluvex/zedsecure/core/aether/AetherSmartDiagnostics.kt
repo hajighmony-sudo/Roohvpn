@@ -60,7 +60,7 @@ object AetherSmartDiagnostics {
         }
     }
 
-    private data class TcpSample(val latencyMs: Long?)
+    private data class TcpSample(val host: String, val latencyMs: Long?)
 
     /**
      * Samples DNS and two fixed TCP/443 destinations through the supplied physical network.
@@ -90,14 +90,18 @@ object AetherSmartDiagnostics {
 
         val samples = buildList {
             listOf("1.1.1.1", "8.8.8.8").forEach { host ->
-                repeat(2) { add(TcpSample(tcpConnect(selected, host, 443, 1_400))) }
+                repeat(2) { add(TcpSample(host, tcpConnect(selected, host, 443, 1_400))) }
             }
         }
         val successful = samples.mapNotNull { it.latencyMs }
         val failures = samples.size - successful.size
         val average = successful.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
-        val jitter = successful.zipWithNext { a, b -> abs(a - b) }
-            .takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
+        // Compare repeat samples to the same endpoint; cross-endpoint latency differences
+        // are not jitter and must not influence the quality decision.
+        val jitterSamples = samples.groupBy { it.host }.values.flatMap { group ->
+            group.mapNotNull { it.latencyMs }.zipWithNext { a, b -> abs(a - b) }
+        }
+        val jitter = jitterSamples.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
         val loss = if (samples.isEmpty()) null else (failures * 100.0 / samples.size).roundToInt()
         val score = if (average == null || loss == null) null else {
             (100.0 - loss * 0.55 -
