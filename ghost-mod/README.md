@@ -1,29 +1,45 @@
-# GHOST MOD — اتر-هوشمند / Roohvpn
+# GHOST MOD — کامل (v2.2) · شاخه اتر-هوشمند
 
-موتور ضد DPI هوشمند برای ROOHVPN.
+موتور سیاست سراسری ضد DPI + Decoy + عملکرد برای **Roohvpn / RØH VPN**.
 
 ## نقطه ورود UI
-- نگه‌داشتن **۲ ثانیه** روی دکمه سبز «تنظیمات» در Bottom Navigation
-- باز شدن صفحه **تنظیمات هوشمند** با کاشی‌های Bento
-- کاشی اصلی: **GHOST MOD**
+- **۲ ثانیه** نگه‌داشتن دکمه سبز «تنظیمات» → صفحه تنظیمات هوشمند (Bento)
+- کاشی **GHOST MOD**: روشن/خاموش، دستی/خودکار، شدت، Decoy، صف و Zero-Copy
 
-## قابلیت‌ها
-- حالت **دستی** و **خودکار**
-- نوار شدت: کم / متوسط / زیاد (۰–۱۰۰)
-- استتار ترافیک ایرانی (دیجیکالا، ترب، روبیکا، نشان، شاد، ...)
-- تونل + ترافیک → سوراخ سیگنال (Wormhole) + ephemeral
-- اعمال **خودکار روی دکمه اتصال** برای تمام تونل‌ها و ترافیک
-- روش‌های userspace + آمادگی کرنل
-- بخش **آیکون‌ها** در رابط کاربری
+## با Connect چه می‌شود؟
+`GhostConnectInterceptor` قبل از اتصال اجرا می‌شود و روی **همه تونل‌ها و ترافیک session** اثر می‌گذارد.
 
-## ساختار
+## لایه‌ها
+| لایه | محتوا |
+|------|--------|
+| Anti-DPI | Fragment, uTLS, Reality, Vision, Wrapping, Junk, Double-hop |
+| Iranian | Morphing + Decoy اپ‌ها (روبیکا، دیجیکالا، نشان، …) |
+| CDN Decoy | مسیر address/server_name سبک whitelist |
+| Wormhole | Covert channel + ephemeral tunnels |
+| Zero-Copy | lean → socket_hint → kernel (با fallback) |
+| Queue | FQ-CoDel userspace/kernel, TCP/UDP buffer, backlog |
+
+## ساختار پوشه
 ```
 ghost-mod/
-  docs/     مشخصات کامل و جداول UI
-  android/  Kotlin (LongPress, Manager, Connect, Icons)
-  native/   Rust + C
-  ui/       Bento + آیکون‌ها
-  config/   JSON schema
+  README.md                 ← این فایل
+  docs/                     ← مشخصات کامل 00…08 + ZX + COMPLETE
+  config/GHOST_MOD_CONFIG_SCHEMA.json
+  android/.../ghost/        ← Kotlin Manager, Connect, Config, Engine, UI, ZX
+  native/rust + c           ← kernel/queue policy + FFI
+  ui/                       ← long-press, bento, icons
+  architecture/
 ```
 
-شاخه هدف: `اتر-هوشمند`
+## اسناد کلیدی
+- `docs/06_FULL_UI_DESIGN_AND_AUTO_LOGIC.md`
+- `docs/07_DECOY_AND_IRANIAN_APPS.md`
+- `docs/08_KERNEL_ZEROCOPY_AND_QUEUE.md`
+- `docs/COMPLETE_CHAT_FEATURES.md`
+- `docs/FINAL_CHECKLIST.md`
+
+## آیکون‌ها
+سپر سه‌رنگ · طیف نئون · مخملی نارنجی · روح آبی · سایه سرخ
+
+## ServersScreen
+`ServersScreenGhostExtras.kt` — بنر GHOST، فیلتر Decoy/DPI-ready، EmptyState
