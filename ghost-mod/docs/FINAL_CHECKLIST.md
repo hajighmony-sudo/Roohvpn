@@ -28,10 +28,12 @@
 - [ ] Decoy Traffic، Iranian Morphing، Covert Channel و Ephemeral Tunnel اجرایی
 - [ ] اثبات end-to-end عبور ترافیک TUN برای هر هسته روی دستگاه واقعی
 
-## مانع یکپارچه‌سازی باینری
-- [ ] ادغام اصلاحات GHOST MOD در سورس سازندهٔ zedcore
-- [ ] انتشار AAR جدید با checksum و تغییر pin `tools/cores.txt` از `zedcore-r12` به نسخهٔ جدید
-- [ ] تأیید اینکه APK ساخته‌شده همان AAR جدید را مصرف می‌کند
+## اتصال Android و اعتبارسنجی build
+- [x] افزودن کل `ghost-mod/android/src/main/java` به source set برنامه Android
+- [x] افزودن dependency لازم برای `LocalBroadcastManager`
+- [ ] تأیید کامپایل GHOST MOD و GHOST ZX در CI Android
+- [ ] تأیید نبود duplicate class با AAR و همه ABIها در build نهایی
+- [ ] آزمون واقعی آداپتورها روی دستگاه برای هر هستهٔ پشتیبانی‌شده
 
 ## معیار انتشار
 - [ ] CI اندروید سبز
