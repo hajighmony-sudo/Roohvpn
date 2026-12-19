@@ -125,6 +125,7 @@ class ZedVpnService : VpnService() {
     @Volatile private var swappingCore = false
     @Volatile private var aetherSmartSession = false
     @Volatile private var activeAetherSmartProfile: dev.cluvex.zedsecure.core.aether.AetherProfile? = null
+    @Volatile private var lastAetherSmartDiagnostics: dev.cluvex.zedsecure.core.aether.AetherSmartDiagnostics.Snapshot? = null
     private val smartAttemptedStrategies = java.util.Collections.synchronizedSet(
         mutableSetOf<String>(),
     )
@@ -876,6 +877,7 @@ class ZedVpnService : VpnService() {
 
         aetherSmartSession = engineName.equals("Aether Smart", ignoreCase = true)
         activeAetherSmartProfile = profile.takeIf { aetherSmartSession }
+        lastAetherSmartDiagnostics = null
         smartAttemptedStrategies.clear()
         if (aetherSmartSession) {
             // Watch the physical underlay before the first Aether attempt so early carrier
@@ -920,7 +922,8 @@ class ZedVpnService : VpnService() {
                         VpnManager.updateAetherRuntime(
                             "running",
                             listenPort = port,
-                            detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment),
+                            detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment) +
+                                (lastAetherSmartDiagnostics?.let { " • " + it.summaryFa() } ?: ""),
                         )
                         // Do the first quality-based adaptation only after the SOCKS core and TUN
                         // bridge have both passed the real connectivity check.
@@ -949,7 +952,8 @@ class ZedVpnService : VpnService() {
                     VpnManager.updateAetherRuntime(
                         "running",
                         listenPort = port,
-                        detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment),
+                        detail = dev.cluvex.zedsecure.core.aether.AetherSmartAdvisor.describe(selected, assessment) +
+                                (lastAetherSmartDiagnostics?.let { " • " + it.summaryFa() } ?: ""),
                     )
                     LogBus.append("I/Aether Smart: new internal route is ready: " + selected.remark)
                     if (connected) notify(connectedNotification(lastDownBps, lastUpBps, lastTotalDown, lastTotalUp))
@@ -1082,6 +1086,7 @@ class ZedVpnService : VpnService() {
                 this@ZedVpnService,
                 network,
             )
+            lastAetherSmartDiagnostics = measuredQuality
             LogBus.append("I/Aether Smart network: " + measuredQuality.summaryFa())
             if (!assessment.hasInternet || assessment.captivePortal) {
                 VpnManager.updateAetherRuntime(
@@ -1981,6 +1986,7 @@ class ZedVpnService : VpnService() {
         aether?.stop(); aether = null
         aetherSmartSession = false
         activeAetherSmartProfile = null
+        lastAetherSmartDiagnostics = null
         smartAttemptedStrategies.clear()
         dnsTunnel?.stop(); dnsTunnel = null
         masterDns?.stop(); masterDns = null
