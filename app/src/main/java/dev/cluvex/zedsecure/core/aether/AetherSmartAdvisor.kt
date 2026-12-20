@@ -445,10 +445,10 @@ object AetherSmartAdvisor {
     ): AetherProfile {
         val rtt = quality.averageTcpConnectMs ?: return profile
         val probeFailure = quality.tcpProbeFailurePercent ?: return profile
-        val jitter = quality.jitterMs ?: 0L
+        val tcpConnectSpread = quality.tcpConnectSpreadMs ?: 0L
         if (quality.sampleCount < 2) return profile
 
-        val unstable = probeFailure >= 25 || rtt >= 700 || jitter >= 150 ||
+        val unstable = probeFailure >= 25 || rtt >= 700 || tcpConnectSpread >= 150 ||
             (quality.qualityScore != null && quality.qualityScore < 40)
         val healthy = probeFailure <= 3 && rtt <= 180 && jitter <= 35 &&
             (quality.qualityScore == null || quality.qualityScore >= 85)
