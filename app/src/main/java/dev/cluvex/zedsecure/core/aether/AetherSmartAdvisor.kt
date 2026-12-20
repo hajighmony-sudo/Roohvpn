@@ -171,7 +171,8 @@ object AetherSmartAdvisor {
             recommendedTransport = AetherTransport.HTTP2,
             recommendedScanMode = if (veryLow) AetherScanMode.FULL else AetherScanMode.BALANCED,
             recommendedCarrier = carrier,
-            preferIranianSni = source.access == Access.CELLULAR && source.metered,
+            // Country is never inferred from cellular transport or metering.
+            preferIranianSni = false,
             enableFragment = source.enableFragment,
             obfuscation = source.obfuscation ?: "light",
             reason = reason,
@@ -185,7 +186,7 @@ object AetherSmartAdvisor {
             access = assessment.access,
             metered = assessment.metered,
             preferIranian = assessment.preferIranianSni,
-            forceIranian = assessment.access == Access.CELLULAR && assessment.preferIranianSni,
+            forceIranian = assessment.preferIranianSni,
         )
 
         val tor = if (carrier == CarrierPath.TOR || carrier == CarrierPath.PSIPHON_TOR) AetherTor.INSIDE else AetherTor.OFF
@@ -529,7 +530,6 @@ object AetherSmartAdvisor {
         val veryLowBandwidth = veryLowDown || veryLowUp
         val cellular = access == Access.CELLULAR
         val meteredOrRoaming = metered || roaming
-        val preferIranian = cellular && meteredOrRoaming
         val dualCarrierCellular = cellular && meteredOrRoaming &&
             downKnown && upKnown && downstreamKbps < 900 && upstreamKbps < 250
 
@@ -638,10 +638,8 @@ object AetherSmartAdvisor {
             recommendedTransport = transport,
             recommendedScanMode = scan,
             recommendedCarrier = carrier,
-            preferIranianSni = protocol.overMasque && (
-                preferIranian || cellular || metered || roaming || lowBandwidth ||
-                    (hasInternet && !internetValidated) || noize != null
-            ),
+            // The underlay transport does not reveal the user's country or preferred SNI region.
+            preferIranianSni = false,
             enableFragment = fragment,
             obfuscation = noize,
             reason = reason,
