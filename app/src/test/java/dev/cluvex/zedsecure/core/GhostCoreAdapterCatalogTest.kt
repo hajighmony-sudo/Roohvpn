@@ -265,6 +265,28 @@ class GhostCoreAdapterCatalogTest {
     }
 
     @Test
+    fun wireGuardAndAmneziaAreLifecycleOnly() {
+        listOf("wireguard", "amneziawg").forEach { kind ->
+            val report = GhostCoreAdapterCatalog.forKind(kind)
+            assertTrue(report.lifecycleManaged)
+            assertTrue(report.features.all {
+                it.state == GhostCoreAdapterCatalog.State.LIFECYCLE_ONLY
+            })
+        }
+    }
+
+    @Test
+    fun standaloneQuicAndNaiveProtocolsAreNotSupported() {
+        listOf("hysteria2", "hysteria", "tuic", "naive").forEach { kind ->
+            val report = GhostCoreAdapterCatalog.forKind(kind)
+            assertEquals(false, report.lifecycleManaged)
+            assertTrue(report.features.all {
+                it.state == GhostCoreAdapterCatalog.State.NOT_SUPPORTED
+            })
+        }
+    }
+
+    @Test
     fun unknownCoreIsNotReportedAsSupported() {
         val report = GhostCoreAdapterCatalog.forKind("future-core")
         assertTrue(report.features.all { it.state == GhostCoreAdapterCatalog.State.UNKNOWN })
