@@ -1,114 +1,73 @@
-# GHOST برای تمام هسته‌ها + تکمیل قابلیت‌های اتر
+# وضعیت اجرایی GHOST MOD و هستهٔ Aether
 
-**قانون طلایی:** GHOST یک **سیاست نشست سراسری** است. با روشن بودن، روی هر هسته‌ای که Connect می‌شود اعمال می‌شود — نه فقط Xray.
+این سند وضعیت واقعی کد را توضیح می‌دهد. **GHOST یک سیاست نشست مشترک است، نه یک موتور جادویی که همهٔ تکنیک‌ها را روی تمام پروتکل‌ها اجرا کند.** هر قابلیت فقط وقتی فعال‌شده محسوب می‌شود که آداپتور همان هسته آن را در پروفایل/کانفیگ سازگار بنویسد و آزمون مربوط آن را تأیید کند.
 
-هر هسته فقط قابلیت‌هایی را که واقعاً می‌تواند اجرا کند می‌گیرد؛ بقیه به‌صورت `supported=false` در گزارش می‌مانند و اتصال را خراب نمی‌کنند.
+## ۱. مسیر واقعی اتصال
 
----
+مسیر اصلی اپ از StartPlanner شروع می‌شود:
+1. تنظیمات GHOST خوانده و نشست آماده می‌شود.
+2. آداپتور مختص موتور انتخاب‌شده فراخوانی می‌شود.
+3. برای Aether، AetherGhostAdapter روی AetherProfile واقعی اعمال می‌شود.
+4. برای Xray و sing-box، builderهای همان موتور گزینه‌های سازگار را می‌سازند.
+5. GhostCoreAdapterCatalog کانفیگ تولیدشده را بررسی می‌کند و سطح پشتیبانی را گزارش می‌دهد.
+6. ZedVpnService هنگام آغاز تونل شناسهٔ هستهٔ انتخاب‌شده را به GhostConnectInterceptor می‌دهد؛ در Cross-chain دو عضو مستقل ثبت می‌شوند.
 
-## ۱. هسته‌های تحت پوشش GHOST
+ConnectPipeline یک helper قدیمی در ماژول GHOST است و مسیر اصلی دکمهٔ اتصال اپ نیست. مسیر اصلی از StartPlanner و ZedVpnService عبور می‌کند.
 
-| هسته | مسیر GHOST | نوع آداپتور |
-|------|------------|------------|
-| **Xray** | Fragment outbound + uTLS/Reality fingerprint از hints | Full-ish (TLS path) |
-| **SNI Spoof** | همان builder Xray در صورت سازگاری پروفایل | Full-ish |
-| **sing-box** | `SingBoxTuning` روی outboundهای TLS سازگار | Full-ish (TLS؛ نه QUIC خام) |
-| **Aether** | MASQUE/H2 fingerprint + Smart profile hints + underlay | Full-ish (مسیر TLS/MASQUE) |
-| **Aether Smart** | قبل از ساخت پروفایل: intensity/decoy/queue وارد Advisor | Policy + Aether |
-| **Cross-chain** | GHOST روی **هر عضو** جدا با آداپتور همان عضو | Delegated |
-| **OpenConnect** | فقط lifecycle نشست + queue/buffer hints سطح VpnService | Lifecycle + perf hints |
-| **Psiphon** | lifecycle + اختیاری country/params از auto analysis | Lifecycle |
-| **Tor** | lifecycle نشست | Lifecycle |
-| **SSH** | lifecycle نشست | Lifecycle |
-| **DNS Tunnel / MasterDNS** | lifecycle + عدم تزریق TLS بی‌معنی | Lifecycle |
-| **WireGuard / AmneziaWG** | lifecycle + zero-copy/queue hints روی سوکت UDP | Lifecycle + UDP perf |
-| **IKEv2 سیستمی** | خارج از کنترل کامل اپ — فقط وضعیت NOT_SUPPORTED | Unsupported |
-| **Hysteria2 / TUIC / Naive** | از طریق Xray یا sing-box builder والد | Via parent engine |
+## ۲. ماتریس قابلیت‌های واقعی
 
-**نتیجه:** هیچ هسته‌ای «فراموش‌شده» نیست؛ یا CONFIGURED / CONDITIONAL / LIFECYCLE_ONLY / DELEGATED / NOT_SUPPORTED.
+| هسته | قابلیت‌های قابل تنظیم از GHOST | محدودیت |
+|---|---|---|
+| Xray | TLS fragmentation و uTLS روی outboundهای سازگار | Reality/Vision متعلق به پروفایل اصلی است؛ GHOST آن را به‌زور ایجاد نمی‌کند. |
+| SNI Spoof | همان مسیر builder Xray، در صورت سازگاری پروفایل | ساخت بستهٔ جعلی، TTL و Desync در این مسیر وجود ندارد. |
+| sing-box | Fragment و uTLS روی outboundهای TLS سازگار | روی QUIC/Naive و مسیرهای نامرتبط به‌صورت عمومی اعمال نمی‌شود. |
+| Aether / Aether Smart | Fragmentation روی MASQUE/H2 و presetهای TLS fingerprint مورد قبول CLI | WireGuard خالص گزینهٔ TLS دریافت نمی‌کند؛ preset ناشناخته جایگزین نمی‌شود. |
+| Cross-chain | هر عضو جداگانه به آداپتور مربوط خودش سپرده می‌شود | خود wrapper قابلیت مشترک جدیدی اضافه نمی‌کند. |
+| WireGuard / AmneziaWG | وضعیت نشست و metadata | TLS Fragment/uTLS، Zero-Copy و صف کرنل از این پل عمومی فعال نمی‌شوند. |
+| OpenConnect، Psiphon، Tor، SSH، DNS Tunnel، MasterDNS | lifecycle نشست و گزارش روشن/خاموش | تغییرات عمومی packet/TLS به این هسته‌ها تزریق نمی‌شود. |
+| IKEv2 سیستمی | گزارش عدم پشتیبانی | خارج از مسیر کنترل کامل VpnService اپ است. |
+| هسته ناشناخته | وضعیت UNKNOWN | از نام هسته هیچ قابلیتی حدس زده نمی‌شود. |
 
----
+سطوح گزارش:
+- CONFIGURED: گزینه در کانفیگ نهایی موتور ثبت شده است؛ هنوز تضمین موفقیت handshake یا عبور ترافیک نیست.
+- CONDITIONAL: درخواست قابلیت وجود دارد، اما فقط برخی outboundها/پروفایل‌ها آن را پشتیبانی می‌کنند.
+- LIFECYCLE_ONLY: فقط چرخهٔ اتصال و metadata نشست.
+- DELEGATED: Cross-chain؛ هر عضو جداگانه بررسی می‌شود.
+- NOT_SUPPORTED: مسیر موردنظر در این معماری پشتیبانی نمی‌شود.
+- UNKNOWN: نوع هسته مشخص نیست.
 
-## ۲. نقشه قابلیت GHOST → هسته
+GhostMultiCoreBridge صرفاً metadata می‌سازد و دیگر با دیدن نام یک کلید، قابلیت را CONFIGURED اعلام نمی‌کند. گزارش نهایی هر قابلیت باید از کانفیگ تولیدشده و GhostCoreAdapterCatalog خوانده شود.
 
-| قابلیت GHOST | Xray | sing-box | Aether | WG/UDP | OC/Psiphon/Tor/SSH/DNS |
-|--------------|------|----------|--------|--------|------------------------|
-| Fragmentation | ✓ | ✓ TLS | MASQUE H2 | — | — |
-| uTLS / fingerprint | ✓ | ✓ TLS | ✓ presetهای شناخته‌شده | — | — |
-| Reality / Vision | ✓ | محدود | — | — | — |
-| Intensity در session | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Iranian/CDN Decoy policy | hint | hint | hint+Smart | hint | hint |
-| Zero-copy / queue hints | Vpn path | Vpn path | Vpn path | UDP path | Vpn path |
-| Lifecycle Connect/Disconnect | ✓ | ✓ | ✓ | ✓ | ✓ |
+## ۳. مواردی که هنوز پیاده‌سازی اجرایی ندارند
 
-Deeper packet tricks (fake TTL, desync, wormhole split) فقط وقتی مسیر native واقعی موجود باشد؛ تا آن زمان در UI به‌عنوان «برنامه‌ریزی‌شده / غیر فعال در این هسته» می‌مانند — طبق `GHOST_ALL_CORES_STATUS.md`.
+این گزینه‌ها نباید در UI یا Log به‌عنوان قابلیت فعال معرفی شوند:
+- Fake Packet، TTL manipulation، دست‌کاری sequence/checksum و TCP desynchronization
+- Decoy traffic، جعل الگوی برنامه‌ها و Iranian Morphing
+- Dual Path Race واقعی و انتخاب برندهٔ handshake
+- Double Hop عمومی خارج از مسیر carrier داخلی Aether
+- تشخیص قطعی نوع DPI، Active Probing، SNI Blocking یا Traffic Shaping
+- ICMP Ping واقعی و IP packet-loss در سطح شبکه
+- Kernel Zero-Copy، MSG_ZEROCOPY، splice/tee، eBPF/netfilter
+- FQ-CoDel کرنل یا زمان‌بند صف کامل userspace برای همهٔ هسته‌ها
 
----
+وجود گزینه در تنظیمات، کاتالوگ قدیمی، مدل داده یا یک Map، به معنی اجرای آن در مسیر شبکه نیست. GhostTechniqueCatalog اکنون فقط Fragment پایه و uTLS را به‌عنوان قابلیت آداپتورمحور قابل‌اقدام نشان می‌دهد؛ بقیه موارد در فهرست پشتیبانی‌نشده باقی می‌مانند.
 
-## ۳. تکمیل قابلیت‌های اتر (Aether) در کنار GHOST
+## ۴. Aether — اجزای موجود
 
-### ۳.۱ قابلیت‌های هسته اتر (مرجع محصول)
-- WireGuard
-- MASQUE (HTTP/3 و HTTP/2)
-- GOOL / MIM / WireGuard-over-MASQUE
-- Psiphon و Tor اختیاری به‌صورت underlay/mode
-- Endpoint scanning
-- پروفایل `aether://`
-- **Aether Smart:** انتخاب شروع بر اساس NetworkCapabilities (wifi/cellular/ethernet، metered، bandwidth)
+کد Android پروژه شامل کنترل‌کننده/مدیر هسته، parser پروفایل، شناسه و پورت‌ها، scanner، route selector، آزمون تأخیر، مدیریت underlay، relay مربوط به SOCKS/UDP، TLS fingerprint و recovery ledger است. AetherCoreManager چرخهٔ پردازش native و مدیریت سرویس‌های داخلی Aether را انجام می‌دهد.
 
-### ۳.۲ ماژول‌های کد موجود در اپ
-`AetherController`, `AetherCoreManager`, `AetherDelayTester`, `AetherEndpoint`, `AetherEnums`, `AetherIdentityManager`, `AetherLinkParser`, `AetherProfile`, `AetherRouteSelector`, `AetherScanner`, `AetherSmartAdvisor`, `AetherSmartSniPool`, `AetherSocksUdpRelay`, `AetherTlsFingerprint`, `AetherUnderlayManager`
+Aether Smart از NetworkCapabilities و LinkProperties برای نوع اتصال، validation، ظرفیت تخمینی لینک و وجود IPv4/IPv6 استفاده می‌کند. نوع شبکهٔ Cellular به‌تنهایی کشور، اپراتور یا منطقهٔ SNI را مشخص نمی‌کند؛ به همین دلیل انتخاب منطقه‌ای SNI دیگر از روی موبایل/roaming حدس زده نمی‌شود. کاندیداهای global پیش‌فرض‌اند و مجموعهٔ منطقه‌ای فقط با ترجیح صریح قابل انتخاب است.
 
-### ۳.۳ پل GHOST → اتر (کامل)
+پروفایل Smart، محدودیت‌های اینترنت تأییدنشده و captive portal را بررسی می‌کند. مسیر آماده‌بودن SOCKS یک درخواست HTTP را از SOCKS محلی عبور می‌دهد؛ این آزمون، عبور ترافیک تمام برنامه‌ها از TUN را ثابت نمی‌کند.
 
-| ورودی GHOST | اثر روی اتر |
-|-------------|-------------|
-| enabled + intensity | ثبت در session meta؛ Advisor در Smart سخت‌گیرانه‌تر/آزادتر |
-| uTLS fingerprint | فقط presetهای CLI اتر: chrome, chrome-120, firefox, semi-python, go |
-| fragmentation | ترجیح مسیر MASQUE روی HTTP/2 وقتی intensity متوسط/زیاد |
-| zero_copy / udp_batch | hint به مسیر UDP/MASQUE و relay |
-| fq_codel / backlog | سقف صف userspace در مسیر تونل اتر |
-| iranian_decoy / cdn_decoy | فقط policy/meta برای UI و انتخاب SNI pool هوشمند — بدون ادعای packet morph |
-| double_hop | ترجیح underlay Psiphon/Tor در Smart اگر intensity بالا و شبکه محدود |
+## ۵. DPI یاب و سلامت شبکه
 
-### ۳.۴ Aether Smart + GHOST (ترتیب)
-1. کاربر Connect یا Smart Setup
-2. `GhostConnectInterceptor` / StartPlanner → همگام‌سازی GHOST
-3. `AetherSmartAdvisor` شبکه فیزیکی را می‌خواند (نه IMSI/شماره)
-4. GHOST intensity/decoy/queue وارد پیشنهاد پروفایل می‌شود
-5. Scanner / RouteSelector / Underlay در صورت نیاز
-6. `TunnelReadiness` پروب SOCKS
-7. در قطع: interceptor disconnect + پاکسازی session meta
+DpiYabEngine اکنون سنجه‌های DNS، زمان اتصال TCP، پاسخ HTTPS، مشخصات کلی اتصال، IPv4/IPv6، MTU و شمارندهٔ کلی دستگاه را گزارش می‌کند. زمان TCP اتصال، ICMP RTT نیست؛ پراکندگی زمان چند مقصد نیز packet jitter نیست. TrafficStats مصرف اختصاصی Aether یا یک برنامه را جدا نمی‌کند.
 
-### ۳.۵ مرزهای صادقانه اتر (باید در UI هم باشد)
-- Smart تضمین اتصال همه شبکه‌ها نیست
-- پروب SOCKS ≠ اثبات ترافیک همه اپ‌ها از TUN
-- CPU/باتری گزارش‌شده لزوماً سهم فقط باینری اتر نیست
-- بدون روت: zero-copy/qdisc کرنل محدود
+GhostDpiDetector با چند درخواست HTTP نمی‌تواند SNI blocking، TLS fingerprint rejection، Active Probing یا نبود DPI را اثبات کند. نتیجه در این حالت INCONCLUSIVE باقی می‌ماند و خطا فقط به‌صورت ناهنجاری دسترسی HTTP گزارش می‌شود. از این امتیاز برای بالا بردن خودکار شدت GHOST استفاده نمی‌شود.
 
----
+## ۶. وضعیت اعتبارسنجی
 
-## ۴. جریان یکپارچه همه هسته‌ها
-
-```
-Connect pressed
-  → GhostModManager (policy)
-  → GhostConnectInterceptor.ConnectionPlan
-  → GhostMultiCoreBridge.apply(engineType, profile, plan)
-       ├─ XrayGhostAdapter
-       ├─ SingBoxGhostAdapter
-       ├─ AetherGhostAdapter (+ Smart hooks)
-       ├─ CrossChainGhostAdapter (per member)
-       └─ LifecycleOnlyAdapter (OC, Psiphon, Tor, SSH, DNS, WG…)
-  → engine start
-  → GhostAwareVpnHooks.onTunnelStarting (queue/zc hints)
-```
-
----
-
-## ۵. وضعیت انتشار
-
-- سیاست و آداپتور برای **همه هسته‌ها** تعریف شده است.
-- اجراشدن واقعی هر تیک = فقط اگر در JSON/link/config همان هسته دیده شود (`CONFIGURED`).
-- تکمیل اتر از نظر قابلیت محصول + پل GHOST در این سند و فایل‌های bridge آمده است.
-- آزمون دستگاه واقعی همچنان در `DEVICE_ACCEPTANCE_PLAN.md` و چک‌لیست نهایی.
+- تست‌های واحد Aether و GHOST در مخزن موجودند و برای رفتار جدید آزمون‌های تکمیلی اضافه شده‌اند.
+- این تغییرات هنوز به معنی سبز شدن CI، ساخت موفق APK/native binaries یا تأیید دستگاه واقعی نیستند.
+- معیار انتشار: اجرای Gradle tests، ساخت Android برای ABIهای پشتیبانی‌شده، آزمون end-to-end هر هسته، بررسی قطع/بازگشت مسیر، و آزمون برنامهٔ مستقل درون TUN.
