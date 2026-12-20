@@ -73,7 +73,9 @@ object GhostMultiCoreBridge {
         common.putAll(plan.engineExtras.filterKeys { key ->
             key !in UNSUPPORTED_GENERIC_FLAGS
         })
-        common.putAll(baseExtras)
+        common.putAll(baseExtras.filterKeys { key ->
+            key !in UNSUPPORTED_GENERIC_FLAGS
+        })
 
         val activeTlsKeys = listOf("force_utls", "enable_fragmentation").filter { key ->
             common[key] == true
