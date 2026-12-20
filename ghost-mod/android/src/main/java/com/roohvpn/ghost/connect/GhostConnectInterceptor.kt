@@ -39,12 +39,13 @@ object GhostConnectInterceptor {
             level = hints.level,
             engineExtras = primary,
             perEngineExtras = perEngine,
-            applyKernelAssist = hints.intensity >= 40,
-            spawnEphemeral = hints.ephemeralTunnels,
-            maxEphemeral = hints.maxEphemeral,
-            enableCovert = hints.enableCovertChannel,
-            enableDecoy = hints.enableDecoy,
-            morphPercentage = hints.morphPercentage,
+            // Kernel/ephemeral/decoy/morph operations remain off until a real per-core runtime exists.
+            applyKernelAssist = false,
+            spawnEphemeral = false,
+            maxEphemeral = 0,
+            enableCovert = false,
+            enableDecoy = false,
+            morphPercentage = 0,
             aetherTunnelPassThrough = true,
         )
     }
