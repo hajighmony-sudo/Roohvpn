@@ -28,7 +28,6 @@ object DpiYabSettingsScreen {
     val actions = listOf(
         Action("scan", "بررسی کیفیت شبکه"),
         Action("scan_latency", "فقط DNS و زمان اتصال"),
-        Action("toggle_apply_ghost", "اعمال تنظیمات GHOST به‌صورت دستی"),
     )
 
     fun sectionsAfterReport(r: DpiYabEngine.DpiYabReport): List<Pair<String, String>> = listOf(
@@ -48,10 +47,17 @@ object DpiYabSettingsScreen {
 
     fun runScan(
         context: Context,
-        applyToGhost: Boolean,
         onDone: (DpiYabEngine.DpiYabReport) -> Unit,
     ) {
-        // This scan currently returns no DPI-derived intensity suggestion.
-        GhostModManager.runDpiYab(context, applySuggestionToGhost = applyToGhost, onDone = onDone)
+        // Network diagnostics do not produce a DPI-derived intensity recommendation.
+        GhostModManager.runDpiYab(context, applySuggestionToGhost = false, onDone = onDone)
     }
+
+    /** Compatibility overload; the legacy toggle is intentionally ignored. */
+    @Deprecated("Network diagnostics do not produce a DPI-derived GHOST suggestion.")
+    fun runScan(
+        context: Context,
+        @Suppress("UNUSED_PARAMETER") applyToGhost: Boolean,
+        onDone: (DpiYabEngine.DpiYabReport) -> Unit,
+    ) = runScan(context, onDone)
 }
