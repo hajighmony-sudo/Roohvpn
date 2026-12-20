@@ -1,23 +1,32 @@
-# نقشه پروژه اتر-هوشمند
+# نقشه پروژه · شاخه اتر-هوشمند
 
-## 1) GHOST MOD
-- روشن/خاموش سراسری
-- شدت + دستی/خودکار
-- لایه‌ها: packet · protocol · iranian decoy · wormhole · zero-copy · queue
-- ZX ladder 0–5
-- اعمال روی Xray / sing-box / Aether / … در Connect
-- موتور: GhostModEngine v3
+همه موارد زیر داخل ریپو ثبت شده‌اند.
 
-## 2) DPI یاب (مستقل)
-- کاشی در تنظیمات → ورود به صفحه جزئیات
-- latency / IP / radio / anomalies / score
-- دکمه «اعمال پیشنهاد روی GHOST» اختیاری
+## GHOST MOD
+- `android/.../ghost/` — Manager، Engine v3، Connect، ZX، Decoy، Queue
+- روشن/خاموش · شدت · نردبان · پروفایل iran_*
 
-## 3) اتر
-- پروتکل، dialMode، SNI، underlay، scan، exit node
-- AetherSmartPolicy + AetherControllerHints
-- پل GHOST فقط وقتی GHOST روشن است
+## DPI یاب (جدا)
+- `ghost/dpi/DpiYabEngine.kt`
+- تنظیمات › کاشی › `settings/dpi_yab`
 
-## 4) UI
-- آیکون‌های لانچر (۸)
-- Settings rows: GHOST، DPI یاب، آیکون‌ها
+## اتر هوشمند Ultra
+- `aether/AetherSmartPolicy.kt`
+- `aether/AetherNetworkAutofill.kt` — پر کردن از اینترنت کاربر
+- `aether/AetherIranCatalog.kt` — DNS/SNI ایرانی
+- `aether/AetherAntiDpiStrategy.kt` — ۱۱ حالت + Dual-Path
+- `aether/AetherGhostBridge.kt`
+- فقط پروتکل دستی (+ خودکار)
+
+## فلاشر
+- `flasher/FlasherController.kt`
+- `flasher/FlasherSmartTile.kt` — کاشی تنظیمات هوشمند
+
+## آیکون‌ها
+- `ghost/ui/AppIconCatalog.kt` + Applier
+
+## Connect
+- `ghost/connect/ConnectPipeline.kt`
+
+## اسناد
+`docs/00`…`13` · `COMPLETE_CHAT_FEATURES.md` · `README.md`
