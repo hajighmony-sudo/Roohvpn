@@ -125,7 +125,6 @@ class AetherSmartAdvisorTest {
         assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
         assertEquals(AetherTor.OFF, profile.tor)
         assertNull(profile.masqueSni)
-        assertFalse(profile.masqueSni in AetherSmartSniPool.IRANIAN_PRIMARY)
         assertTrue(profile.fragment)
         assertTrue(profile.remark.contains("سایفون"))
         assertEquals(null, profile.endpoint)
@@ -177,7 +176,7 @@ class AetherSmartAdvisorTest {
         assertEquals(AetherTor.OFF, profile.tor)
         assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
         assertNotNull(profile.masqueSni)
-        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni))
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni.orEmpty()))
     }
 
     @Test
@@ -428,7 +427,6 @@ class AetherSmartAdvisorTest {
         val profile = AetherSmartAdvisor.profileFor(assessment)
         assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
         assertNull(profile.masqueSni)
-        assertFalse(profile.masqueSni in AetherSmartSniPool.IRANIAN_PRIMARY)
     }
 
     @Test
@@ -607,7 +605,6 @@ class AetherSmartAdvisorTest {
         assertEquals(null, profile.endpoint)
         assertTrue(profile.fragment)
         assertNull(profile.masqueSni)
-        assertFalse(profile.masqueSni in AetherSmartSniPool.IRANIAN_PRIMARY)
         assertEquals(
             AetherSmartAdvisor.CarrierPath.PSIPHON_TOR,
             AetherSmartAdvisor.carrierOf(profile),
