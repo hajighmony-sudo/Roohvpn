@@ -56,7 +56,6 @@ class AetherSmartAdvisorTest {
         assertEquals(AetherPsiphon.OFF, profile.psiphon)
         assertEquals(AetherTor.OFF, profile.tor)
         assertNull(profile.masqueSni)
-        assertFalse(profile.masqueSni in AetherSmartSniPool.IRANIAN_PRIMARY)
         assertFalse(assessment.enableFragment)
     }
 
@@ -110,7 +109,7 @@ class AetherSmartAdvisorTest {
     }
 
     @Test
-    fun heavilyRestrictedCellularChoosesPsiphonAndIranianSni() {
+    fun heavilyRestrictedCellularChoosesPsiphonWithoutInferringSniRegion() {
         val assessment = AetherSmartAdvisor.recommendFull(
             access = AetherSmartAdvisor.Access.CELLULAR,
             metered = true,
@@ -177,7 +176,8 @@ class AetherSmartAdvisorTest {
         assertEquals(null, profile.endpoint)
         assertEquals(AetherTor.OFF, profile.tor)
         assertEquals(AetherPsiphon.INSIDE, profile.psiphon)
-        assertNull(profile.masqueSni)
+        assertNotNull(profile.masqueSni)
+        assertTrue(AetherSmartSniPool.IRANIAN_PRIMARY.contains(profile.masqueSni))
     }
 
     @Test
