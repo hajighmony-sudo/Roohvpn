@@ -167,15 +167,15 @@ object AetherSmartDiagnostics {
         val average = successful.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
         // Compare repeat samples to the same endpoint; cross-endpoint latency differences
         // are not jitter and must not influence the quality decision.
-        val jitterSamples = samples.groupBy { it.host }.values.flatMap { group ->
+        val tcpConnectSpreadSamples = samples.groupBy { it.host }.values.flatMap { group ->
             group.mapNotNull { it.latencyMs }.zipWithNext { a, b -> abs(a - b) }
         }
-        val jitter = jitterSamples.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
+        val tcpConnectSpread = tcpConnectSpreadSamples.takeIf { it.isNotEmpty() }?.average()?.roundToInt()?.toLong()
         val probeFailure = if (samples.isEmpty()) null else (failures * 100.0 / samples.size).roundToInt()
         val score = if (average == null || probeFailure == null) null else {
             (100.0 - probeFailure * 0.55 -
                 (average / 20.0).coerceAtMost(25.0) -
-                ((jitter ?: 0L) / 8.0).coerceAtMost(20.0))
+                ((tcpConnectSpread ?: 0L) / 8.0).coerceAtMost(20.0))
                 .roundToInt().coerceIn(0, 100)
         }
 
@@ -199,7 +199,7 @@ object AetherSmartDiagnostics {
             averageTcpConnectMs = average,
             httpsResponseMs = https?.first,
             httpsReachable = https?.second,
-            jitterMs = jitter,
+            jitterMs = tcpConnectSpread,
             tcpProbeFailurePercent = probeFailure,
             sampleCount = samples.size,
             qualityScore = score,
