@@ -1,114 +1,67 @@
-# اتر هوشمند — گسترش کامل
+# Aether Smart — مشخصات فنی قابل اتکا
 
-## اصل طراحی
-تقریباً **همه فیلدها خودکار** و بر اساس اینترنت کاربر (نوع شبکه، پهنای‌باند، اپراتور، نتیجه DPI یاب، پایداری).
+## اصل تصمیم‌گیری
 
-**تنها کنترل دستی:** انتخاب **پروتکل**
-- لیست: `wg` · `masque` · `gool` · `mim` · `wiw`
-- گزینه **`خودکار`**: موتور بر اساس اینترنت کاربر پروتکل را برمی‌گزیند
+Aether Smart از وضعیت فیزیکی شبکه برای انتخاب یک پروفایل محافظه‌کار و قابل بازیابی استفاده می‌کند؛ نه برای حدس‌زدن کشور، اپراتور یا نوع DPI.
 
-SNI، DNS، dialMode، underlay، IP version، scan، keepalive و … → **auto از شبکه** (قابل override فقط در حالت پیشرفته مخفی، نه UI اصلی).
+منابع مجاز این تصمیم:
+- نوع اتصال Android: Wi-Fi، Cellular، Ethernet یا سایر
+- اینترنت موجود/تأییدشده و captive portal
+- metered و roaming به‌صورت capability سطح شبکه
+- downstream/upstream تخمینی Android
+- IPv4/IPv6 و نتیجهٔ آزمون واقعی مسیر SOCKS
 
----
+این ماژول برای این تصمیم به شماره تلفن، IMSI، ICCID، شناسه سیم‌کارت، مخاطبین یا موقعیت مکانی نیاز ندارد. Cellular به معنی ایران نیست.
 
-## پر شدن از اینترنت کاربر
+## مسیر پروفایل و اتصال
 
-| سیگنال | اثر روی اتر |
-|--------|-------------|
-| Cellular + اپراتور ایرانی | DNS ایرانی · SNI ایرانی معروف · morph/decoy تمایل |
-| Wi‑Fi محدود / bandwidth کم | masque/gool ترجیحی · dialMode قوی‌تر · scan |
-| Bandwidth بالا و پایدار | wg یا masque سبک · zero-copy lean |
-| DPI یاب high/extreme | پروتکل دوپرش · underlay · استراتژی چندمسیره |
-| IPv6 فقط / dual | ipVersion مطابق |
-| Roaming | محافظه‌کار · reconnect کوتاه |
+1. AetherSmartAdvisor.assess() وضعیت شبکه را از NetworkCapabilities ارزیابی می‌کند.
+2. startBlockReason() در نبود اینترنت، captive portal یا شبکهٔ هنوز تأییدنشده، شروع را متوقف می‌کند.
+3. createProfile() پروفایل Aether را بر اساس شرایط لینک و runtime carrierهای داخلی موجود انتخاب می‌کند.
+4. AetherCoreManager پردازش native، پورت محلی و lifecycle سرویس‌های داخلی Aether را مدیریت می‌کند.
+5. Scanner و RouteSelector مسیرهای قابل‌استفاده را بررسی می‌کنند.
+6. TunnelReadiness یک درخواست HTTP از SOCKS محلی عبور می‌دهد.
+7. آخرین مسیر تأییدشده در recovery ledger نگهداری می‌شود تا هنگام شکست مسیر فعلی، fallback تکراری یا ناسازگار انتخاب نشود.
 
----
+آزمون SOCKS محلی معادل آزمون عبور ترافیک همهٔ برنامه‌ها از TUN نیست. برای پذیرش نهایی، یک برنامهٔ آزمایشی مستقل باید از مسیر per-app VPN عبور داده شود.
 
-## DNS ایرانی (استخر)
-برای resolve / DoH-like hint وقتی شبکه داخلی است (نمونه عمومی شناخته‌شده؛ لیست قابل به‌روز):
-- `178.22.122.100` · `185.51.200.2` (شبکه الکترو)
-- `10.202.10.10` · `10.202.10.11` (رادار بازی / شاتل‌محور در برخی منابع)
-- `172.29.0.100` · `172.29.2.100` (برخی اپراتورها)
-- Fallback عمومی فقط اگر داخلی fail شد: `1.1.1.1` / `8.8.8.8`
+## GHOST در Aether
 
-سیاست: **اول استخر ایرانی** روی نت داخلی؛ در تونل بعد از اتصال می‌تواند به resolver تونل سوئیچ کند.
+AetherGhostAdapter فقط گزینه‌هایی را تغییر می‌دهد که CLI همان نسخهٔ Aether می‌شناسد:
+- Fragmentation برای پروفایل MASQUE در مسیر HTTP/2
+- TLS fingerprint از presetهای شناخته‌شده و پشتیبانی‌شده در CLI
 
----
+برای WireGuard خالص، گزینه‌های TLS/Fragment/uTLS تزریق نمی‌شوند. fingerprint ناشناخته نیز fingerprint اصلی پروفایل را جایگزین نمی‌کند. GHOST عمومی در Aether به‌معنی اجرای Fake Packet، TTL، Desync، Decoy، traffic morphing، Dual-Path Race یا Zero-Copy نیست.
 
-## SNIهای معروف ایرانی (استخر استتار ظاهری)
-نام‌های پرکاربرد وب/اپ داخلی برای حالت decoy/fronting **مفهومی** (انتخاب خودکار):
-- `www.digikala.com`
-- `www.aparat.com`
-- `rubika.ir` / دامنه‌های مرتبط سرویس داخلی
-- `www.digikala.com` · `torob.com` · `www.sheypoor.com`
-- `www.irancell.ir` · `mci.ir` · `www.shaparak.ir`
-- بانک/پرداخت و CDN داخلی رایج در لیست قابل‌تمدید
+## انتخاب SNI و منطقه
 
-حالت SNI در UI اصلی نیست؛ **AUTO** از این استخر + استخر بین‌المللی مجاز (مثل chess/cloudflare در مسیر CDN) بر اساس نوع فیلتر.
+نوع اتصال، metered بودن یا roaming موقعیت جغرافیایی کاربر را تعیین نمی‌کند. کاندیداهای عمومی/بین‌المللی ترتیب پیش‌فرض را دارند. دامنه‌های منطقه‌ای در pool باقی می‌مانند، اما فقط در صورت انتخاب صریح منطقه/ترجیح کاربر باید اولویت بگیرند. نام میزبان به‌تنهایی تضمین نمی‌کند که مقصد، gateway یا MASQUE را بپذیرد؛ Scanner و آزمون readiness مرجع نهایی‌اند.
 
----
+## DPI Yab
 
-## ضد DPI — روش اول: ۱۱ حالت
+DPI Yab در نسخهٔ فعلی ابزار بررسی کیفیت دسترسی شبکه است:
+- DNS resolution
+- TCP connect time
+- HTTPS reachability/status
+- NetworkCapabilities و LinkProperties کلی
+- IPv4/IPv6 و MTU
+- شمارندهٔ کلی دریافت/ارسال دستگاه
 
-### ۵ روش جدیدتر (نسل اخیر)
-1. **DecoyDial / SNI-Spoof path** — مسیر dial با نام ظاهری مجاز + IP CDN
-2. **Reality / گواهی واقعی** — استتار TLS به مقصد واقعی
-3. **MASQUE / HTTP/3 camouflage** — ترافیک شبیه وب‌مدرن
-4. **uTLS fingerprint rotate** — چرخش اثرانگشت کلاینت
-5. **Adaptive ladder** — تغییر لایه با فشار DPI (از GHOST ladder)
+این داده‌ها ICMP ping، IP packet-loss یا تشخیص نوع DPI نیستند. Timeout ممکن است از DNS، مسیر، سرور، TLS، captive portal یا مشکل موقتی ناشی شود. بنابراین DPI Yab شدت خودکار GHOST یا روش ضد DPI تعیین نمی‌کند.
 
-### ۵ روش کلاسیک‌تر
-6. **Fragmentation** — تکه‌تکه کردن شروع TLS
-7. **Padding / shape noise** — نویز اندازه بسته
-8. **WebSocket / gRPC wrap** — پیچیدن در پروتکل وب
-9. **Multi-hop / chain** — یک پرش اضافه
-10. **Simple domain front style** — SNI ≠ مقصد واقعی (مفهومی)
+## قابلیت‌هایی که نباید آماده معرفی شوند
 
-### روش ۱۱ — ترکیبی
-**Hybrid-All**: همزمان چند لایه سبک از بالا + انتخاب هوشمند شدت تا ترافیک نشکند.
+در مسیر فعلی Aether/GHOST، این گزینه‌ها عملیاتی محسوب نمی‌شوند:
+- Fake packet و TCP desynchronization
+- جعل ترافیک برنامه‌های ایرانی یا CDN
+- Domain fronting عمومی
+- Dual Path Race موازی
+- FQ-CoDel و kernel zero-copy
+- IP packet-loss و ICMP ping واقعی
+- تشخیص قطعی SNI blocking یا Active Probing
 
-در اتر: `anti_dpi_mode = 1…11` فقط policy id؛ اجرا داخل هسته/GHOST hints.
+این موارد تا زمانی که builder/native adapter واقعی و تست end-to-end نداشته باشند، صرفاً ایده یا مدل برنامه‌ریزی‌اند؛ نه قابلیت قابل استفاده.
 
----
+## تست و انتشار
 
-## ضد DPI — روش دوم: استراتژی «دیوار · گلوله · خمپاره» (چندمسیره)
-
-مفهوم محصولی (نه دستور ساخت بسته):
-
-```
-        ┌─ گلوله (مسیر مستقیم تعاملی) ──► سوراخ در دیوار DPI
-تونل ──┤
-        └─ خمپاره (مسیر هوایی / پیشران جدید) ──► عبور از بالای دیوار
-                 └─ سر جنگی بالستیک (ترکیب نو+کهنه) ──► تحویل پایدار
-```
-
-| جزء | نقش در اتر هوشمند |
-|-----|---------------------|
-| **دیوار** | DPI / middlebox |
-| **گلوله** | مسیر اصلی: Reality/MASQUE + adaptive fingerprint — سریع، مستقیم، تعاملی |
-| **خمپاره پیشران** | مسیر موازی/پشتیبان: تکنیک نسل جدید (مثل DecoyDial + ladder) برای «رد شدن از محدودیت» وقتی مسیر مستقیم تحت فشار است |
-| **جداکننده + سر جنگی** | بعد از عبور اولیه: ترکیب روش کلاسیک (fragment/padding) + جدید (uTLS/Reality) برای پایداری session |
-
-**شلیک همزمان:** هر دو مسیر از نظر سیاست فعال می‌شوند؛ ترافیک واقعی روی مسیری که زودتر/پایدارتر handshake داد می‌ماند (racing / failover). این همان ایده Smart Connect + dual strategy است.
-
-کد: `AetherAntiDpiStrategy.DUAL_PATH_BALLISTIC`
-
----
-
-## پروتکل خودکار (تنها بخش نیمه‌دستی)
-
-| شرط شبکه | انتخاب auto |
-|----------|-------------|
-| DPI extreme / timeout بالا | gool یا mim |
-| bandwidth کم + wifi | masque |
-| cellular ایران پایدار | masque یا wg |
-| سیگنال خوب + bw بالا | wg |
-| کاربر دستی انتخاب کرده | همان — auto غیرفعال |
-
----
-
-## خلاقیت اضافه
-- **Shadow DNS order**: ایرانی → تونل → عمومی
-- **SNI weather**: چرخش SNI ایرانی بر اساس ساعت/روز برای کاهش الگوی ثابت
-- **Fail-silent**: اگر مسیر گلوله fail شد بدون نویز UI فقط خمپاره
-- **GHOST bind**: وقتی GHOST روشن است، mode ۱۱ یا DUAL_PATH با شدت هم‌تراز می‌شود
+تست‌های Aether profile, parser, adapter, route/recovery و SNI pool باید روی CI اجرا شوند. همچنین لازم است ساخت Android و native binary برای هر ABI و آزمون واقعی با شبکه‌های Wi-Fi، cellular، metered، roaming، captive portal و قطع/وصل مسیر انجام شود. تا پیش از سبزشدن build و پذیرش دستگاه واقعی، این شاخه را «آماده انتشار نهایی» تلقی نکنید.
