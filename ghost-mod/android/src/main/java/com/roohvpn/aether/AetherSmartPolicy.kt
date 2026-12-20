@@ -1,8 +1,6 @@
 package com.roohvpn.aether
 
-/**
- * سیاست کامل اتر هوشمند (PattNG / ArasClient الهام).
- */
+/** سیاست اتر + سازگاری با autofill شبکه. */
 object AetherSmartPolicy {
 
     enum class Protocol { WG, MASQUE, GOOL, MIM, WIW }
@@ -44,70 +42,37 @@ object AetherSmartPolicy {
     fun fromGhostExtras(extras: Map<String, Any>, base: ProfileHints = ProfileHints()): ProfileHints {
         if (extras.isEmpty()) return base
         val intensity = (extras["ghost_intensity"] as? Number)?.toInt() ?: 0
-        val level = (extras["ghost_level"] as? String)?.lowercase().orEmpty()
+        val dpiScore = (extras["dpi_score"] as? Number)?.toInt()
+            ?: (extras["aether_dpi_score"] as? Number)?.toInt() ?: 0
         val decoyCdn = extras["decoy_cdn_enabled"] == true || extras["hybrid_decoy"] == true
-        val high = intensity >= 71 || level == "high"
-        val ladder = (extras["ghost_ladder"] as? Number)?.toInt() ?: 0
+        val high = intensity >= 71 || dpiScore >= 70
 
         var protocol = base.protocol
         var dial = base.dialMode
-        var sni = base.sniMode
         var underlay = base.underlay
         var frag = base.fragmentation
 
         when {
-            high || ladder >= 4 -> {
-                protocol = when (protocol) {
-                    Protocol.WG -> Protocol.GOOL
-                    else -> protocol
-                }
-                if (decoyCdn || ladder >= 3) dial = DialModePreset.DECOY222_AUTO
-                sni = SniMode.AUTO
+            high -> {
+                if (protocol == Protocol.WG) protocol = Protocol.GOOL
+                dial = DialModePreset.DECOY222_AUTO
                 frag = true
             }
-            intensity >= 40 || ladder >= 2 -> {
+            intensity >= 40 || dpiScore >= 40 -> {
                 if (protocol == Protocol.WG) protocol = Protocol.MASQUE
                 if (decoyCdn) dial = DialModePreset.OOB_0_0
-                sni = SniMode.AUTO
             }
             decoyCdn -> dial = DialModePreset.OOB_0
         }
-
-        val dpiLevel = (extras["dpi_level"] as? String)?.lowercase()
-        if (dpiLevel == "high" || dpiLevel == "extreme") {
-            if (underlay == Underlay.NONE) underlay = Underlay.PSIPHON
-            if (protocol == Protocol.WG) protocol = Protocol.MASQUE
-            dial = DialModePreset.DECOY222_AUTO
-        }
+        if (dpiScore >= 80 && underlay == Underlay.NONE) underlay = Underlay.PSIPHON
 
         return base.copy(
             protocol = protocol,
             dialMode = dial,
-            sniMode = sni,
+            sniMode = SniMode.AUTO,
             underlay = underlay,
             fragmentation = frag || extras["enable_fragmentation"] == true,
-            scanOnEmptyEndpoint = true,
-            preferLastGoodEndpoint = true,
         )
-    }
-
-    fun smartConnectWeight(
-        connectedOk: Boolean,
-        latencyMs: Long?,
-        protocol: Protocol,
-        dpiLevel: String?,
-    ): Long {
-        if (!connectedOk) return Long.MAX_VALUE / 4
-        var w = latencyMs ?: 5_000L
-        if (dpiLevel == "high" || dpiLevel == "extreme") {
-            w += when (protocol) {
-                Protocol.WG -> 800L
-                Protocol.MASQUE -> 100L
-                Protocol.GOOL, Protocol.MIM -> 0L
-                Protocol.WIW -> 50L
-            }
-        }
-        return w
     }
 
     fun toEngineMap(h: ProfileHints): Map<String, Any> = mapOf(

@@ -1,16 +1,11 @@
-# ثبت نهایی در شاخه اتر-هوشمند
+# اتر هوشمند Ultra + بقیه
 
-## مرتب‌سازی
-PROJECT_INDEX + README ساختار پوشه
+## اتر
+- فقط پروتکل دستی (+ گزینه خودکار)
+- بقیه فیلدها از اینترنت کاربر (AetherNetworkAutofill)
+- DNS/SNI ایرانی + CDN safe
+- ۱۱ حالت ضد DPI + Dual-Path Ballistic (گلوله/خمپاره)
+- سند 13_AETHER_SMART_ULTRA.md
 
-## GHOST v3
-پروفایل iran_mobile/home/restricted · ladder 0–5 · adapt() · liveStatus غنی · multi-engine
-
-## DPI یاب مستقل
-کاشی navigable → صفحه settings/dpi_yab · اسکن بدون اجبار اعمال روی GHOST
-
-## اتر کامل
-همه presetها + keepalive/reconnect + ladder-aware policy
-
-## آیکون‌ها · ConnectPipeline · ZX · Decoy · Queue
-طبق اسناد 07–11
+## GHOST · DPI یاب · فلاشر · آیکون‌ها
+طبق اسناد قبلی روی اتر-هوشمند
