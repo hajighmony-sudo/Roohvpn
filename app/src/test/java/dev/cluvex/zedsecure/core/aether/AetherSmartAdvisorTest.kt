@@ -495,6 +495,19 @@ class AetherSmartAdvisorTest {
         assertFalse(assessment.enableFragment)
     }
 
+
+    @Test
+    fun cellularTransportDoesNotPrioritizeRegionalSniWithoutExplicitPreference() {
+        val candidates = AetherSmartSniPool.orderedCandidates(
+            access = AetherSmartAdvisor.Access.CELLULAR,
+            metered = true,
+            preferIranian = false,
+        )
+
+        assertTrue(candidates.isNotEmpty())
+        assertTrue(AetherSmartSniPool.GLOBAL_FALLBACK.contains(candidates.first()))
+    }
+
     @Test
     fun sniPoolCanStayUnsetOnCleanWifi() {
         val sni = AetherSmartSniPool.preferredSni(
