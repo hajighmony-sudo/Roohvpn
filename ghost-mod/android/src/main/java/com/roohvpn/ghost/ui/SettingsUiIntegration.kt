@@ -5,7 +5,7 @@ import com.roohvpn.ghost.global.GhostModManager
 
 /**
  * ردیف‌های تنظیمات برای همه تم‌ها.
- * DPI یاب = کاشی جدا با قابلیت ورود به صفحه [DpiYabSettingsScreen.ROUTE]
+ * بررسی شبکه = کاشی جدا با قابلیت ورود به صفحه [DpiYabSettingsScreen.ROUTE]
  */
 object SettingsUiIntegration {
 
@@ -35,7 +35,7 @@ object SettingsUiIntegration {
                 id = "ghost_toggle",
                 titleFa = "GHOST MOD",
                 subtitleFa = if (ghostOn) {
-                    "روشن · شدت ${GhostModManager.currentIntensity()} · ضد DPI"
+                    "روشن · شدت ${GhostModManager.currentIntensity()} · آداپتور هسته‌محور"
                 } else {
                     "خاموش"
                 },
@@ -44,7 +44,7 @@ object SettingsUiIntegration {
             Row(
                 id = "ghost_open",
                 titleFa = "تنظیمات GHOST",
-                subtitleFa = "شدت · Decoy · صف · نردبان",
+                subtitleFa = "شدت · Fragment · uTLS · گزارش سازگاری هسته",
                 type = Type.GHOST_OPEN,
                 navigable = true,
                 route = "settings/ghost",
@@ -52,7 +52,7 @@ object SettingsUiIntegration {
             Row(
                 id = DpiYabSettingsTile.ID,
                 titleFa = DpiYabSettingsTile.TITLE_FA,
-                subtitleFa = "ورود · اسکن شبکه و نشانه‌های DPI",
+                subtitleFa = "DNS · TCP · HTTPS · وضعیت دسترسی شبکه",
                 type = Type.DPI_YAB,
                 navigable = true,
                 route = DpiYabSettingsScreen.ROUTE,
@@ -73,7 +73,7 @@ object SettingsUiIntegration {
     }
 
     fun onDpiYabScan(context: Context, onReport: (com.roohvpn.ghost.dpi.DpiYabEngine.DpiYabReport) -> Unit) {
-        // اسکن DPI یاب؛ پیشنهاد شدت فقط اگر کاربر بعداً ACTION_APPLY بزند یا apply=true
+        // بررسی دسترسی شبکه؛ این گزارش نوع یا شدت DPI را تعیین نمی‌کند.
         GhostModManager.runDpiYab(context, applySuggestionToGhost = false, onDone = onReport)
     }
 
