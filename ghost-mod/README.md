@@ -1,23 +1,10 @@
-# GHOST MOD + اتر هوشمند + DPI یاب + آیکون‌ها
-**شاخه:** اتر-هوشمند · بسته نهایی یکپارچه
+# بسته کامل · شاخه اتر-هوشمند
 
-## ماژول‌ها
-| ماژول | مسیر | کار |
-|--------|------|-----|
-| GHOST | `android/.../ghost/` | روشن/خاموش، شدت، Decoy، صف، همه هسته‌ها |
-| ZX ladder | `ghost/zx/` | نردبان ۶ لایه + پروفایل |
-| DPI یاب | `ghost/dpi/` | تأخیر، IP، رادیو، score |
-| اتر هوشمند | `aether/` | wg/masque/gool/mim + dialMode + SNI + GHOST bridge |
-| آیکون‌ها | `ghost/ui/AppIcon*` | ۸ آیکون لانچر قابل اعمال |
-| فلاشر | `flasher/` | از پورت ZX |
+| بخش | مستقل؟ | ورود UI |
+|-----|--------|----------|
+| **GHOST MOD** | بله | Long-press تنظیمات / کاشی GHOST / سوئیچ |
+| **DPI یاب** | بله (جدا از GHOST) | تنظیمات → کاشی DPI یاب → صفحه جزئیات |
+| **اتر هوشمند** | بله | پروفایل اتر + Connect + پل اختیاری GHOST |
+| **آیکون‌ها** | بله | تنظیمات → رابط کاربری → آیکون‌ها |
 
-## Connect
-`GhostConnectInterceptor.onConnectPressed` → plan برای xray/sing-box/aether
-
-## تنظیمات UI
-- Long-press ۲ث تنظیمات → Smart Settings / GHOST
-- کاشی **DPI یاب**
-- **آیکون‌ها** → انتخاب و اعمال لانچر
-
-## اسناد
-`docs/00` … `12` + `FINAL_CHECKLIST.md` + `COMPLETE_CHAT_FEATURES.md`
+GHOST و DPI یاب **یکی نیستند**: DPI یاب فقط تشخیص/گزارش می‌دهد؛ GHOST سیاست ضد DPI و تونل را اعمال می‌کند. DPI یاب می‌تواند شدت پیشنهادی به GHOST بدهد اگر کاربر بخواهد.

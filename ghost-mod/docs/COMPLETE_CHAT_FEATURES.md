@@ -1,10 +1,7 @@
-# بسته کامل گفتگو → اتر-هوشمند
+# ثبت کامل چت روی اتر-هوشمند
 
-GHOST MOD (روشن/خاموش، Decoy، صف، ZX، همه هسته)  
-DPI یاب (latency/IP/radio/score)  
-اتر هوشمند (PattNG/Aras: protocol, dialMode, SNI, underlay, Smart Connect bridge)  
-آیکون‌های لانچر (۸ طرح ROOHVPN قابل انتخاب و اعمال)  
-ConnectPipeline یکپارچه  
-SettingsUiIntegration برای همه تم‌ها  
-
-ورود: `ghost-mod/README.md`
+- GHOST v3 شبیه ZX: پروفایل iran_mobile/home/restricted · نردبان ۶ لایه · visibility · همه هسته‌ها
+- DPI یاب مستقل در تنظیمات با صفحه ورود جدا
+- اتر کامل: protocol/dial/SNI/underlay/scan/retry + GHOST bridge
+- آیکون‌ها · ConnectPipeline · SettingsUiIntegration
+- اسناد 00–13
