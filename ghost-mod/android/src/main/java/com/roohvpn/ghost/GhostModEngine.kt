@@ -3,7 +3,6 @@ package com.roohvpn.ghost
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.telephony.TelephonyManager
 import android.util.Log
 import com.roohvpn.ghost.integration.GhostEngineInterceptor
 import java.util.concurrent.CopyOnWriteArrayList
@@ -25,6 +24,7 @@ class GhostModEngine(private val context: Context) {
     private val activeEngineIds = CopyOnWriteArrayList<String>()
     private val sessionStartMs = AtomicLong(0)
     private val adaptCount = AtomicLong(0)
+    @Volatile private var networkAssessment: String = "not_assessed"
 
     data class LiveStatus(
         val enabled: Boolean,
@@ -43,6 +43,7 @@ class GhostModEngine(private val context: Context) {
         val nativeReady: Boolean,
         val sessionAgeSec: Long,
         val adaptCount: Long,
+        val networkAssessment: String = "not_assessed",
     )
 
     init {
@@ -140,7 +141,8 @@ class GhostModEngine(private val context: Context) {
         if (config.mode == GhostModConfig.Mode.AUTOMATIC) runAutomaticAnalysis()
         syncLadderFromIntensity()
         running = true
-        visibility = "invisible"
+        // No DPI detector currently supplies confirmed visibility evidence.
+        visibility = "unknown"
         sessionStartMs.set(System.currentTimeMillis())
         Log.i(tag, "START profile=$profileId ladder=$ladderLevel intensity=${config.intensity}")
     }
@@ -179,10 +181,10 @@ class GhostModEngine(private val context: Context) {
         base["ghost_ladder"] = ladderLevel
         base["ghost_visibility"] = visibility
         if (engineId.contains("aether", ignoreCase = true)) {
+            // Aether receives supported changes through AetherGhostAdapter in StartPlanner.
+            // These values are session metadata only, not native decoy/queue instructions.
             base["aether_tunnel_pass_through"] = true
-            base["aether_apply_decoy"] = config.manual.decoyCdnEnabled || config.manual.hybridDecoy
-            base["aether_apply_iranian_decoy"] = config.manual.iranianDecoyEnabled
-            base["aether_queue_hints"] = true
+            base["aether_adapter_required"] = true
             base["aether_ladder"] = ladderLevel
         }
         return base
@@ -224,55 +226,39 @@ class GhostModEngine(private val context: Context) {
             nativeReady = nativeReady,
             sessionAgeSec = age,
             adaptCount = adaptCount.get(),
+            networkAssessment = networkAssessment,
         )
     }
 
+    /**
+     * Automatic mode records coarse, non-identifying link conditions only.
+     * It never assumes that every cellular user is in a particular country/operator
+     * and never enables decoy, morphing, zero-copy or queue features without a
+     * core-specific implementation.
+     */
     fun runAutomaticAnalysis() {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val net = cm?.activeNetwork
-        val caps = net?.let { cm.getNetworkCapabilities(it) }
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = manager?.activeNetwork
+        val capabilities = network?.let { manager.getNetworkCapabilities(it) }
 
-        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        val downstream = caps?.linkDownstreamBandwidthKbps ?: 0
+        val networkType = when {
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+            else -> "unknown"
+        }
+        val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val metered = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
+        val downstream = capabilities?.linkDownstreamBandwidthKbps?.coerceAtLeast(0) ?: 0
+        val upstream = capabilities?.linkUpstreamBandwidthKbps?.coerceAtLeast(0) ?: 0
 
-        var intensity = config.intensity
-        var manual = config.manual
-        var prof = profileId
+        networkAssessment = "type=$networkType; validated=$validated; metered=$metered; " +
+            "downstreamKbps=$downstream; upstreamKbps=$upstream"
 
-        if (cellular) {
-            intensity = maxOf(intensity, 50)
-            prof = if (prof == "auto") "iran_mobile" else prof
-            manual = manual.copy(
-                iranianDecoyEnabled = true,
-                iranianDecoyPercentage = maxOf(manual.iranianDecoyPercentage, 60),
-                hybridDecoy = true,
-                iranianMorphing = true,
-            )
-        }
-        if (wifi && downstream in 1 until 3_000) {
-            intensity = maxOf(intensity, 55)
-            prof = if (prof == "auto") "restricted_wifi" else prof
-            manual = manual.copy(decoyCdnEnabled = true, decoyCdnMode = "auto", hybridDecoy = true)
-        }
-        if (downstream >= 20_000) {
-            manual = manual.copy(zeroCopyEnabled = true, zeroCopyLevel = "auto", udpBatchIo = true)
-        }
-        runCatching {
-            val op = tm?.networkOperatorName?.lowercase().orEmpty()
-            if (listOf("mci", "irancell", "rightel", "همراه", "ایرانسل", "رایتل").any { it in op }) {
-                manual = manual.copy(iranianMorphing = true, iranianDecoyEnabled = true, reality = true)
-            }
-        }
-
-        profileId = prof
-        config = if (config.intensityLock) {
-            config.copy(manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
-        } else {
-            config.copy(intensity = intensity.coerceIn(0, 100), manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
-        }
+        // Preserve the user's explicit intensity and manual settings. A bandwidth estimate
+        // is not a DPI signal and is not sufficient evidence for changing anti-filter policy.
+        config = config.copy(mode = GhostModConfig.Mode.AUTOMATIC)
         syncLadderFromIntensity()
-        Log.i(tag, "auto profile=$profileId intensity=${config.intensity} ladder=$ladderLevel")
+        Log.i(tag, "auto assessment $networkAssessment; profile=$profileId intensity=${config.intensity}")
     }
 }
