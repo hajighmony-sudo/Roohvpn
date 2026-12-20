@@ -276,6 +276,38 @@ class ZedVpnService : VpnService() {
         }
     }
 
+    /**
+     * Bind the GHOST session report to the core(s) actually selected for this connection.
+     * Cross-chain members are listed independently because each member uses its own adapter.
+     */
+    private fun ghostEngineIdsFor(kind: String, configJson: String): List<String> {
+        fun idFor(memberKind: String): String = when (memberKind) {
+            VpnManager.KIND_XRAY -> "xray"
+            VpnManager.KIND_SINGBOX -> "sing-box"
+            VpnManager.KIND_AETHER -> "aether"
+            VpnManager.KIND_SNISPOOF -> "sni-spoof"
+            VpnManager.KIND_OPENCONNECT -> "openconnect"
+            VpnManager.KIND_PSIPHON -> "psiphon"
+            VpnManager.KIND_TOR -> "tor"
+            VpnManager.KIND_SSH -> "ssh"
+            VpnManager.KIND_DNS_TUNNEL -> "dns-tunnel"
+            VpnManager.KIND_MASTERDNS -> "masterdns"
+            VpnManager.KIND_IKEV2 -> "ikev2"
+            else -> memberKind.lowercase().ifBlank { "unknown" }
+        }
+
+        if (kind == VpnManager.KIND_CROSS_CHAIN) {
+            return runCatching {
+                val wrapper = JSONObject(configJson)
+                listOf(
+                    idFor(wrapper.optString("innerKind")),
+                    idFor(wrapper.optString("outerKind")),
+                ).filter { it != "unknown" }.distinct().ifEmpty { listOf("cross-chain") }
+            }.getOrElse { listOf("cross-chain") }
+        }
+        return listOf(idFor(kind))
+    }
+
     private fun startTunnel(configJson: String, socksPort: Int, kind: String) {
         awaitTeardown()
         if (sealed || stopRequests.get() != startMark) {
@@ -284,7 +316,7 @@ class ZedVpnService : VpnService() {
             return
         }
         val settings = SettingsRepository(this).settings.value
-        ghostModPlanForSession = GhostConnectInterceptor.onConnectPressed(this)
+        ghostModPlanForSession = GhostConnectInterceptor.onConnectPressed(this, ghostEngineIdsFor(kind, configJson))
         if (ghostModPlanForSession.ghostActive) {
             val coreLabel = when (kind) {
                 VpnManager.KIND_XRAY -> "Xray"
