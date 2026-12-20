@@ -17,7 +17,6 @@ object GhostStatusManager {
 
     private var status: GhostStatusAdvanced = GhostStatusAdvanced()
     private var currentProfileId: String = "auto"
-    private var consecutiveFailures: Int = 0
     private var currentLayer: GhostLayer = GhostLayer.SOFT
     private var lastCountryReport: GhostCountryNetProbe.CountryReport? = null
     private var lastDnsReport: GhostDnsHealth.Report? = null
@@ -31,14 +30,14 @@ object GhostStatusManager {
 
     suspend fun onEnabled(profileId: String = "auto") {
         currentProfileId = profileId
-        consecutiveFailures = 0
         currentLayer = GhostLayer.SOFT
         status = GhostStatusAdvanced(
             enabled = true,
             activeProfile = profileId,
             currentLayer = GhostLayer.SOFT,
-            visibility = VisibilityState.ADAPTING,
-            message = "Ghost Mode در حال راه‌اندازی…",
+            dpiLevel = DpiLevel.INCONCLUSIVE,
+            visibility = VisibilityState.UNKNOWN,
+            message = "GHOST روشن است؛ ارزیابی قطعی DPI در دسترس نیست.",
         )
         tick()
         startAutoTuneLoop()
@@ -48,7 +47,6 @@ object GhostStatusManager {
         loopJob?.cancel()
         loopJob = null
         status = GhostStatusAdvanced(enabled = false, message = "Ghost Mode خاموش")
-        consecutiveFailures = 0
         currentLayer = GhostLayer.SOFT
     }
 
@@ -68,43 +66,29 @@ object GhostStatusManager {
         if (!status.enabled) return status
         val detection = detector.detect()
         val now = currentTimeMillis()
-        val profile = GhostLayerProfiles.get(currentProfileId)
-        val visibility = when {
-            detection.level == DpiLevel.NONE -> VisibilityState.INVISIBLE
-            detection.level <= DpiLevel.LOW -> VisibilityState.UNDER_PRESSURE
-            else -> VisibilityState.ADAPTING
-        }
-        val action = if (detection.level >= DpiLevel.MEDIUM || consecutiveFailures >= 2) {
-            currentLayer = GhostLayer.fromLevel((currentLayer.level + 1).coerceAtMost(profile.maxLayer.level))
-            consecutiveFailures = 0
-            "escalate"
-        } else if (detection.level == DpiLevel.NONE) {
-            consecutiveFailures = 0
-            "stable"
-        } else {
-            consecutiveFailures++
-            "retry"
-        }
-        val successRate = if (detection.probes.isEmpty()) 0
-        else detection.probes.count { it.success && !it.resetDetected } * 100 / detection.probes.size
+        val successful = detection.successfulProbeCount
+        val total = detection.probes.size
+        val successRate = if (total == 0) 0 else successful * 100 / total
         val message = when {
-            detection.level == DpiLevel.NONE -> "DPI تشخیص داده نشد · لایه ${currentLayer.titleFa}"
-            action == "escalate" -> "تطبیق سطح · ${currentLayer.titleFa}"
-            else -> "DPI: ${detection.level.name} · لایه ${currentLayer.titleFa}"
+            total == 0 -> "داده‌ای برای ارزیابی دسترسی HTTP دریافت نشد؛ وضعیت DPI نامشخص است."
+            detection.failedProbeCount == 0 ->
+                "مقصدهای HTTP پاسخ دادند؛ این آزمون نبود DPI را اثبات نمی‌کند."
+            else ->
+                "${detection.failedProbeCount} مقصد HTTP پاسخ معتبر ندادند؛ علت از این آزمون قابل تعیین نیست."
         }
-        status = GhostStatusAdvanced(
+
+        // Never escalate the GHOST ladder from timeouts or HTTP response times alone.
+        status = status.copy(
             enabled = true,
             currentLayer = currentLayer,
-            dpiLevel = detection.level,
+            dpiLevel = DpiLevel.INCONCLUSIVE,
             dpiTypes = detection.types,
             lastCheckEpochMs = now,
             lastCheckIranTime = formatIranTime(now),
-            visibility = visibility,
+            visibility = VisibilityState.UNKNOWN,
             activeProfile = currentProfileId,
             successRatePercent = successRate,
             message = message,
-            trafficBeforeBytes = status.trafficBeforeBytes,
-            trafficAfterBytes = status.trafficAfterBytes,
         )
         return status
     }
@@ -112,20 +96,23 @@ object GhostStatusManager {
     suspend fun forceDetect(): GhostStatusAdvanced {
         val detection = detector.detect()
         val now = currentTimeMillis()
-        val visibility = when (detection.level) {
-            DpiLevel.NONE -> VisibilityState.INVISIBLE
-            DpiLevel.LOW -> VisibilityState.UNDER_PRESSURE
-            else -> VisibilityState.ADAPTING
+        val total = detection.probes.size
+        val successRate = if (total == 0) 0 else detection.successfulProbeCount * 100 / total
+        val message = when {
+            total == 0 -> "آزمون HTTP داده‌ای برنگرداند؛ نوع و شدت DPI نامشخص است."
+            detection.failedProbeCount == 0 ->
+                "آزمون HTTP موفق بود؛ نبود DPI یا نوع آن قابل نتیجه‌گیری نیست."
+            else ->
+                "آزمون HTTP دارای خطای دسترسی بود؛ این خطا به‌تنهایی نشانهٔ DPI نیست."
         }
         status = status.copy(
-            dpiLevel = detection.level,
+            dpiLevel = DpiLevel.INCONCLUSIVE,
             dpiTypes = detection.types,
             lastCheckEpochMs = now,
             lastCheckIranTime = formatIranTime(now),
-            visibility = visibility,
-            successRatePercent = if (detection.probes.isEmpty()) 0
-            else detection.probes.count { it.success } * 100 / detection.probes.size,
-            message = "تست دستی · DPI: ${detection.level.name}",
+            visibility = VisibilityState.UNKNOWN,
+            successRatePercent = successRate,
+            message = message,
         )
         return status
     }
@@ -152,8 +139,9 @@ object GhostStatusManager {
     }
 
     fun stealthPlan(): GhostStealthKit.DecoyPlan {
-        val under = status.visibility != VisibilityState.INVISIBLE || status.dpiLevel >= DpiLevel.MEDIUM
-        return GhostStealthKit.planForLayer(currentLayer, under)
+        val confirmedPressure = status.visibility == VisibilityState.UNDER_PRESSURE ||
+            status.dpiLevel >= DpiLevel.MEDIUM
+        return GhostStealthKit.planForLayer(currentLayer, confirmedPressure)
     }
 
     fun buildEngineHints(): Map<String, Any> {
@@ -161,6 +149,7 @@ object GhostStatusManager {
         val hints = mutableMapOf<String, Any>()
         hints["current_layer"] = currentLayer.name
         hints["dpi_level"] = status.dpiLevel.name
+        hints["dpi_status"] = "inconclusive"
         hints["profile"] = currentProfileId
         if (currentLayer.level >= GhostLayer.SOFT.level) {
             hints["reality"] = profile.useReality
@@ -171,19 +160,14 @@ object GhostStatusManager {
             hints["fragment_length"] = profile.fragmentLength
             hints["fragment_interval"] = profile.fragmentInterval
         }
-        if (currentLayer.level >= GhostLayer.HARD.level) {
-            hints["desync_mode"] = profile.desyncMode
-            hints["fake_packets"] = profile.fakePackets
-            hints["wrong_seq"] = profile.wrongSeq
-            hints["wrong_chksum"] = profile.wrongChksum
-            hints["ttl_trick"] = profile.ttlTrick
-        }
-        if (currentLayer.level >= GhostLayer.SHAPING.level) {
-            hints["noise"] = profile.noiseEnabled
-            hints["noise_bytes"] = profile.noiseBytes
-            hints["padding"] = profile.paddingEnabled
-            hints["traffic_shaping"] = profile.trafficShaping
-        }
+        // The following profile fields remain descriptive only until a core-specific adapter exists.
+        hints["desync_supported"] = false
+        hints["fake_packets_supported"] = false
+        hints["ttl_manipulation_supported"] = false
+        hints["traffic_shaping_supported"] = false
+        hints["kernel_zero_copy_supported"] = false
+        hints["fq_codel_supported"] = false
+
         lastCountryReport?.bestCountryCode?.let { hints["best_exit_country"] = it }
         lastExitAdvice?.preferredCountryCodes?.let { hints["preferred_exits"] = it }
         val stealth = stealthPlan()
@@ -210,13 +194,15 @@ object GhostModHub {
     fun snapshot(): GhostModSnapshot {
         val s = GhostStatusManager.current()
         val dpiFa = when (s.dpiLevel) {
-            DpiLevel.NONE -> "نیست"
+            DpiLevel.INCONCLUSIVE -> "نامشخص"
+            DpiLevel.NONE -> "تأیید نشد"
             DpiLevel.LOW -> "کم"
             DpiLevel.MEDIUM -> "متوسط"
-            DpiLevel.HIGH -> "سنگین"
-            DpiLevel.EXTREME -> "فوق‌سنگین"
+            DpiLevel.HIGH -> "زیاد"
+            DpiLevel.EXTREME -> "بسیار زیاد"
         }
         val tone = when (s.visibility) {
+            VisibilityState.UNKNOWN -> "idle"
             VisibilityState.INVISIBLE -> "green"
             VisibilityState.UNDER_PRESSURE -> "yellow"
             VisibilityState.ADAPTING -> "red"
