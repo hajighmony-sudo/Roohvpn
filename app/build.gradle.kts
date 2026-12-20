@@ -75,11 +75,11 @@ android {
         buildConfig = true
     }
 
-    // Compile the GHOST MOD runtime, adapters and GHOST ZX extension as app sources.
-    // Keep the whole tree: zedcore.aar provides native Go bindings, not these Kotlin app classes.
-    sourceSets.getByName("main").java.srcDir(
-        rootProject.file("ghost-mod/android/src/main/java"),
-    )
+    // AGP 9 uses built-in Kotlin: additional Kotlin sources must be registered
+    // through AndroidSourceSet.kotlin, not AndroidSourceSet.java.
+    // Keep the complete GHOST MOD runtime, adapters and GHOST ZX source tree.
+    sourceSets.getByName("main").kotlin.directories +=
+        rootProject.file("ghost-mod/android/src/main/java").path
 
     sourceSets.getByName("main").assets.directories.add(
         rootProject.file("shared/build/composeResForAndroid").path,
