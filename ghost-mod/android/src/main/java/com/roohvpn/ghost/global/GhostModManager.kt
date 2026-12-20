@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * GHOST سراسری با روشن/خاموش صریح (الگوی ZX onEnabled/onDisabled).
+ * GHOST سراسری با روشن/خاموش صریح و گزارش وضعیت برای تمام هسته‌ها.
+ * تنظیمات فقط از مسیر آداپتور اختصاصی هر هسته اعمال می‌شوند.
  */
 object GhostModManager {
     const val ACTION_GHOST_STATE_CHANGED = "com.roohvpn.ghost.STATE_CHANGED"
@@ -39,23 +40,17 @@ object GhostModManager {
         if (dpiYab == null) dpiYab = DpiYabEngine(context.applicationContext)
     }
 
-    /** Optional: wire GhostZxStatusManager.onEnabled/onDisabled here. */
     fun setZxBridge(bridge: (enabled: Boolean, profileId: String) -> Unit) {
         zxBridge = bridge
     }
 
     fun getConfig(): GhostModConfig = engine?.getConfig() ?: GhostModConfig()
     fun isEnabled(): Boolean = getConfig().enabled
-
-    /** Current GHOST intensity for UI and core adapters. */
     fun currentIntensity(): Int = getConfig().intensity
-
-    /** Normalized GHOST intensity level for UI and core adapters. */
     fun currentLevel(): String = getConfig().intensityLevel()
 
-    fun shouldApplyAntiDpi(): Boolean = isEnabled() && (engine?.isRunning() == true)
+    fun shouldApplyAntiDpi(): Boolean = isEnabled() && engine?.isRunning() == true
 
-    /** Prepare GHOST for a connection without changing the user's selected settings. */
     fun prepareForConnect(context: Context) {
         init(context)
         ensureEngineStarted(context)
@@ -65,9 +60,10 @@ object GhostModManager {
         init(context)
         engine?.setEnabled(enabled)
         if (enabled) {
+            engine?.setProfile(profileId)
             engine?.start()
             zxBridge?.invoke(true, profileId)
-            _isActive.value = true
+            _isActive.value = engine?.isRunning() == true
         } else {
             engine?.stop()
             zxBridge?.invoke(false, profileId)
@@ -90,14 +86,22 @@ object GhostModManager {
         refreshFlow()
     }
 
-    /** Run DPI یاب and optionally push suggested intensity into GHOST when enabled. */
-    fun runDpiYab(context: Context, applySuggestionToGhost: Boolean = true, onDone: (DpiYabEngine.DpiYabReport) -> Unit) {
+    /**
+     * Run network diagnostics. The current probe set cannot produce a reliable DPI
+     * classification or a DPI-derived intensity recommendation.
+     */
+    fun runDpiYab(
+        context: Context,
+        applySuggestionToGhost: Boolean = false,
+        onDone: (DpiYabEngine.DpiYabReport) -> Unit,
+    ) {
         init(context)
         val yab = dpiYab ?: return
         scope.launch(Dispatchers.IO) {
             val report = yab.runFullScan()
-            if (applySuggestionToGhost && isEnabled() && !getConfig().intensityLock) {
-                engine?.setIntensity(report.suggestedGhostIntensity)
+            val suggestion = report.suggestedGhostIntensity
+            if (applySuggestionToGhost && suggestion != null && isEnabled() && !getConfig().intensityLock) {
+                engine?.setIntensity(suggestion)
                 publish(context)
                 refreshFlow()
             }
@@ -133,20 +137,21 @@ object GhostModManager {
     fun getEngineHints(): EngineHints {
         val cfg = getConfig()
         if (!cfg.enabled) return EngineHints.none()
-        val m = cfg.manual
+        val manual = cfg.manual
         return EngineHints(
-            forceReality = m.reality,
-            forceUtls = m.utlsMimicry,
-            utlsFingerprint = m.utlsFingerprint,
-            enableVision = m.xtlsVision,
-            enableFragmentation = m.fragmentation,
-            enableIranianMorph = m.iranianMorphing,
-            morphPercentage = m.morphPercentage,
-            enableDecoy = m.decoyTraffic || m.iranianDecoyEnabled || m.decoyCdnEnabled,
-            enableCovertChannel = m.covertChannel,
-            ephemeralTunnels = m.ephemeralEnabled,
-            maxEphemeral = m.maxEphemeralTunnels,
-            doubleHop = m.doubleHop,
+            // Only generic TLS options are passed through to native core adapters.
+            forceReality = false,
+            forceUtls = manual.utlsMimicry,
+            utlsFingerprint = manual.utlsFingerprint,
+            enableVision = false,
+            enableFragmentation = manual.fragmentation,
+            enableIranianMorph = false,
+            morphPercentage = 0,
+            enableDecoy = false,
+            enableCovertChannel = false,
+            ephemeralTunnels = false,
+            maxEphemeral = 0,
+            doubleHop = false,
             intensity = cfg.intensity,
             level = cfg.intensityLevel(),
         )
