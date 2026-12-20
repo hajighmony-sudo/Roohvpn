@@ -19,8 +19,8 @@ class GhostModEngine(private val context: Context) {
     @Volatile private var running = false
     @Volatile private var ladderLevel: Int = 0
     @Volatile private var profileId: String = "auto"
-    @Volatile private var visibility: String = "unknown" // invisible|under_pressure|adapting|failed
-    private var nativeReady = false
+    @Volatile private var visibility: String = "unknown"
+    private var nativeLibraryLoaded = false
     private val activeEngineIds = CopyOnWriteArrayList<String>()
     private val sessionStartMs = AtomicLong(0)
     private val adaptCount = AtomicLong(0)
@@ -44,15 +44,17 @@ class GhostModEngine(private val context: Context) {
         val sessionAgeSec: Long,
         val adaptCount: Long,
         val networkAssessment: String = "not_assessed",
+        /** Library load state only; it does not mean native GHOST packet hooks are active. */
+        val nativeLibraryLoaded: Boolean = false,
     )
 
     init {
         try {
             System.loadLibrary("ghost_core")
-            nativeReady = true
-            Log.i(tag, "native ghost_core loaded")
+            nativeLibraryLoaded = true
+            Log.i(tag, "native ghost_core library loaded; no native GHOST adapter is wired yet")
         } catch (t: Throwable) {
-            nativeReady = false
+            nativeLibraryLoaded = false
             Log.w(tag, "policy-only mode: ${t.message}")
         }
     }
@@ -88,25 +90,19 @@ class GhostModEngine(private val context: Context) {
     private fun applyProfileDefaults(id: String) {
         val m = config.manual
         val next = when (id) {
+            // Legacy profile labels may select supported TLS options only.
+            // Decoy/morph/forced-Reality flags have no generic GHOST runtime adapter.
             "iran_mobile" -> m.copy(
-                iranianDecoyEnabled = true,
-                iranianMorphing = true,
-                iranianDecoyPercentage = 70,
-                hybridDecoy = true,
-                reality = true,
+                fragmentation = true,
                 utlsMimicry = true,
             )
             "iran_home" -> m.copy(
-                decoyCdnEnabled = true,
-                decoyCdnMode = "auto",
-                hybridDecoy = true,
-                iranianDecoyEnabled = true,
+                fragmentation = true,
+                utlsMimicry = true,
             )
             "restricted_wifi" -> m.copy(
-                decoyCdnEnabled = true,
                 fragmentation = true,
-                reality = true,
-                hybridDecoy = true,
+                utlsMimicry = true,
             )
             else -> m
         }
@@ -125,12 +121,12 @@ class GhostModEngine(private val context: Context) {
     }
 
     private fun ladderTitleFa(level: Int): String = when (level) {
-        0 -> "تشخیص و وضعیت"
-        1 -> "استتار نرم"
-        2 -> "دسینک سخت"
-        3 -> "شکل‌دهی آماری"
-        4 -> "نردبان تطبیقی"
-        else -> "مسیر جایگزین"
+        0 -> "سطح پایه"
+        1 -> "سطح تنظیم ۱"
+        2 -> "سطح تنظیم ۲"
+        3 -> "سطح تنظیم ۳"
+        4 -> "سطح تنظیم ۴"
+        else -> "حداکثر سطح تنظیمات"
     }
 
     fun start() {
@@ -154,17 +150,19 @@ class GhostModEngine(private val context: Context) {
         Log.i(tag, "STOP")
     }
 
-    /** تطبیق پویا وقتی DPI یاب یا شبکه فشار گزارش کند. */
+    /**
+     * Records an explicit policy adjustment. It does not mark the network as
+     * under DPI pressure; no confirmed DPI evidence is currently available.
+     */
     fun adapt(reason: String, suggestedIntensity: Int? = null) {
         if (!config.enabled || !running) return
         adaptCount.incrementAndGet()
-        visibility = "adapting"
-        suggestedIntensity?.let { setIntensity(it) }
-        if (ladderLevel < 5 && (suggestedIntensity ?: 0) >= 70) {
-            ladderLevel = (ladderLevel + 1).coerceAtMost(5)
-        }
-        Log.i(tag, "adapt reason=$reason ladder=$ladderLevel intensity=${config.intensity}")
-        visibility = "under_pressure"
+        suggestedIntensity?.takeIf { !config.intensityLock }?.let { setIntensity(it) }
+        visibility = "unknown"
+        Log.i(
+            tag,
+            "policy adjustment reason=$reason ladder=$ladderLevel intensity=${config.intensity}; dpi=unknown",
+        )
     }
 
     fun bindEngines(engineIds: List<String>) {
@@ -200,13 +198,15 @@ class GhostModEngine(private val context: Context) {
 
     fun liveStatus(): LiveStatus {
         val m = config.manual
-        val decoy = buildString {
-            if (m.decoyCdnEnabled) append("CDN")
-            if (m.iranianDecoyEnabled) {
-                if (isNotEmpty()) append('+')
-                append("اپ‌ایرانی")
-            }
-            if (isEmpty()) append("—")
+        val requestedDecoys = buildList {
+            if (m.decoyCdnEnabled) add("CDN")
+            if (m.iranianDecoyEnabled || m.iranianMorphing) add("مورفینگ منطقه‌ای")
+            if (m.hybridDecoy) add("Hybrid")
+        }
+        val decoy = if (requestedDecoys.isEmpty()) {
+            "خاموش"
+        } else {
+            requestedDecoys.joinToString(" + ") + " (در این نسخه اجرا نمی‌شود)"
         }
         val age = if (sessionStartMs.get() == 0L) 0L else (System.currentTimeMillis() - sessionStartMs.get()) / 1000
         return LiveStatus(
@@ -221,9 +221,10 @@ class GhostModEngine(private val context: Context) {
             visibility = visibility,
             activeEngines = activeEngineIds.toList(),
             decoySummary = decoy,
-            zeroCopyLevel = m.zeroCopyLevel,
-            queueMode = m.fqCodelMode,
-            nativeReady = nativeReady,
+            zeroCopyLevel = if (m.zeroCopyEnabled) "requested_not_supported" else "off",
+            queueMode = if (m.fqCodelEnabled) "requested_not_supported" else "off",
+            nativeReady = false,
+            nativeLibraryLoaded = nativeLibraryLoaded,
             sessionAgeSec = age,
             adaptCount = adaptCount.get(),
             networkAssessment = networkAssessment,
