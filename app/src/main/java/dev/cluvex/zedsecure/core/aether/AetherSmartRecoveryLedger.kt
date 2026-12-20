@@ -10,7 +10,7 @@ package dev.cluvex.zedsecure.core.aether
 class AetherSmartRecoveryLedger {
 
     private val attemptedStrategies = mutableSetOf<String>()
-    private val attemptedRollbackPairs = mutableSetOf<String>()
+    private val attemptedRollbackPairs = mutableSetOf<Pair<AetherProfile, AetherProfile>>()
 
     @Synchronized
     fun reset(initialProfile: AetherProfile? = null) {
@@ -30,7 +30,7 @@ class AetherSmartRecoveryLedger {
         val verifiedKey = lastVerifiedProfile?.let(AetherSmartAdvisor::strategyKey)
 
         if (verifiedKey != null && candidateKey == verifiedKey && candidateKey != failedKey) {
-            return attemptedRollbackPairs.add("$failedKey->$candidateKey")
+            return attemptedRollbackPairs.add(failedProfile to candidate)
         }
         return attemptedStrategies.add(candidateKey)
     }
