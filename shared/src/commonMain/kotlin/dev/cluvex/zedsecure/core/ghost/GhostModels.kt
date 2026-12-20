@@ -1,8 +1,13 @@
 package dev.cluvex.zedsecure.core.ghost
 
-enum class DpiLevel { NONE, LOW, MEDIUM, HIGH, EXTREME }
+/**
+ * INCONCLUSIVE is deliberately first so ordinal comparisons can never treat an
+ * HTTP reachability probe as a confirmed DPI-severity result.
+ */
+enum class DpiLevel { INCONCLUSIVE, NONE, LOW, MEDIUM, HIGH, EXTREME }
 
 enum class DpiType {
+    REACHABILITY_ANOMALY,
     SNI_BLOCKING,
     TLS_FINGERPRINT,
     ACTIVE_PROBING,
@@ -12,7 +17,7 @@ enum class DpiType {
     UNKNOWN,
 }
 
-enum class VisibilityState { INVISIBLE, UNDER_PRESSURE, ADAPTING }
+enum class VisibilityState { UNKNOWN, INVISIBLE, UNDER_PRESSURE, ADAPTING }
 
 enum class GhostLayer(val level: Int, val titleFa: String) {
     DETECT(0, "تشخیص"),
@@ -31,11 +36,11 @@ enum class GhostLayer(val level: Int, val titleFa: String) {
 data class GhostStatusAdvanced(
     val enabled: Boolean = false,
     val currentLayer: GhostLayer = GhostLayer.SOFT,
-    val dpiLevel: DpiLevel = DpiLevel.NONE,
+    val dpiLevel: DpiLevel = DpiLevel.INCONCLUSIVE,
     val dpiTypes: List<DpiType> = emptyList(),
     val lastCheckEpochMs: Long = 0L,
     val lastCheckIranTime: String = "",
-    val visibility: VisibilityState = VisibilityState.INVISIBLE,
+    val visibility: VisibilityState = VisibilityState.UNKNOWN,
     val activeProfile: String = "auto",
     val successRatePercent: Int = 0,
     val message: String = "Ghost Mode خاموش",
