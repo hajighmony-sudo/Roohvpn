@@ -59,6 +59,20 @@ class GhostMultiCoreBridgeTest {
     }
 
     @Test
+    fun standaloneQuicAndNaiveProtocolsAreNotSupportedByGenericGhostBridge() {
+        val plan = ConnectionPlan(ghostActive = true, intensity = 60, level = "medium")
+        listOf(
+            GhostMultiCoreBridge.EngineKind.HYSTERIA2,
+            GhostMultiCoreBridge.EngineKind.TUIC,
+            GhostMultiCoreBridge.EngineKind.NAIVE,
+        ).forEach { engine ->
+            val (_, report) = GhostMultiCoreBridge.apply(engine, plan)
+            assertEquals(GhostMultiCoreBridge.ApplyLevel.NOT_SUPPORTED, report.level)
+            assertTrue(report.appliedKeys.isEmpty())
+        }
+    }
+
+    @Test
     fun unknownEngineIsNotLabeledLifecycleOrSupported() {
         val plan = ConnectionPlan(ghostActive = true, intensity = 20, level = "low")
 
