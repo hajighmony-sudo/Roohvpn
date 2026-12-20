@@ -1,15 +1,15 @@
 package com.roohvpn.ghost.ui
 
 /**
- * کاشی تنظیمات «DPI یاب» — همه تم‌ها.
- * منطق کامل در [com.roohvpn.ghost.dpi.DpiYabEngine].
+ * کاشی تنظیمات «DPI یاب».
+ * خروجی فعلی سنجه‌های کیفیت و دسترسی شبکه است؛ نه تشخیص قطعی DPI.
  */
 object DpiYabSettingsTile {
     const val ID = "dpi_yab"
-    const val TITLE_FA = "DPI یاب"
-    const val TITLE_EN = "DPI Finder"
-    const val SUBTITLE_FA = "تأخیر، IP، اپراتور، رادیو، نشانه‌های DPI"
-    const val SUBTITLE_EN = "Latency, IP, carrier, radio, DPI signals"
+    const val TITLE_FA = "بررسی شبکه"
+    const val TITLE_EN = "Network Diagnostics"
+    const val SUBTITLE_FA = "DNS، زمان اتصال TCP، HTTPS و کیفیت شبکه"
+    const val SUBTITLE_EN = "DNS, TCP connect time, HTTPS reachability and link quality"
 
     data class Spec(
         val id: String = ID,
