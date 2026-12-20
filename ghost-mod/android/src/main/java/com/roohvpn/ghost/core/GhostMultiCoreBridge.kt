@@ -82,7 +82,7 @@ object GhostMultiCoreBridge {
         }
 
         return when (engine) {
-            EngineKind.XRAY, EngineKind.SNI_SPOOF, EngineKind.HYSTERIA2 -> {
+            EngineKind.XRAY, EngineKind.SNI_SPOOF -> {
                 common to if (activeTlsKeys.isEmpty()) {
                     ApplyReport(
                         engine,
@@ -100,7 +100,7 @@ object GhostMultiCoreBridge {
                 }
             }
 
-            EngineKind.SING_BOX, EngineKind.TUIC, EngineKind.NAIVE -> {
+            EngineKind.SING_BOX -> {
                 common to if (activeTlsKeys.isEmpty()) {
                     ApplyReport(
                         engine,
@@ -166,6 +166,15 @@ object GhostMultiCoreBridge {
                     ApplyLevel.NOT_SUPPORTED,
                     emptyList(),
                     "System IKEv2 is outside this app's VpnService adapter path.",
+                )
+            }
+
+            EngineKind.HYSTERIA2, EngineKind.TUIC, EngineKind.NAIVE -> {
+                common to ApplyReport(
+                    engine,
+                    ApplyLevel.NOT_SUPPORTED,
+                    emptyList(),
+                    "No standalone GHOST adapter exists for this protocol. A sing-box outbound is assessed only inside its generated sing-box config.",
                 )
             }
 
