@@ -131,6 +131,8 @@ class AetherSmartAdvisorTest {
         assertTrue(profile.remark.contains("سایفون"))
         assertEquals(null, profile.endpoint)
         assertEquals(12000, profile.listenPort)
+        assertTrue(profile.ech)
+        assertEquals("udp://1.1.1.1", profile.echDns)
     }
 
     @Test
