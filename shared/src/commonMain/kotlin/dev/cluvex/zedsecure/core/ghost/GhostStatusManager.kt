@@ -1,5 +1,7 @@
 package dev.cluvex.zedsecure.core.ghost
 
+import dev.cluvex.zedsecure.platform.currentTimeMillis
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,7 +67,7 @@ object GhostStatusManager {
     suspend fun tick(): GhostStatusAdvanced {
         if (!status.enabled) return status
         val detection = detector.detect()
-        val now = kotlin.system.getTimeMillis()
+        val now = currentTimeMillis()
         val profile = GhostLayerProfiles.get(currentProfileId)
         val visibility = when {
             detection.level == DpiLevel.NONE -> VisibilityState.INVISIBLE
@@ -109,7 +111,7 @@ object GhostStatusManager {
 
     suspend fun forceDetect(): GhostStatusAdvanced {
         val detection = detector.detect()
-        val now = kotlin.system.getTimeMillis()
+        val now = currentTimeMillis()
         val visibility = when (detection.level) {
             DpiLevel.NONE -> VisibilityState.INVISIBLE
             DpiLevel.LOW -> VisibilityState.UNDER_PRESSURE
