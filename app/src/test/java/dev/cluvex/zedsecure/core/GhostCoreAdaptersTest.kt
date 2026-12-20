@@ -126,7 +126,6 @@ class GhostCoreAdaptersTest {
             SshGhostAdapter,
             DnsTunnelGhostAdapter,
             MasterDnsGhostAdapter,
-            SystemIkev2GhostAdapter,
         )
 
         adapters.forEach { adapter ->
@@ -135,6 +134,13 @@ class GhostCoreAdaptersTest {
                 it.state == GhostCoreAdapterCatalog.State.LIFECYCLE_ONLY
             })
         }
+    }
+
+    @Test
+    fun systemIkev2IsExplicitlyUnsupportedByGhostAdapterCatalog() {
+        assertTrue(SystemIkev2GhostAdapter.report().features.all {
+            it.state == GhostCoreAdapterCatalog.State.NOT_SUPPORTED
+        })
     }
 
     @Test
