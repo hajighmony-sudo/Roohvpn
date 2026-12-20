@@ -450,7 +450,7 @@ object AetherSmartAdvisor {
 
         val unstable = probeFailure >= 25 || rtt >= 700 || tcpConnectSpread >= 150 ||
             (quality.qualityScore != null && quality.qualityScore < 40)
-        val healthy = probeFailure <= 3 && rtt <= 180 && jitter <= 35 &&
+        val healthy = probeFailure <= 3 && rtt <= 180 && tcpConnectSpread <= 35 &&
             (quality.qualityScore == null || quality.qualityScore >= 85)
 
         if (unstable && profile.protocol == AetherProtocol.WG) {
