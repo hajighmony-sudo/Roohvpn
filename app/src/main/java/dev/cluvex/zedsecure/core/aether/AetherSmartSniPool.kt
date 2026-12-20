@@ -7,8 +7,8 @@ package dev.cluvex.zedsecure.core.aether
  * mean its server accepts a particular MASQUE gateway or that it is reachable on every carrier.
  * Aether's native scanner and the final tunnel-readiness check remain authoritative.
  *
- * The pool is grouped so the advisor can prioritize familiar Iranian service domains on
- * constrained cellular links while keeping global fallbacks for clean or unknown networks.
+ * Iranian domains remain available as optional explicit candidates. Network transport type
+ * alone never determines country or moves regional hostnames ahead of global defaults.
  */
 object AetherSmartSniPool {
 
@@ -144,8 +144,8 @@ object AetherSmartSniPool {
     }
 
     /**
-     * Return ordered alternatives after a failed SNI attempt. Clean Wi-Fi/Ethernet tries global
-     * candidates first; cellular or explicitly restricted profiles prioritize Iranian domains.
+     * Return ordered alternatives after a failed SNI attempt. Global candidates stay first
+     * unless the profile explicitly requests an Iranian region preference.
      */
     fun fallbackCandidates(
         access: AetherSmartAdvisor.Access,
@@ -176,8 +176,7 @@ object AetherSmartSniPool {
             else ->
                 IRANIAN_PRIMARY + IRANIAN_MOBILE
         }
-        val iranianFirst = forceIranian || preferIranian ||
-            (access == AetherSmartAdvisor.Access.CELLULAR && metered)
+        val iranianFirst = forceIranian || preferIranian
         val combined = if (iranianFirst) {
             iranian + GLOBAL_FALLBACK
         } else {
