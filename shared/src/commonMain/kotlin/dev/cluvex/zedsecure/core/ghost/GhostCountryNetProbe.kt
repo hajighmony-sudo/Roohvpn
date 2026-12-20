@@ -1,5 +1,7 @@
 package dev.cluvex.zedsecure.core.ghost
 
+import dev.cluvex.zedsecure.platform.currentTimeMillis
+
 object GhostCountryNetProbe {
     data class CountryEndpoint(
         val countryCode: String,
@@ -59,7 +61,7 @@ object GhostCountryNetProbe {
         val reachable = samples.filter { it.reachable }
         val best = reachable.minByOrNull { it.latencyMs }
         val avg = if (reachable.isEmpty()) 0L else reachable.map { it.latencyMs }.average().toLong()
-        val now = kotlin.system.getTimeMillis()
+        val now = currentTimeMillis()
         val summary = buildString {
             append("کشورهای قابل‌دسترس: ")
             append(reachable.size)
