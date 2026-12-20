@@ -47,18 +47,15 @@ object GhostModManager {
     fun getConfig(): GhostModConfig = engine?.getConfig() ?: GhostModConfig()
     fun isEnabled(): Boolean = getConfig().enabled
 
-    /** Current GHOST intensity, exposed through the manager facade for UI/core adapters. */
+    /** Current GHOST intensity for UI and core adapters. */
     fun currentIntensity(): Int = getConfig().intensity
 
-    /** Current normalized intensity level, exposed through the manager facade. */
+    /** Normalized GHOST intensity level for UI and core adapters. */
     fun currentLevel(): String = getConfig().intensityLevel()
 
     fun shouldApplyAntiDpi(): Boolean = isEnabled() && (engine?.isRunning() == true)
 
-    /**
-     * Prepare GHOST for a connection without changing the user's selected settings.
-     * Initialization is safe to repeat; the engine is started only when GHOST is enabled.
-     */
+    /** Prepare GHOST for a connection without changing the user's selected settings. */
     fun prepareForConnect(context: Context) {
         init(context)
         ensureEngineStarted(context)
@@ -81,7 +78,6 @@ object GhostModManager {
     }
 
     fun setIntensity(context: Context, value: Int) {
-        init(context)
         engine?.setIntensity(value)
         publish(context)
         refreshFlow()
@@ -114,8 +110,6 @@ object GhostModManager {
         if (isEnabled()) {
             engine?.start()
             _isActive.value = engine?.isRunning() == true
-        } else {
-            _isActive.value = false
         }
         refreshFlow()
     }
