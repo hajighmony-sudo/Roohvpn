@@ -164,12 +164,21 @@ object GhostCoreAdapterCatalog {
     )
 
     private val lifecycleOnlyCores = mapOf(
+        "wireguard" to ("WireGuard" to "wireguard-lifecycle"),
+        "amneziawg" to ("AmneziaWG" to "amneziawg-lifecycle"),
         "openconnect" to ("OpenConnect" to "openconnect-lifecycle"),
         "psiphon" to ("Psiphon" to "psiphon-lifecycle"),
         "tor" to ("Tor" to "tor-lifecycle"),
         "ssh" to ("SSH" to "ssh-lifecycle"),
         "dnstunnel" to ("DNS Tunnel" to "dns-tunnel-lifecycle"),
         "masterdns" to ("MasterDNS" to "masterdns-lifecycle"),
+    )
+
+    private val knownUnsupportedCores = mapOf(
+        "hysteria2" to ("Hysteria2" to "hysteria2-no-ghost-adapter"),
+        "hysteria" to ("Hysteria" to "hysteria-no-ghost-adapter"),
+        "tuic" to ("TUIC" to "tuic-no-ghost-adapter"),
+        "naive" to ("Naive" to "naive-no-ghost-adapter"),
     )
 
     /** Generic capability matrix when no concrete generated configuration is available. */
@@ -196,9 +205,15 @@ object GhostCoreAdapterCatalog {
             normalized.contains("ikev2") ->
                 report("IKEv2 سیستمی", "android-vpn-manager", lifecycleManaged = false)
             else -> {
+                val unsupported = knownUnsupportedCores.entries.firstOrNull { normalized.contains(it.key) }
                 val match = lifecycleOnlyCores.entries.firstOrNull { normalized.contains(it.key) }
-                if (match != null) {
-                    Report(
+                when {
+                    unsupported != null -> report(
+                        coreNameFa = unsupported.value.first,
+                        adapterId = unsupported.value.second,
+                        lifecycleManaged = false,
+                    )
+                    match != null -> Report(
                         coreNameFa = match.value.first,
                         adapterId = match.value.second,
                         lifecycleManaged = true,
@@ -210,8 +225,7 @@ object GhostCoreAdapterCatalog {
                             )
                         },
                     )
-                } else {
-                    Report(
+                    else -> Report(
                         coreNameFa = "هسته نامشخص",
                         adapterId = "unknown",
                         lifecycleManaged = false,
