@@ -3,8 +3,12 @@ package com.roohvpn.ghost.core
 import com.roohvpn.ghost.connect.GhostConnectInterceptor.ConnectionPlan
 
 /**
- * Single entry: apply GHOST ConnectionPlan to whatever engine is about to start.
- * Every core is handled — full adapter, delegated, lifecycle-only, or not supported.
+ * Compatibility/reporting bridge for all VPN engines.
+ *
+ * This class only creates session metadata. It is not a packet hook and it must
+ * never claim CONFIGURED merely because a key exists in a map. The final status
+ * of config-backed features comes from GhostCoreAdapterCatalog after the actual
+ * engine profile has been built.
  */
 object GhostMultiCoreBridge {
 
@@ -36,6 +40,7 @@ object GhostMultiCoreBridge {
         LIFECYCLE_ONLY,
         DELEGATED,
         NOT_SUPPORTED,
+        UNKNOWN,
         SKIPPED_GHOST_OFF,
     }
 
@@ -59,59 +64,116 @@ object GhostMultiCoreBridge {
             "ghost_active" to true,
             "ghost_intensity" to plan.intensity,
             "ghost_level" to plan.level,
-            "ghost_apply_kernel_assist" to plan.applyKernelAssist,
-            "ghost_morph_percentage" to plan.morphPercentage,
-            "ghost_enable_decoy" to plan.enableDecoy,
-            "ghost_enable_covert" to plan.enableCovert,
-            "ghost_spawn_ephemeral" to plan.spawnEphemeral,
+            "ghost_apply_kernel_assist" to false,
+            "ghost_morph_percentage" to 0,
+            "ghost_enable_decoy" to false,
+            "ghost_enable_covert" to false,
+            "ghost_spawn_ephemeral" to false,
         )
-        common.putAll(plan.engineExtras)
+        common.putAll(plan.engineExtras.filterKeys { key ->
+            key !in UNSUPPORTED_GENERIC_FLAGS
+        })
         common.putAll(baseExtras)
+
+        val activeTlsKeys = listOf("force_utls", "enable_fragmentation").filter { key ->
+            common[key] == true
+        }
 
         return when (engine) {
             EngineKind.XRAY, EngineKind.SNI_SPOOF, EngineKind.HYSTERIA2 -> {
-                val keys = listOf(
-                    "force_reality", "force_utls", "utls_fingerprint",
-                    "enable_fragmentation", "enable_vision",
-                ).filter { common.containsKey(it) }
-                common to ApplyReport(engine, ApplyLevel.CONFIGURED, keys, "TLS/Xray-path adapter")
+                common to if (activeTlsKeys.isEmpty()) {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.LIFECYCLE_ONLY,
+                        listOf("ghost_active", "ghost_intensity", "ghost_level"),
+                        "Session metadata only; final Xray settings must be verified in the generated config.",
+                    )
+                } else {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.CONDITIONAL,
+                        activeTlsKeys,
+                        "TLS options requested; actual support depends on the selected outbound and generated config.",
+                    )
+                }
             }
+
             EngineKind.SING_BOX, EngineKind.TUIC, EngineKind.NAIVE -> {
-                val keys = listOf("force_utls", "utls_fingerprint", "enable_fragmentation")
-                    .filter { common.containsKey(it) }
-                common to ApplyReport(
-                    engine,
-                    if (keys.isEmpty()) ApplyLevel.CONDITIONAL else ApplyLevel.CONFIGURED,
-                    keys,
-                    "TLS outbound only; QUIC-native paths conditional",
-                )
+                common to if (activeTlsKeys.isEmpty()) {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.LIFECYCLE_ONLY,
+                        listOf("ghost_active", "ghost_intensity", "ghost_level"),
+                        "Session metadata only; QUIC and non-TLS outbounds are not covered by this adapter.",
+                    )
+                } else {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.CONDITIONAL,
+                        activeTlsKeys,
+                        "TLS options requested; final support depends on the sing-box outbound and generated JSON.",
+                    )
+                }
             }
+
             EngineKind.AETHER, EngineKind.AETHER_SMART -> {
-                val keys = mutableListOf("ghost_intensity", "ghost_level")
-                if (common["force_utls"] == true) keys += "utls_fingerprint"
-                if (common["enable_fragmentation"] == true) keys += "prefer_masque_h2"
-                common["aether_ghost_bridge"] = true
-                common["prefer_masque_h2"] = plan.intensity >= 40
-                common to ApplyReport(engine, ApplyLevel.CONFIGURED, keys, "Aether/MASQUE + Smart policy")
+                val aetherKeys = listOf("force_utls", "enable_fragmentation").filter { key ->
+                    common[key] == true
+                }
+                common to if (aetherKeys.isEmpty()) {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.LIFECYCLE_ONLY,
+                        listOf("ghost_active", "ghost_intensity", "ghost_level"),
+                        "Session metadata only; Aether TLS features are restricted to compatible MASQUE profiles.",
+                    )
+                } else {
+                    ApplyReport(
+                        engine,
+                        ApplyLevel.CONDITIONAL,
+                        aetherKeys,
+                        "AetherGhostAdapter must confirm the final profile; MASQUE/H2 and supported fingerprint presets only.",
+                    )
+                }
             }
+
             EngineKind.CROSS_CHAIN -> {
                 common["ghost_delegated_per_member"] = true
-                common to ApplyReport(engine, ApplyLevel.DELEGATED, listOf("per_member"), "Each leg uses its own adapter")
+                common to ApplyReport(
+                    engine,
+                    ApplyLevel.DELEGATED,
+                    listOf("per_member"),
+                    "Each chain member is evaluated independently by its own adapter.",
+                )
             }
-            EngineKind.WIREGUARD, EngineKind.AMNEZIA_WG -> {
-                val keys = listOf("zero_copy_level", "udp_batch_io", "max_backlog_ms")
-                    .filter { common.containsKey(it) }
-                common to ApplyReport(engine, ApplyLevel.LIFECYCLE_ONLY, keys, "UDP perf hints only")
-            }
+
+            EngineKind.WIREGUARD, EngineKind.AMNEZIA_WG,
             EngineKind.OPENCONNECT, EngineKind.PSIPHON, EngineKind.TOR,
             EngineKind.SSH, EngineKind.DNS_TUNNEL, EngineKind.MASTER_DNS -> {
-                common to ApplyReport(engine, ApplyLevel.LIFECYCLE_ONLY, listOf("ghost_intensity"), "Session lifecycle + meta")
+                common to ApplyReport(
+                    engine,
+                    ApplyLevel.LIFECYCLE_ONLY,
+                    listOf("ghost_active", "ghost_intensity", "ghost_level"),
+                    "Session lifecycle and metadata only; no generic packet, queue or kernel operation is applied.",
+                )
             }
+
             EngineKind.IKEV2 -> {
-                common to ApplyReport(engine, ApplyLevel.NOT_SUPPORTED, emptyList(), "System IKEv2 outside app VpnService control")
+                common to ApplyReport(
+                    engine,
+                    ApplyLevel.NOT_SUPPORTED,
+                    emptyList(),
+                    "System IKEv2 is outside this app's VpnService adapter path.",
+                )
             }
+
             EngineKind.UNKNOWN -> {
-                common to ApplyReport(engine, ApplyLevel.LIFECYCLE_ONLY, listOf("ghost_intensity"), "Unknown engine — meta only")
+                common to ApplyReport(
+                    engine,
+                    ApplyLevel.UNKNOWN,
+                    emptyList(),
+                    "Unknown engine; no capability is inferred.",
+                )
             }
         }
     }
@@ -140,4 +202,26 @@ object GhostMultiCoreBridge {
             else -> EngineKind.UNKNOWN
         }
     }
+
+    private val UNSUPPORTED_GENERIC_FLAGS = setOf(
+        "ghost_apply_kernel_assist",
+        "ghost_morph_percentage",
+        "ghost_enable_decoy",
+        "ghost_enable_covert",
+        "ghost_spawn_ephemeral",
+        "enable_fake_packets",
+        "enable_desynchronization",
+        "iranian_morph",
+        "morph_percentage",
+        "decoy_traffic",
+        "covert_channel",
+        "ephemeral_tunnels",
+        "max_ephemeral",
+        "double_hop",
+        "zero_copy_enabled",
+        "zero_copy_level",
+        "fq_codel_enabled",
+        "udp_batch_io",
+        "tcp_nodelay",
+    )
 }
