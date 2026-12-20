@@ -1,5 +1,7 @@
 package dev.cluvex.zedsecure.core.ghost
 
+import dev.cluvex.zedsecure.platform.currentTimeMillis
+
 class GhostDpiDetector {
     data class ProbeResult(
         val target: String,
@@ -44,7 +46,7 @@ class GhostDpiDetector {
             if (probes.count { !it.success } >= 4) add(DpiType.PROTOCOL_SIGNATURE)
             if (isEmpty() && failed > 0) add(DpiType.UNKNOWN)
         }
-        return DetectionResult(level, types, probes, kotlin.system.getTimeMillis())
+        return DetectionResult(level, types, probes, currentTimeMillis())
     }
 
     private suspend fun probeOne(host: String): ProbeResult {
