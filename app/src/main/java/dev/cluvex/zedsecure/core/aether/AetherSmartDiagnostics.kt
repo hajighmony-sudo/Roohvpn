@@ -61,13 +61,16 @@ object AetherSmartDiagnostics {
     ) {
         val hasMeasurements: Boolean get() = sampleCount > 0
 
+        /** Difference between repeated TCP connect samples; not packet-level jitter. */
+        val tcpConnectSpreadMs: Long? get() = jitterMs
+
         fun summaryFa(): String = buildString {
             append("شبکه=").append(networkType)
             append(" • دانلود تخمینی=").append(downstreamKbps).append("Kbps")
             append(" • آپلود تخمینی=").append(upstreamKbps).append("Kbps")
             append(" • DNS-resolve=").append(dnsResolveDurationMs?.let { "${it}ms" } ?: "نامشخص").append(" (ممکن است cache باشد)")
             append(" • TCP=").append(averageTcpConnectMs?.let { "${it}ms" } ?: "نامشخص")
-            append(" • Jitter=").append(jitterMs?.let { "${it}ms" } ?: "نامشخص")
+            append(" • پراکندگی TCP-connect=").append(tcpConnectSpreadMs?.let { "${it}ms" } ?: "نامشخص")
             append(" • TCP probe fail=").append(tcpProbeFailurePercent?.let { "$it٪" } ?: "نامشخص")
             append(" • HTTPS/TLS=").append(httpsReachable?.let { if (it) "پاسخ معتبر" else "ناموفق" } ?: "نامشخص")
             append(" • HTTPS time=").append(httpsResponseMs?.let { "${it}ms" } ?: "نامشخص")
