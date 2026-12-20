@@ -256,7 +256,7 @@ object AetherSmartAdvisor {
             fragmentSize = fragSize,
             fragmentDelay = fragDelay,
             ech = useEch,
-            echDns = if (useEch) "cloudflare" else null,
+            echDns = if (useEch) "udp://1.1.1.1" else null,
             echDomain = if (useEch) sni else null,
             psiphonMode = if (carrier == CarrierPath.PSIPHON || carrier == CarrierPath.PSIPHON_TOR) "auto" else "auto",
             psiphonTactics = if (aggressive) "all" else "auto",
