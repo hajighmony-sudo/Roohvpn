@@ -1,6 +1,6 @@
 package com.roohvpn.aether
 
-/** سیاست اتر + سازگاری با autofill شبکه. */
+/** سیاست سازگاری برای پل legacy اتر؛ تصمیم‌های اصلی با پروفایل واقعی هسته‌اند. */
 object AetherSmartPolicy {
 
     enum class Protocol { WG, MASQUE, GOOL, MIM, WIW }
@@ -39,39 +39,28 @@ object AetherSmartPolicy {
         DialModePreset.CUSTOM -> p.dialModeCustom
     }
 
-    fun fromGhostExtras(extras: Map<String, Any>, base: ProfileHints = ProfileHints()): ProfileHints {
-        if (extras.isEmpty()) return base
-        val intensity = (extras["ghost_intensity"] as? Number)?.toInt() ?: 0
-        val dpiScore = (extras["dpi_score"] as? Number)?.toInt()
-            ?: (extras["aether_dpi_score"] as? Number)?.toInt() ?: 0
-        val decoyCdn = extras["decoy_cdn_enabled"] == true || extras["hybrid_decoy"] == true
-        val high = intensity >= 71 || dpiScore >= 70
+    /**
+     * Legacy bridge behavior: only pass through an explicit fragmentation request
+     * for a MASQUE profile. Intensity and network symptoms must not silently change
+     * protocol, SNI, dial mode, DNS, underlay or multi-hop settings.
+     *
+     * The production Aether path uses AetherGhostAdapter in StartPlanner and the
+     * generated profile is subsequently inspected by GhostCoreAdapterCatalog.
+     */
+    fun fromGhostExtras(
+        extras: Map<String, Any>,
+        base: ProfileHints = ProfileHints(),
+    ): ProfileHints {
+        val requestsFragmentation =
+            extras["enable_fragmentation"] == true ||
+                extras["aether_fragmentation"] == true
 
-        var protocol = base.protocol
-        var dial = base.dialMode
-        var underlay = base.underlay
-        var frag = base.fragmentation
-
-        when {
-            high -> {
-                if (protocol == Protocol.WG) protocol = Protocol.GOOL
-                dial = DialModePreset.DECOY222_AUTO
-                frag = true
-            }
-            intensity >= 40 || dpiScore >= 40 -> {
-                if (protocol == Protocol.WG) protocol = Protocol.MASQUE
-                if (decoyCdn) dial = DialModePreset.OOB_0_0
-            }
-            decoyCdn -> dial = DialModePreset.OOB_0
-        }
-        if (dpiScore >= 80 && underlay == Underlay.NONE) underlay = Underlay.PSIPHON
+        val canFragment = base.protocol == Protocol.MASQUE
+        val fragmentation = base.fragmentation || (requestsFragmentation && canFragment)
 
         return base.copy(
-            protocol = protocol,
-            dialMode = dial,
-            sniMode = SniMode.AUTO,
-            underlay = underlay,
-            fragmentation = frag || extras["enable_fragmentation"] == true,
+            masqueTransport = if (fragmentation && canFragment) MasqueTransport.H2 else base.masqueTransport,
+            fragmentation = fragmentation,
         )
     }
 
