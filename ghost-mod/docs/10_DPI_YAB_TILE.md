@@ -1,23 +1,13 @@
-# DPI یاب — مشخصات اجرایی
+# DPI یاب — بخش مستقل تنظیمات
 
-## UI
-کاشی تنظیمات در **همه تم‌ها**: عنوان «DPI یاب»
+## تفاوت با GHOST
+| | DPI یاب | GHOST MOD |
+|--|---------|-----------|
+| نقش | اندازه‌گیری و تشخیص | استتار و ضد DPI روی تونل |
+| UI | کاشی تنظیمات → **ورود به صفحه** | سوئیچ + تنظیمات هوشمند |
+| اثر روی ترافیک | ندارد (فقط سنجش) | دارد وقتی روشن است |
 
-## موتور
-`com.roohvpn.ghost.dpi.DpiYabEngine.runFullScan()`
+## مسیر
+`settings` → کاشی «DPI یاب» → `settings/dpi_yab`
 
-### اندازه می‌گیرد
-**تأخیر:** RTT/TCP/TLS/DNS/TTFB، min/avg/max، jitter، timeout rate  
-**IP/اپراتور:** نوع شبکه، roaming، MCC/MNC، bandwidth گزارش‌شده، DNS، MTU، v4/v6  
-**رادیو:** RSRP/RSRQ/RSSI/RSSNR و فیلدهای NR در صورت permission  
-**ترافیک:** RX/TX موبایل و کل (TrafficStats)  
-**ناهنجاری:** timeout، jitter، throttle_suspect (رادیو خوب + پهنای‌باند کم)
-
-### خروجی
-`dpiScore` 0–100 · `dpiLevel` · `suggestedGhostIntensity` → قابل اعمال روی GHOST
-
-### بدون روت
-مواردی مثل TCP CWND کامل / routing table خام کرنل در گزارش limited علامت می‌خورند.
-
-### اتصال به GHOST
-`GhostModManager.runDpiYab(context, applySuggestionToGhost = true)`
+کد: `DpiYabSettingsScreen` · `DpiYabEngine` · `SettingsUiIntegration` (navigable=true)

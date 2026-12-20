@@ -7,59 +7,57 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import com.roohvpn.ghost.integration.GhostEngineInterceptor
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * موتور GHOST v3 — نزدیک الگوی ZX VPN:
- * روشن/خاموش · پروفایل · نردبان لایه · hints همه هسته‌ها · وضعیت زنده.
+ * موتور GHOST MOD v3 — نظم‌یافته، چندلایه، شبیه الگوی وضعیت ZX.
+ * کار واقعی سیاست: start/stop، پروفایل، نردبان، plan برای همه هسته‌ها.
  */
 class GhostModEngine(private val context: Context) {
 
     private val tag = "GhostModEngine"
     @Volatile private var config = GhostModConfig()
     @Volatile private var running = false
-    @Volatile private var profileId: String = "auto"
     @Volatile private var ladderLevel: Int = 0
+    @Volatile private var profileId: String = "auto"
+    @Volatile private var visibility: String = "unknown" // invisible|under_pressure|adapting|failed
     private var nativeReady = false
     private val activeEngineIds = CopyOnWriteArrayList<String>()
+    private val sessionStartMs = AtomicLong(0)
+    private val adaptCount = AtomicLong(0)
 
     data class LiveStatus(
         val enabled: Boolean,
         val running: Boolean,
-        val profileId: String,
         val intensity: Int,
         val level: String,
         val mode: String,
+        val profileId: String,
         val ladderLevel: Int,
         val ladderTitleFa: String,
+        val visibility: String,
         val activeEngines: List<String>,
         val decoySummary: String,
         val zeroCopyLevel: String,
         val queueMode: String,
-        val visibilityFa: String,
         val nativeReady: Boolean,
-    )
-
-    private val ladderTitles = listOf(
-        "تشخیص و وضعیت",
-        "استتار نرم",
-        "دسینک سخت",
-        "شکل‌دهی آماری",
-        "نردبان تطبیقی",
-        "مسیر جایگزین",
+        val sessionAgeSec: Long,
+        val adaptCount: Long,
     )
 
     init {
         try {
             System.loadLibrary("ghost_core")
             nativeReady = true
-        } catch (_: Throwable) {
+            Log.i(tag, "native ghost_core loaded")
+        } catch (t: Throwable) {
             nativeReady = false
+            Log.w(tag, "policy-only mode: ${t.message}")
         }
     }
 
     fun getConfig(): GhostModConfig = config
     fun isRunning(): Boolean = running && config.enabled
-    fun profileId(): String = profileId
 
     fun setEnabled(enabled: Boolean) {
         config = config.copy(enabled = enabled)
@@ -69,7 +67,7 @@ class GhostModEngine(private val context: Context) {
     fun setIntensity(value: Int) {
         if (config.intensityLock) return
         config = config.copy(intensity = value.coerceIn(0, 100))
-        ladderLevel = intensityToLadder(config.intensity)
+        syncLadderFromIntensity()
     }
 
     fun setMode(mode: GhostModConfig.Mode) {
@@ -87,56 +85,84 @@ class GhostModEngine(private val context: Context) {
 
     /** پروفایل‌های شبیه ZX: auto / iran_mobile / iran_home / restricted_wifi */
     private fun applyProfileDefaults(id: String) {
-        var m = config.manual
-        when (id) {
-            "iran_mobile" -> m = m.copy(
+        val m = config.manual
+        val next = when (id) {
+            "iran_mobile" -> m.copy(
                 iranianDecoyEnabled = true,
                 iranianMorphing = true,
-                hybridDecoy = true,
                 iranianDecoyPercentage = 70,
+                hybridDecoy = true,
                 reality = true,
                 utlsMimicry = true,
             )
-            "iran_home" -> m = m.copy(
-                decoyCdnEnabled = true,
-                hybridDecoy = true,
-                fragmentation = true,
-                reality = true,
-            )
-            "restricted_wifi" -> m = m.copy(
+            "iran_home" -> m.copy(
                 decoyCdnEnabled = true,
                 decoyCdnMode = "auto",
                 hybridDecoy = true,
-                doubleHop = true,
-                fragmentation = true,
+                iranianDecoyEnabled = true,
             )
-            else -> { /* auto: keep / analysis fills */ }
+            "restricted_wifi" -> m.copy(
+                decoyCdnEnabled = true,
+                fragmentation = true,
+                reality = true,
+                hybridDecoy = true,
+            )
+            else -> m
         }
-        config = config.copy(manual = m)
+        config = config.copy(manual = next)
     }
 
-    private fun intensityToLadder(i: Int): Int = when (i) {
-        in 0..20 -> 0
-        in 21..35 -> 1
-        in 36..50 -> 2
-        in 51..70 -> 3
-        in 71..85 -> 4
-        else -> 5
+    private fun syncLadderFromIntensity() {
+        ladderLevel = when (config.intensity) {
+            in 0..15 -> 0
+            in 16..35 -> 1
+            in 36..55 -> 2
+            in 56..75 -> 3
+            in 76..90 -> 4
+            else -> 5
+        }
+    }
+
+    private fun ladderTitleFa(level: Int): String = when (level) {
+        0 -> "تشخیص و وضعیت"
+        1 -> "استتار نرم"
+        2 -> "دسینک سخت"
+        3 -> "شکل‌دهی آماری"
+        4 -> "نردبان تطبیقی"
+        else -> "مسیر جایگزین"
     }
 
     fun start() {
-        if (!config.enabled) return
+        if (!config.enabled) {
+            Log.w(tag, "start ignored — disabled")
+            return
+        }
         if (config.mode == GhostModConfig.Mode.AUTOMATIC) runAutomaticAnalysis()
-        ladderLevel = intensityToLadder(config.intensity)
+        syncLadderFromIntensity()
         running = true
-        Log.i(tag, "GHOST START profile=$profileId ladder=$ladderLevel intensity=${config.intensity}")
+        visibility = "invisible"
+        sessionStartMs.set(System.currentTimeMillis())
+        Log.i(tag, "START profile=$profileId ladder=$ladderLevel intensity=${config.intensity}")
     }
 
     fun stop() {
         running = false
         activeEngineIds.clear()
-        ladderLevel = 0
-        Log.i(tag, "GHOST STOP")
+        visibility = "unknown"
+        Log.i(tag, "STOP")
+    }
+
+    /** تطبیق پویا وقتی DPI یاب یا شبکه فشار گزارش کند. */
+    fun adapt(reason: String, suggestedIntensity: Int? = null) {
+        if (!config.enabled || !running) return
+        adaptCount.incrementAndGet()
+        visibility = "adapting"
+        suggestedIntensity?.let { setIntensity(it) }
+        if (ladderLevel < 5 && (suggestedIntensity ?: 0) >= 70) {
+            ladderLevel = (ladderLevel + 1).coerceAtMost(5)
+        }
+        Log.i(tag, "adapt reason=$reason ladder=$ladderLevel intensity=${config.intensity}")
+        visibility = "under_pressure"
     }
 
     fun bindEngines(engineIds: List<String>) {
@@ -151,18 +177,13 @@ class GhostModEngine(private val context: Context) {
         base["ghost_running"] = true
         base["ghost_profile"] = profileId
         base["ghost_ladder"] = ladderLevel
-        base["ghost_ladder_title"] = ladderTitles.getOrElse(ladderLevel) { "—" }
-        // لایه‌های ZX-مانند به‌صورت flag
-        base["layer_detection"] = ladderLevel >= 0
-        base["layer_soft"] = ladderLevel >= 1
-        base["layer_hard"] = ladderLevel >= 2
-        base["layer_shaping"] = ladderLevel >= 3
-        base["layer_adaptive"] = ladderLevel >= 4
-        base["layer_fallback"] = ladderLevel >= 5
+        base["ghost_visibility"] = visibility
         if (engineId.contains("aether", ignoreCase = true)) {
             base["aether_tunnel_pass_through"] = true
             base["aether_apply_decoy"] = config.manual.decoyCdnEnabled || config.manual.hybridDecoy
             base["aether_apply_iranian_decoy"] = config.manual.iranianDecoyEnabled
+            base["aether_queue_hints"] = true
+            base["aether_ladder"] = ladderLevel
         }
         return base
     }
@@ -185,28 +206,24 @@ class GhostModEngine(private val context: Context) {
             }
             if (isEmpty()) append("—")
         }
-        val visibility = when {
-            !config.enabled || !running -> "خاموش"
-            ladderLevel >= 5 -> "مسیر جایگزین"
-            ladderLevel >= 3 -> "در حال استتار قوی"
-            ladderLevel >= 1 -> "استتار فعال"
-            else -> "فقط پایش"
-        }
+        val age = if (sessionStartMs.get() == 0L) 0L else (System.currentTimeMillis() - sessionStartMs.get()) / 1000
         return LiveStatus(
             enabled = config.enabled,
             running = running,
-            profileId = profileId,
             intensity = config.intensity,
             level = config.intensityLevel(),
             mode = config.mode.name,
+            profileId = profileId,
             ladderLevel = ladderLevel,
-            ladderTitleFa = ladderTitles.getOrElse(ladderLevel) { "—" },
+            ladderTitleFa = ladderTitleFa(ladderLevel),
+            visibility = visibility,
             activeEngines = activeEngineIds.toList(),
             decoySummary = decoy,
             zeroCopyLevel = m.zeroCopyLevel,
             queueMode = m.fqCodelMode,
-            visibilityFa = visibility,
             nativeReady = nativeReady,
+            sessionAgeSec = age,
+            adaptCount = adaptCount.get(),
         )
     }
 
@@ -215,17 +232,18 @@ class GhostModEngine(private val context: Context) {
         val net = cm?.activeNetwork
         val caps = net?.let { cm.getNetworkCapabilities(it) }
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+
         val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val downstream = caps?.linkDownstreamBandwidthKbps ?: 0
 
         var intensity = config.intensity
         var manual = config.manual
-        var profile = profileId
+        var prof = profileId
 
         if (cellular) {
             intensity = maxOf(intensity, 50)
-            profile = if (profile == "auto") "iran_mobile" else profile
+            prof = if (prof == "auto") "iran_mobile" else prof
             manual = manual.copy(
                 iranianDecoyEnabled = true,
                 iranianDecoyPercentage = maxOf(manual.iranianDecoyPercentage, 60),
@@ -233,9 +251,9 @@ class GhostModEngine(private val context: Context) {
                 iranianMorphing = true,
             )
         }
-        if (wifi && downstream > 0 && downstream < 3_000) {
+        if (wifi && downstream in 1 until 3_000) {
             intensity = maxOf(intensity, 55)
-            profile = if (profile == "auto") "restricted_wifi" else profile
+            prof = if (prof == "auto") "restricted_wifi" else prof
             manual = manual.copy(decoyCdnEnabled = true, decoyCdnMode = "auto", hybridDecoy = true)
         }
         if (downstream >= 20_000) {
@@ -248,17 +266,13 @@ class GhostModEngine(private val context: Context) {
             }
         }
 
-        profileId = profile
+        profileId = prof
         config = if (config.intensityLock) {
             config.copy(manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
         } else {
-            config.copy(
-                intensity = intensity.coerceIn(0, 100),
-                manual = manual,
-                mode = GhostModConfig.Mode.AUTOMATIC,
-            )
+            config.copy(intensity = intensity.coerceIn(0, 100), manual = manual, mode = GhostModConfig.Mode.AUTOMATIC)
         }
-        ladderLevel = intensityToLadder(config.intensity)
+        syncLadderFromIntensity()
         Log.i(tag, "auto profile=$profileId intensity=${config.intensity} ladder=$ladderLevel")
     }
 }

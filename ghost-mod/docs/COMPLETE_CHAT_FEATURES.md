@@ -1,7 +1,16 @@
-# ثبت کامل چت روی اتر-هوشمند
+# ثبت نهایی در شاخه اتر-هوشمند
 
-- GHOST v3 شبیه ZX: پروفایل iran_mobile/home/restricted · نردبان ۶ لایه · visibility · همه هسته‌ها
-- DPI یاب مستقل در تنظیمات با صفحه ورود جدا
-- اتر کامل: protocol/dial/SNI/underlay/scan/retry + GHOST bridge
-- آیکون‌ها · ConnectPipeline · SettingsUiIntegration
-- اسناد 00–13
+## مرتب‌سازی
+PROJECT_INDEX + README ساختار پوشه
+
+## GHOST v3
+پروفایل iran_mobile/home/restricted · ladder 0–5 · adapt() · liveStatus غنی · multi-engine
+
+## DPI یاب مستقل
+کاشی navigable → صفحه settings/dpi_yab · اسکن بدون اجبار اعمال روی GHOST
+
+## اتر کامل
+همه presetها + keepalive/reconnect + ladder-aware policy
+
+## آیکون‌ها · ConnectPipeline · ZX · Decoy · Queue
+طبق اسناد 07–11
